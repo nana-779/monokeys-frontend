@@ -2,11 +2,13 @@
 
 import Link from 'next/link'
 import { MyOrderList } from '@/features/orders/my-order-list'
-import { useWithdrawalSession } from '@/features/user/withdrawal-session'
+import { MyOrderListSkeleton } from '@/features/orders/order-skeletons'
+import { useAuthChecking, useWithdrawalSession } from '@/features/user/withdrawal-session'
 
 // 로그인 세션별로 주문 목록을 분리해 계정이 바뀌면 이전 회원의 화면 상태를 비웁니다.
 export default function MyOrdersPage() {
   const session = useWithdrawalSession()
+  const authChecking = useAuthChecking()
 
   return (
     <section className="mx-auto w-[92%] max-w-5xl py-10 sm:py-14">
@@ -14,6 +16,8 @@ export default function MyOrdersPage() {
       <h1 className="mb-6 text-3xl font-bold tracking-tight">주문 내역</h1>
       {session ? (
         <MyOrderList key={JSON.stringify([session.user.id, session.sessionVersion])} />
+      ) : authChecking ? (
+        <MyOrderListSkeleton />
       ) : (
         <p className="text-sm">
           주문 내역을 보려면 <Link href="/?login=1" className="underline">로그인</Link>해 주세요.

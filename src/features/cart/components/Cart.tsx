@@ -5,6 +5,7 @@ import { useCart } from "../cart-provider";
 import type { ProductType } from "../interface/Product";
 import { useRouter } from "next/navigation";
 import { formatPrice } from "@/lib/store-shared";
+import { Skeleton } from "@/components/common/skeleton";
 
 type CartProps = {
   open: boolean;
@@ -188,21 +189,42 @@ export function Cart({ open, onClose }: CartProps) {
 function CartSkeletonList() {
   return (
     <div aria-busy="true" aria-label="장바구니 상품을 불러오는 중입니다" className="w-full" role="status">
-      {[0, 1, 2].map((idx) => (
-        <div className="flex w-full items-start gap-4 border-b border-zinc-100 py-5" key={idx}>
-          <div className="h-20 w-20 shrink-0 animate-pulse rounded-sm bg-zinc-200" />
-          <div className="flex h-20 flex-1 flex-col justify-between py-0.5">
-            <div className="flex items-center justify-between gap-4">
-              <div className="h-4 w-3/4 animate-pulse rounded bg-zinc-200" />
-              <div className="h-5 w-5 animate-pulse rounded bg-zinc-100" />
-            </div>
-            <div className="flex items-center justify-between">
-              <div className="h-7 w-20 animate-pulse rounded bg-zinc-100" />
-              <div className="h-4 w-16 animate-pulse rounded bg-zinc-200" />
+      <div className="mb-2.5 flex w-full items-center justify-between border-b border-zinc-200 pb-2.5">
+        <div className="flex items-center gap-2">
+          <Skeleton className="h-4 w-4 rounded-xs" />
+          <Skeleton className="h-3.5 w-20" tone="strong" />
+        </div>
+        <Skeleton className="h-3.5 w-12" />
+      </div>
+      <div className="w-full space-y-2.5">
+        {[false, true, false].map((highlighted, idx) => (
+          <div
+            className={
+              highlighted
+                ? "flex w-full items-start gap-2.5 rounded-lg border border-zinc-200 border-l-[3px] border-l-zinc-950 bg-zinc-50/80 px-3 py-4"
+                : "flex w-full items-start gap-2.5 border-b border-zinc-100 py-4"
+            }
+            key={idx}
+          >
+            <Skeleton className="mt-0.5 h-4 w-4 shrink-0 rounded-xs" />
+            <Skeleton className="h-[72px] w-[72px] shrink-0 rounded-sm" />
+            <div className="flex min-h-[72px] flex-1 flex-col justify-between gap-2">
+              <div className="space-y-1.5">
+                <Skeleton className="h-4 w-16 rounded" tone="strong" />
+                <div className="flex items-center justify-between gap-3">
+                  <Skeleton className="h-4 w-3/4" tone="strong" />
+                  <Skeleton className="h-5 w-5 shrink-0" />
+                </div>
+                {highlighted && <Skeleton className="h-3.5 w-24" />}
+              </div>
+              <div className="flex items-center justify-between">
+                <Skeleton className="h-[30px] w-[86px] rounded-full" />
+                <Skeleton className="h-4 w-16" tone="strong" />
+              </div>
             </div>
           </div>
-        </div>
-      ))}
+        ))}
+      </div>
     </div>
   );
 }

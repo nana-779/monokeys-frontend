@@ -3,7 +3,8 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { getCurrentUser } from '@/features/auth/api'
-import { useWithdrawalSession } from '@/features/user/withdrawal-session'
+import { MyPageMenuSkeleton } from '@/features/user/account-skeletons'
+import { useAuthChecking, useWithdrawalSession } from '@/features/user/withdrawal-session'
 
 // 메뉴용 페이지가 없는 항목은 주소를 비워 두고 같은 크기의 비활성 박스로 표시합니다.
 const accountMenus: Array<{ label: string; href?: string }> = [
@@ -21,6 +22,7 @@ const menuItemClass = `block w-full text-left text-sm font-semibold ${menuBoxCla
 export default function MyPage() {
   // 인증 연동에서 로그인한 사용자 상태를 전달받은 경우에만 탈퇴 화면으로 안내합니다.
   const session = useWithdrawalSession()
+  const authChecking = useAuthChecking()
   const user = session?.user
   // 공통 세션이 이미 받은 이름을 사용하고, 이름이 없는 회원에게는 공통 인사말을 표시합니다.
   const name = user && 'name' in user && typeof user.name === 'string' ? user.name.trim() : ''
@@ -46,6 +48,8 @@ export default function MyPage() {
             ))}
           </nav>
         </>
+      ) : authChecking ? (
+        <MyPageMenuSkeleton />
       ) : (
         <AccountSessionNotice />
       )}
@@ -70,9 +74,12 @@ function AccountSessionNotice() {
     return () => { active = false }
   }, [])
 
+  if (status === 'loading') {
+    return <MyPageMenuSkeleton />
+  }
+
   return (
     <div className={menuBoxClass}>
-      {status === 'loading' && <p role="status" className="text-sm text-zinc-600">회원 정보를 확인하고 있어요.</p>}
       {status === 'error' && (
         <div className="space-y-2 text-sm text-zinc-600">
           <p role="alert">회원 정보를 확인하지 못했습니다.</p>

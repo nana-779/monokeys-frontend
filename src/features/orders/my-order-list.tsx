@@ -6,6 +6,7 @@ import { ApiRequestError } from '@/lib/api-client'
 import { formatPrice } from '@/lib/store-shared'
 import { RefundWorkflow } from '@/features/payments/refund-workflow'
 import { readMyOrders, type MyOrder } from './my-orders-api'
+import { MyOrderListSkeleton } from './order-skeletons'
 import { OrderItems, OrderStatus } from './order-summary'
 
 const periods = [{ months: 3, label: '최근 3개월' }, { months: 6, label: '최근 6개월' }, { months: 0, label: '전체' }]
@@ -67,7 +68,7 @@ export function MyOrderList() {
           </button>
         ))}
       </div>
-      {state.status === 'loading' && <p role="status" className="text-sm">주문 목록을 불러오는 중입니다.</p>}
+      {state.status === 'loading' && <MyOrderListSkeleton />}
       {state.status === 'error' && (
         <div className="space-y-2 text-sm">
           <p role="alert" className="text-red-700">

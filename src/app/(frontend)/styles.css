@@ -38,3 +38,37 @@
 .figma-bypass-link:focus {
   transform: translateY(0);
 }
+
+@keyframes mk-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.mk-skeleton,
+.mk-skeleton-strong {
+  background-repeat: no-repeat;
+  background-size: 220% 100%;
+  animation: mk-shimmer 1.65s ease-in-out infinite;
+  will-change: background-position;
+}
+
+.mk-skeleton {
+  background-color: #f4f4f5;
+  background-image: linear-gradient(90deg, #f4f4f5 0%, #fafafa 48%, #f4f4f5 100%);
+}
+
+.mk-skeleton-strong {
+  background-color: #e4e4e7;
+  background-image: linear-gradient(90deg, #e4e4e7 0%, #f4f4f5 48%, #e4e4e7 100%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mk-skeleton,
+  .mk-skeleton-strong {
+    animation: none;
+  }
+}

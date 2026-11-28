@@ -4,7 +4,8 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
 import { deleteCustomerAccount, verifyWithdrawalPassword } from '@/features/user/api'
-import { useWithdrawalSession, type WithdrawalSession } from '@/features/user/withdrawal-session'
+import { DeleteAccountSkeleton } from '@/features/user/account-skeletons'
+import { useAuthChecking, useWithdrawalSession, type WithdrawalSession } from '@/features/user/withdrawal-session'
 
 const outlineButton = 'h-12 rounded-md border border-zinc-300 px-4 text-sm font-medium transition hover:bg-zinc-50 disabled:opacity-50'
 const primaryButton = 'h-12 rounded-md bg-zinc-950 px-4 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50'
@@ -15,6 +16,7 @@ const cardClass = 'space-y-5 rounded-xl border border-zinc-200 bg-white p-6 shad
 export default function DeleteAccountPage() {
   const router = useRouter()
   const session = useWithdrawalSession()
+  const authChecking = useAuthChecking()
   const [completion, setCompletion] = useState<'cleaning' | 'done' | 'failed' | null>(null)
   // 계정이나 로그인 세션이 바뀌면 비밀번호, 확인 결과, 열린 모달을 함께 초기화합니다.
   const formKey = session ? JSON.stringify([session.user.id, session.sessionVersion]) : 'guest'
@@ -44,6 +46,8 @@ export default function DeleteAccountPage() {
             확인
           </button>
         </div>
+      ) : !session && authChecking ? (
+        <DeleteAccountSkeleton />
       ) : (
         <WithdrawalForm key={formKey} onComplete={completeWithdrawal} session={session} />
       )}

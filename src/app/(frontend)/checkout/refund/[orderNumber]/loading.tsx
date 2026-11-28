@@ -1,5 +1,5 @@
-import { RefundSpinner } from '@/features/payments/refund-workflow'
+import { RefundPageSkeleton } from '@/features/orders/order-skeletons'
 
 export default function Loading() {
-  return <div className="py-14"><RefundSpinner /></div>
+  return <RefundPageSkeleton withHeader />
 }

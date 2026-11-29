@@ -158,6 +158,9 @@ export function StoreShell({ children }: { children: ReactNode }) {
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 401) {
         setAuthError("이메일 또는 비밀번호가 올바르지 않습니다.");
+      } else if (error instanceof ApiRequestError && error.status === 429) {
+        // 로그인 실패가 많아 잠긴 경우: 서버가 보낸 안내 문구를 그대로 보여준다
+        setAuthError(error.message || "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.");
       } else {
         setAuthError("잠시 후 다시 시도해 주세요.");
       }

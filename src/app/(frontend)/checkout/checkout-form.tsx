@@ -8,7 +8,9 @@ import { ApiRequestError } from '@/lib/api-client'
 import { cancelPendingOrderApi, submitOrderApi } from './api'
 import { createCheckoutPaymentFlow, setCheckoutWidgetAmount, type CheckoutPaymentState } from './checkout-payment'
 import { useTossWidgets } from '@/features/payments/use-toss-widgets'
-import { renderPaymentWidgets } from '@/features/payments/order-widget-rendering'
+import {
+  paymentSelectionError, renderPaymentWidgets, trackPaymentSelection, virtualAccountMessage,
+} from '@/features/payments/order-widget-rendering'
 import { paymentErrorMessage } from '@/features/payments/payment-request'
 import { loadPostcode, postcodeError } from '@/features/user/postcode'
 import { ProductCartContext } from '@/features/cart/components/CartContext'
@@ -86,8 +88,10 @@ export function CheckoutForm() {
   const { widgets } = tossWidgetsState
   const [readyWidget, setReadyWidget] = useState<{
     widgets: NonNullable<typeof widgets>; amount: number; revision: number
+    checkPaymentMethod: () => Promise<string | undefined>
   }>()
   const [widgetError, setWidgetError] = useState('')
+  const [selectionError, setSelectionError] = useState<string | null | undefined>(null)
   const readyWidgetRef = useRef<typeof readyWidget>(undefined)
   const amountDialog = useRef<HTMLDialogElement>(null)
 
@@ -196,34 +200,56 @@ export function CheckoutForm() {
   const previewAmount = payment.previousAmount ?? totalAmount
   const widgetReady = readyWidget?.widgets === widgets && readyWidget.amount === previewAmount &&
     readyWidget.revision === previewRevision
-  const checkoutMessage = message || ('message' in payment ? payment.message : undefined)
+  const canPay = widgetReady && selectionError === undefined
+  const flowMessage = 'message' in payment ? payment.message : undefined
+  const checkoutMessage = message || (
+    flowMessage === virtualAccountMessage || flowMessage === selectionError ? undefined : flowMessage
+  )
+
+  useEffect(() => {
+    if (reviewingAmount && widgetReady && selectionError) {
+      void paymentFlow.cancelReview(selectionError)
+    }
+  }, [paymentFlow, reviewingAmount, selectionError, widgetReady])
 
   useEffect(() => {
     if (!widgets || previewAmount <= 0) return
     let active = true
-    let rendering: ReturnType<typeof renderPaymentWidgets> | undefined
+    let rendering: Pick<ReturnType<typeof renderPaymentWidgets>, 'dispose'> | undefined
+    let selection: ReturnType<typeof trackPaymentSelection> | undefined
+    let prepared: typeof readyWidget
 
-    const prepared = { widgets, amount: previewAmount, revision: previewRevision }
     setWidgetError('')
+    setSelectionError(null)
     void setCheckoutWidgetAmount(widgets, previewAmount, () => active).then(async () => {
       if (!active) return
-      rendering = renderPaymentWidgets(widgets, {
+      const mounted = renderPaymentWidgets(widgets, {
         payment: '#toss-payment-method',
         agreement: '#toss-agreement',
       })
-      await rendering.ready
+      rendering = mounted
+      await mounted.ready
       if (!active) return
+      const paymentWidget = mounted.getPaymentWidget()
+      if (!paymentWidget) throw new Error(paymentSelectionError)
+      selection = trackPaymentSelection(paymentWidget, (error) => {
+        if (active) setSelectionError(error)
+      })
+      prepared = { widgets, amount: previewAmount, revision: previewRevision, checkPaymentMethod: selection.check }
       readyWidgetRef.current = prepared
       setReadyWidget(prepared)
+      void selection.check()
     }).catch(() => {
       if (!active) return
       setReadyWidget(undefined)
       setWidgetError('결제수단을 준비하지 못했습니다. 결제수단을 다시 불러와 주세요.')
+      void rendering?.dispose().catch(() => {})
     })
 
     return () => {
       active = false
       if (readyWidgetRef.current === prepared) readyWidgetRef.current = undefined
+      selection?.dispose()
       void rendering?.dispose().catch(() => {})
     }
   }, [widgets, previewAmount, previewRevision])
@@ -280,7 +306,7 @@ export function CheckoutForm() {
 
   const submitOrder = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!selectedItems.length || payment.phase !== 'idle' || !widgets || !widgetReady ||
+    if (!selectedItems.length || payment.phase !== 'idle' || !widgets || !canPay ||
         !readyWidget || readyWidgetRef.current !== readyWidget) return
     setMessage('')
 
@@ -335,6 +361,11 @@ export function CheckoutForm() {
 
     await paymentFlow.begin({
       previousAmount: totalAmount,
+      checkPaymentMethod: async () => {
+        if (readyWidgetRef.current !== prepared) return paymentSelectionError
+        const error = await prepared.checkPaymentMethod()
+        return readyWidgetRef.current === prepared ? error : paymentSelectionError
+      },
       createOrder: () => submitOrderApi({
         ordererEmail: cleanEmail,
         ordererName: cleanRecipientName,
@@ -542,13 +573,15 @@ export function CheckoutForm() {
             {tossWidgetsState.status === 'error' && (
               <p className="mb-4 text-sm text-red-600">{tossWidgetsState.message}</p>
             )}
-            {widgetError && (
+            {(widgetError || (widgetReady && selectionError)) && (
               <div className="mb-4 text-sm" role="alert">
-                <p className="text-red-600">{widgetError}</p>
-                <button type="button" className="mt-2 underline" disabled={payment.phase !== 'idle'}
-                  onClick={() => setPreviewRevision((revision) => revision + 1)}>
-                  결제수단 다시 불러오기
-                </button>
+                <p className="text-red-600">{widgetError || selectionError}</p>
+                {(widgetError || selectionError === paymentSelectionError) && (
+                  <button type="button" className="mt-2 underline" disabled={payment.phase !== 'idle'}
+                    onClick={() => setPreviewRevision((revision) => revision + 1)}>
+                    결제수단 다시 불러오기
+                  </button>
+                )}
               </div>
             )}
             {tossWidgetsState.status !== 'error' && !widgetError && !widgetReady && (cartLoading || totalAmount > 0) && (
@@ -629,7 +662,7 @@ export function CheckoutForm() {
           )}
           <button
             className="mt-7 h-14 w-full rounded-md bg-black text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-30"
-            disabled={!selectedItems.length || payment.phase !== 'idle' || !widgetReady}
+            disabled={!selectedItems.length || payment.phase !== 'idle' || !canPay}
             type="submit"
           >
             {payment.phase === 'creating' || payment.phase === 'settingAmount' || payment.phase === 'handedOff'
@@ -667,7 +700,7 @@ export function CheckoutForm() {
             className="rounded-md border border-neutral-300 px-3 py-3 font-semibold disabled:opacity-50">
             결제 취소
           </button>
-          <button type="button" onClick={() => void paymentFlow.proceed()} disabled={!reviewingAmount}
+          <button type="button" onClick={() => void paymentFlow.proceed()} disabled={!reviewingAmount || !canPay}
             className="rounded-md bg-neutral-900 px-3 py-3 font-semibold text-white disabled:opacity-50">
             결제 진행
           </button>

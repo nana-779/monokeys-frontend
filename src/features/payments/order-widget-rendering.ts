@@ -1,7 +1,71 @@
 type Widget = { destroy: () => Promise<void> }
-export type OrderWidgetRenderer = {
-  renderPaymentMethods: (options: { selector: string }) => Promise<Widget>
+export type OrderWidgetRenderer<PaymentWidget extends Widget = Widget> = {
+  renderPaymentMethods: (options: { selector: string }) => Promise<PaymentWidget>
   renderAgreement: (options: { selector: string }) => Promise<Widget>
+}
+
+type PaymentSelection = { method: string }
+type SelectablePaymentWidget = {
+  getSelectedPaymentMethod(): Promise<PaymentSelection>
+  on(event: 'paymentMethodSelect', callback: (selection: PaymentSelection) => void): void
+}
+
+export const virtualAccountMessage = '가상계좌 결제는 지원하지 않습니다. 다른 결제수단을 선택해 주세요.'
+export const paymentSelectionError = '결제수단을 확인하지 못했습니다. 결제수단을 다시 선택해 주세요.'
+const selectionTimeoutMs = 5_000
+
+function selectionError(selection: PaymentSelection | null | undefined) {
+  const method = typeof selection?.method === 'string' ? selection.method.trim() : ''
+  if (method === 'VIRTUAL_ACCOUNT') return virtualAccountMessage
+  if (!method) return paymentSelectionError
+}
+
+export function trackPaymentSelection(widget: SelectablePaymentWidget, onChange: (error?: string) => void) {
+  let disposed = false
+  let revision = 0
+  let selectedError: string | undefined
+  let interruptLookup: (() => void) | undefined
+
+  widget.on('paymentMethodSelect', (selection) => {
+    if (disposed) return
+    revision++
+    selectedError = selectionError(selection)
+    onChange(selectedError)
+    interruptLookup?.()
+  })
+
+  return {
+    async check() {
+      if (disposed) return paymentSelectionError
+      interruptLookup?.()
+      const request = ++revision
+      let interrupt!: () => void
+      const interrupted = new Promise<undefined>((resolve) => { interrupt = () => resolve(undefined) })
+      interruptLookup = interrupt
+      const timeout = setTimeout(interrupt, selectionTimeoutMs)
+      let error: string | undefined
+      try {
+        const selection = await Promise.race([widget.getSelectedPaymentMethod(), interrupted])
+        error = selectionError(selection)
+      } catch {
+        error = paymentSelectionError
+      } finally {
+        clearTimeout(timeout)
+        if (interruptLookup === interrupt) interruptLookup = undefined
+      }
+      // 더 최근 선택과 화면 종료를 이전 조회 결과로 덮어쓰지 않습니다.
+      if (disposed) return paymentSelectionError
+      if (request !== revision) return selectedError ?? paymentSelectionError
+      selectedError = error
+      onChange(error)
+      return error
+    },
+    dispose() {
+      // SDK는 개별 구독 해제 API를 제공하지 않으며 위젯 destroy 시 구독도 정리됩니다.
+      disposed = true
+      interruptLookup?.()
+    },
+  }
 }
 
 export class OrderWidgetRenderingError extends Error {
@@ -22,12 +86,12 @@ export class OrderWidgetRenderingError extends Error {
 const queues = new WeakMap<object, Promise<void>>()
 const cleanupFailed = new WeakSet<object>()
 // 금액 설정을 마친 위젯에 결제수단과 약관을 순서대로 표시하고, 화면 종료 시 정리할 함수를 돌려줍니다.
-export function renderPaymentWidgets(
-  widgets: OrderWidgetRenderer,
+export function renderPaymentWidgets<PaymentWidget extends Widget>(
+  widgets: OrderWidgetRenderer<PaymentWidget>,
   selectors: { payment: string; agreement: string },
 ) {
   let disposed = false
-  let payment: Widget | undefined
+  let payment: PaymentWidget | undefined
   let agreement: Widget | undefined
   let disposal: Promise<void> | undefined
 
@@ -80,6 +144,7 @@ export function renderPaymentWidgets(
 
   return {
     ready,
+    getPaymentWidget: () => disposed ? undefined : payment,
     // 여러 번 정리 요청을 받아도 하나의 정리 작업만 실행합니다.
     dispose() {
       disposed = true

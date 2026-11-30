@@ -2,6 +2,7 @@ type CreatedOrder = { orderNumber?: unknown; finalPayAmount?: unknown }
 
 type PaymentAttempt = {
   previousAmount: number
+  checkPaymentMethod: () => Promise<string | undefined>
   createOrder: () => Promise<CreatedOrder | null | undefined>
   setAmount: (amount: number) => Promise<unknown>
   requestPayment: (orderNumber: string) => Promise<unknown>
@@ -90,6 +91,12 @@ export function createCheckoutPaymentFlow(deps: {
     try {
       await current.setAmount(amount)
       if (attempt !== current || phase !== 'settingAmount') return
+      const restriction = await current.checkPaymentMethod()
+      if (attempt !== current || phase !== 'settingAmount') return
+      if (restriction) {
+        await cancel(restriction, restriction, left)
+        return
+      }
       // 이후 화면 이탈은 토스 리다이렉트일 수 있어 성공·실패 페이지에 맡깁니다.
       change({ phase: 'handedOff', previousAmount: current.previousAmount })
       deps.remember(null)
@@ -116,9 +123,21 @@ export function createCheckoutPaymentFlow(deps: {
       if (phase !== 'idle') return
       left = false
       attempt = input
-      deps.remember('')
       change({ phase: 'creating', previousAmount: input.previousAmount })
 
+      let restriction: string | undefined
+      try {
+        restriction = await input.checkPaymentMethod()
+      } catch (error) {
+        restriction = deps.errorMessage(error)
+      }
+      if (restriction || left) {
+        attempt = undefined
+        change({ phase: 'idle', message: restriction })
+        return
+      }
+
+      deps.remember('')
       let created: CreatedOrder | null | undefined
       try {
         created = await input.createOrder()
@@ -152,8 +171,10 @@ export function createCheckoutPaymentFlow(deps: {
     async proceed() {
       if (phase === 'review') await pay()
     },
-    async cancelReview() {
-      if (phase === 'review') await cancel('결제 금액 변경 확인 중 취소', '결제를 취소했습니다.')
+    async cancelReview(restriction?: string) {
+      if (phase === 'review') {
+        await cancel(restriction ?? '결제 금액 변경 확인 중 취소', restriction ?? '결제를 취소했습니다.')
+      }
     },
     async retryCancellation() {
       if (phase === 'cleanupFailed') await cancel('결제 대기 주문 취소 재시도', '결제를 취소했습니다.')

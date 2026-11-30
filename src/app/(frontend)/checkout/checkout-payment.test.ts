@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { cancelPendingOrderApi, confirmPaymentApi, failPaymentApi } from './api'
 import { createCheckoutPaymentFlow, setCheckoutWidgetAmount, type CheckoutPaymentState } from './checkout-payment'
+import { paymentSelectionError, trackPaymentSelection, virtualAccountMessage } from '../../../features/payments/order-widget-rendering'
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -22,6 +23,7 @@ function checkout() {
   })
   const input = {
     previousAmount: 10_000,
+    async checkPaymentMethod() { return undefined },
     async createOrder() {
       calls.push('create')
       return { orderNumber: 'ORD-FIRST', finalPayAmount: 10_000 }
@@ -31,6 +33,92 @@ function checkout() {
   }
   return { calls, flow, input, view: () => view, remembered: () => remembered }
 }
+
+for (const { name, selection } of [
+  { name: 'card', selection: { method: 'CARD' } },
+  { name: 'transfer', selection: { method: 'TRANSFER' } },
+  { name: 'easy pay', selection: { method: 'CARD', card: { easyPay: 'TOSSPAY' } } },
+]) {
+  test(`checks ${name} twice and hands off to the PG with the server amount`, async () => {
+    const { flow, calls, input } = checkout()
+    const tracker = trackPaymentSelection({
+      async getSelectedPaymentMethod() { calls.push('check method'); return selection },
+      on() {},
+    }, () => {})
+    await flow.begin({ ...input, checkPaymentMethod: tracker.check })
+    assert.deepEqual(calls, ['check method', 'create', 'amount:10000', 'check method', 'pay:ORD-FIRST'])
+    tracker.dispose()
+  })
+}
+
+for (const restriction of [virtualAccountMessage, paymentSelectionError]) {
+  test(`blocks order creation when payment method verification returns ${restriction}`, async () => {
+    const { flow, calls, input, remembered, view } = checkout()
+    await flow.begin({ ...input, checkPaymentMethod: async () => restriction })
+    assert.deepEqual(calls, [])
+    assert.equal(remembered(), null)
+    assert.deepEqual(view(), { phase: 'idle', message: restriction })
+  })
+}
+
+test('cancels the pending order when a virtual account is selected during price review', async () => {
+  const { flow, calls, input, view } = checkout()
+  await flow.begin({
+    ...input,
+    createOrder: async () => ({ orderNumber: 'ORD-QUOTE', finalPayAmount: 12_000 }),
+  })
+  assert.equal(view().phase, 'review')
+  await Promise.all([flow.cancelReview(virtualAccountMessage), flow.proceed()])
+  assert.deepEqual(calls, ['cancel:ORD-QUOTE:false'])
+  assert.deepEqual(view(), { phase: 'idle', message: virtualAccountMessage })
+})
+
+for (const restriction of [virtualAccountMessage, paymentSelectionError]) {
+  test(`cancels before PG handoff when the latest method check returns ${restriction}`, async () => {
+    const { flow, calls, input, remembered, view } = checkout()
+    await flow.begin({
+      ...input,
+      async checkPaymentMethod() {
+        calls.push('check method')
+        if (calls.includes('amount:10000')) return restriction
+      },
+    })
+    assert.deepEqual(calls, ['check method', 'create', 'amount:10000', 'check method', 'cancel:ORD-FIRST:false'])
+    assert.equal(remembered(), null)
+    assert.deepEqual(view(), { phase: 'idle', message: restriction })
+  })
+}
+
+test('leaving during the first method check never creates an order', async () => {
+  const { flow, calls, input, remembered } = checkout()
+  const checked = deferred<undefined>()
+  const pending = flow.begin({ ...input, checkPaymentMethod: () => checked.promise })
+  assert.equal(remembered(), null)
+  await flow.begin(input)
+  await flow.leave()
+  checked.resolve(undefined)
+  await pending
+  assert.deepEqual(calls, [])
+})
+
+test('leaving during the last method check cancels once and prevents handoff', async () => {
+  const { flow, calls, input } = checkout()
+  const started = deferred<void>()
+  const checked = deferred<undefined>()
+  const pending = flow.begin({
+    ...input,
+    async checkPaymentMethod() {
+      if (!calls.includes('amount:10000')) return
+      started.resolve()
+      return checked.promise
+    },
+  })
+  await started.promise
+  await flow.leave()
+  checked.resolve(undefined)
+  await pending
+  assert.deepEqual(calls, ['create', 'amount:10000', 'cancel:ORD-FIRST:true'])
+})
 
 test('sets the server amount and waits for completion before requesting payment', async () => {
   const { flow, calls, input, view } = checkout()
@@ -176,8 +264,13 @@ test('cleans up a known pending order if the page is left during setAmount', asy
 
 test('cleans up an order response that arrives after leaving the page', async () => {
   const { flow, calls, input } = checkout()
+  const started = deferred<void>()
   const created = deferred<{ orderNumber: string; finalPayAmount: number }>()
-  const submission = flow.begin({ ...input, createOrder: () => created.promise })
+  const submission = flow.begin({
+    ...input,
+    createOrder() { started.resolve(); return created.promise },
+  })
+  await started.promise
   await flow.leave()
   created.resolve({ orderNumber: 'ORD-LATE', finalPayAmount: 12_000 })
   await submission

@@ -104,6 +104,11 @@ export function StoreShell({ children }: { children: ReactNode }) {
   useEffect(() => {
     const onRequireLogin = (event: Event) => {
       const detail = (event as CustomEvent<RequireLoginDetail>).detail;
+      // 세션 만료로 이 이벤트가 온 경우에도 화면에 남은 로그인 정보를 비워 Login 서랍이 열리게 합니다.
+      // (서버 장바구니는 지우지 않고 화면의 장바구니만 비웁니다. 로그아웃과 같은 방식)
+      setAuthUser(null);
+      setSessionVersion(v => v + 1);
+      setProducts([]);
       closeCart();
       setAuthError("");
       setAuthMode("login");
@@ -112,7 +117,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
     };
     window.addEventListener(REQUIRE_LOGIN_EVENT, onRequireLogin);
     return () => window.removeEventListener(REQUIRE_LOGIN_EVENT, onRequireLogin);
-  }, [closeCart]);
+  }, [closeCart, setProducts]);
 
   const openAccount = () => {
     if (authChecking) return;

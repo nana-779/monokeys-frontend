@@ -1,3 +1,4 @@
+import { BuildParts } from '@/features/orders/build-parts'
 import { useEffect, useState } from 'react'
 import { getAdminOrders, updateAdminOrder, type AdminOrder, type AdminOrderChanges } from './api'
 
@@ -123,6 +124,7 @@ function AdminOrderRow({ order, onSaved }: { order: AdminOrder; onSaved: () => P
           {order.items.map((item, i) => (
             <div key={i}>
               {item.name} · {item.quantity}개
+              <BuildParts parts={item.parts} />
             </div>
           ))}
         </td>

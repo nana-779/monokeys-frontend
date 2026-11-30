@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { CloseIcon } from '@/components/icons'
 import type { ApiUser } from '@/features/auth/api'
 import { getPaginatedProducts, getSearchSuggestions } from '@/features/products/api'
@@ -113,6 +113,18 @@ export function SiteHeader({
 }: SiteHeaderProps) {
   const router = useRouter()
   const [menuOpen, setMenuOpen] = useState(false)
+  const categoryDrawer = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    const mobileWidth = window.matchMedia('(max-width: 770px)')
+    const resetCategoryMenu = () => {
+      setMenuOpen(false)
+      if (!mobileWidth.matches) categoryDrawer.current?.close()
+    }
+
+    mobileWidth.addEventListener('change', resetCategoryMenu)
+    return () => mobileWidth.removeEventListener('change', resetCategoryMenu)
+  }, [])
   const [searchOpen, setSearchOpen] = useState(false)
   const [query, setQuery] = useState('')
   const [recentKeywords, setRecentKeywords] = useState<string[]>([])
@@ -335,9 +347,24 @@ export function SiteHeader({
             )}
           </nav>
 
+          <button
+            aria-controls="mobile-category-menu"
+            aria-haspopup="dialog"
+            aria-label="카테고리 열기"
+            className="absolute bottom-[18px] -left-2 hidden size-11 items-center justify-center rounded-md hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-zinc-900 [@media(max-width:770px)]:inline-flex"
+            onClick={() => categoryDrawer.current?.showModal()}
+            type="button"
+          >
+            <span aria-hidden="true" className="flex flex-col gap-1">
+              <span className="h-0.5 w-5 rounded-full bg-current" />
+              <span className="h-0.5 w-5 rounded-full bg-current" />
+              <span className="h-0.5 w-5 rounded-full bg-current" />
+            </span>
+          </button>
+
           <nav
             aria-label="Main navigation"
-            className="absolute inset-x-0 bottom-[18px] flex items-end justify-between gap-7 overflow-x-auto pb-1 md:bottom-[20px] md:grid md:grid-cols-6 md:gap-5 md:overflow-visible md:pb-0"
+            className="absolute inset-x-0 bottom-[18px] flex items-end justify-between gap-7 overflow-x-auto pb-1 md:bottom-[20px] md:grid md:grid-cols-6 md:gap-5 md:overflow-visible md:pb-0 [@media(max-width:770px)]:hidden"
           >
             {categories.map((category) => (
               <Link
@@ -352,7 +379,7 @@ export function SiteHeader({
           </nav>
         </div>
         <div
-          className={`absolute inset-x-0 top-full overflow-hidden bg-zinc-200 transition-all duration-300 ${menuOpen ? 'max-h-80 opacity-100' : 'pointer-events-none max-h-0 opacity-0'}`}
+          className={`absolute inset-x-0 top-full overflow-hidden bg-zinc-200 transition-all duration-300 [@media(max-width:770px)]:hidden ${menuOpen ? 'max-h-80 opacity-100' : 'pointer-events-none max-h-0 opacity-0'}`}
         >
           <div className="mx-auto grid w-[min(80%,1184px)] grid-cols-6 gap-5 py-9 max-lg:w-[92%] max-md:grid-cols-2">
             {categories.map((category) => (
@@ -378,10 +405,66 @@ export function SiteHeader({
         </div>
       </header>
 
+      <dialog
+        aria-labelledby="mobile-category-title"
+        className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[min(20rem,85vw)] max-w-none overflow-y-auto bg-white text-zinc-950 shadow-xl backdrop:bg-black/50"
+        id="mobile-category-menu"
+        onClick={(event) => {
+          if (event.target === event.currentTarget) event.currentTarget.close()
+        }}
+        ref={categoryDrawer}
+      >
+        <div className="min-h-full px-5 py-4">
+          <div className="mb-4 flex items-center justify-between">
+            <h2 className="text-lg font-bold" id="mobile-category-title">
+              카테고리
+            </h2>
+            <button
+              aria-label="카테고리 닫기"
+              className="rounded-md p-2 hover:bg-zinc-100"
+              onClick={() => categoryDrawer.current?.close()}
+              type="button"
+            >
+              <CloseIcon />
+            </button>
+          </div>
+          <nav aria-label="상품 카테고리">
+            <ul className="divide-y divide-zinc-200">
+              {categories.map((category) => (
+                <li className="py-2" key={category.label}>
+                  <Link
+                    className="block rounded-md px-2 py-2 font-semibold hover:bg-zinc-100"
+                    href={category.href}
+                    onClick={() => categoryDrawer.current?.close()}
+                  >
+                    {category.label}
+                  </Link>
+                  {category.children.length > 0 && (
+                    <ul className="ml-3">
+                      {category.children.map((child) => (
+                        <li key={child.name}>
+                          <Link
+                            className="block rounded-md px-2 py-2 text-sm text-zinc-600 hover:bg-zinc-100"
+                            href={child.href}
+                            onClick={() => categoryDrawer.current?.close()}
+                          >
+                            {child.name}
+                          </Link>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </nav>
+        </div>
+      </dialog>
+
       {menuOpen && (
         <button
           aria-label="Close category menu"
-          className="fixed inset-0 z-40 bg-black/50"
+          className="fixed inset-0 z-40 bg-black/50 [@media(max-width:770px)]:hidden"
           onMouseEnter={() => setMenuOpen(false)}
           type="button"
         />

@@ -390,11 +390,21 @@ export default function SignupPage() {
   const passwordConfirmFeedback = getPasswordConfirmFeedback()
   // 4) 전화번호 피드백 (미충족: 빨강 / 형식 일치: 초록)
   const getPhoneFeedback = () => {
-    if (fields?.phoneNumber) {
-      return { text: fields.phoneNumber, color: 'text-red-700' }
+    const serverError = fields?.phoneNumber || fields?.phone
+    if (serverError) {
+      return { text: serverError, color: 'text-red-700' }
     }
+    // 1) 포커스 했다가 빈칸으로 남겨둔 경우
+    if (phoneTouched && !phone) {
+      return { text: '전화번호를 입력해 주세요.', color: 'text-red-700' }
+    }
+    // 2) 입력 중이나 형식이 미완성인 경우
     if (phone && !phoneValid) {
       return { text: '010으로 시작하는 11자리 연락처를 입력해 주세요.', color: 'text-red-700' }
+    }
+    // 3) 올바르게 11자리 입력 완료된 경우 (초록색 안내)
+    if (phone && phoneValid) {
+      return { text: '사용 가능한 연락처입니다.', color: 'text-green-600' }
     }
     return { text: '', color: '' }
   }
@@ -617,7 +627,7 @@ export default function SignupPage() {
             type="tel"
             value={formatPhoneNumber(phone)}
           />
-          {(fields?.phoneNumber || (phoneTouched && !phoneValid)) && (
+          {phoneFeedback.text && (
             <span className={`mt-1 block text-xs ${phoneFeedback.color}`}>
               {phoneFeedback.text}
             </span>

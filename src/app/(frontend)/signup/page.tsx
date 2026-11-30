@@ -21,7 +21,7 @@ const verificationRow = 'grid gap-2 min-[420px]:grid-cols-[minmax(0,1fr)_auto]'
 const dialogClass =
   'm-auto w-[min(92%,480px)] rounded-xl border border-zinc-200 bg-white p-6 shadow-xl backdrop:bg-black/50'
 
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
 const phonePattern = /^010[0-9]{8}$/
 
 // 회원가입 필수 약관 목록

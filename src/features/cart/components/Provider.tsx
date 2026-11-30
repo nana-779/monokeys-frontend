@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { ProductType } from "../interface/Product";
 import { ProductCartContext } from "./CartContext";
 import {
@@ -10,32 +10,81 @@ import {
   getCartApi,
   removeCartItemApi,
 } from "../api";
+import {
+  collectRawStockMap,
+  computeAvailableForCartItem,
+  getRemainingStockForProduct,
+  recomputeCartStocks,
+} from "../cart-stock";
 
 // cartItemId 우선, 없으면 productId로 대상 식별
 const isTargetItem = (p: ProductType, id: number) =>
   p.cartItemId ? p.cartItemId === id : p.productId === id;
 
 const CART_STALE_MS = 15_000;
+const QUANTITY_COALESCE_MS = 150;
 
 export function ProductCartProvider({ children }: { children: ReactNode }) {
   const [products, setProducts] = useState<ProductType[]>([]);
   const [cartLoading, setCartLoading] = useState(true);
   const lastFetchedAtRef = useRef(0);
+  const productsRef = useRef<ProductType[]>([]);
+  const rawStockMapRef = useRef<Map<number, number>>(new Map());
+  const desiredQtyByIdRef = useRef<Map<number, number>>(new Map());
+  const inFlightIdsRef = useRef<Set<number>>(new Set());
+  const mutationSeqRef = useRef(0);
 
-  // 장바구니 목록 조회
+  const commitProducts = useCallback((nextList: ProductType[]) => {
+    const collected = collectRawStockMap(nextList);
+    collected.forEach((stock, pid) => rawStockMapRef.current.set(pid, stock));
+    const normalized = recomputeCartStocks(nextList, rawStockMapRef.current);
+    productsRef.current = normalized;
+    setProducts(normalized);
+    return normalized;
+  }, []);
+
+  const setProductsSynced = useCallback<Dispatch<SetStateAction<ProductType[]>>>(
+    (updater) => {
+      mutationSeqRef.current += 1;
+      desiredQtyByIdRef.current.clear();
+      const base = productsRef.current;
+      const next = typeof updater === "function" ? updater(base) : updater;
+      if (next.length === 0) {
+        rawStockMapRef.current = new Map();
+      }
+      commitProducts(next);
+    },
+    [commitProducts],
+  );
+
+  // 장바구니 목록 조회 (중간에 더 최신 로컬 변경이 일어나면 구형 응답 폐기)
   const refreshCart = useCallback(async () => {
+    const startSeq = mutationSeqRef.current;
     try {
       const list = await getCartApi();
-      setProducts(list);
+      if (mutationSeqRef.current !== startSeq) {
+        return;
+      }
+      rawStockMapRef.current = collectRawStockMap(list);
+      const normalized = recomputeCartStocks(list, rawStockMapRef.current);
+      productsRef.current = normalized;
+      setProducts(normalized);
       lastFetchedAtRef.current = Date.now();
     } finally {
       setCartLoading(false);
     }
   }, []);
 
-  // 서랍 오픈 시 직전 동기화 이후 15초가 넘었을 때만 재조회해 중복 GET /api/cart 방지
+  // 서랍 오픈 시 대기 중인 수량 동기화가 없고 15초가 넘었을 때만 재조회
   const refreshCartIfStale = useCallback(async () => {
-    if (cartLoading || Date.now() - lastFetchedAtRef.current < CART_STALE_MS) return;
+    if (
+      cartLoading ||
+      inFlightIdsRef.current.size > 0 ||
+      desiredQtyByIdRef.current.size > 0 ||
+      Date.now() - lastFetchedAtRef.current < CART_STALE_MS
+    ) {
+      return;
+    }
     await refreshCart();
   }, [cartLoading, refreshCart]);
 
@@ -43,98 +92,214 @@ export function ProductCartProvider({ children }: { children: ReactNode }) {
     refreshCart();
   }, [refreshCart]);
 
+  const flushQuantityQueue = useCallback(
+    async (id: number) => {
+      if (inFlightIdsRef.current.has(id)) return;
+      inFlightIdsRef.current.add(id);
+      let failed = false;
+      try {
+        // 짧은 연타(+ / -)를 한 번의 PATCH 요청으로 모아 레이스 및 RDS 지연을 줄입니다.
+        await new Promise((resolve) => setTimeout(resolve, QUANTITY_COALESCE_MS));
+        while (desiredQtyByIdRef.current.has(id)) {
+          const qtyToSend = desiredQtyByIdRef.current.get(id)!;
+          desiredQtyByIdRef.current.delete(id);
+          const ok = await changeCartItem(id, qtyToSend);
+          if (!ok) {
+            desiredQtyByIdRef.current.delete(id);
+            failed = true;
+            break;
+          }
+        }
+      } finally {
+        inFlightIdsRef.current.delete(id);
+      }
+
+      if (failed || (inFlightIdsRef.current.size === 0 && desiredQtyByIdRef.current.size === 0)) {
+        await refreshCart();
+      }
+    },
+    [refreshCart],
+  );
+
   // 장바구니 추가
   async function handleAddCart(newProduct: ProductType): Promise<boolean> {
-    const isCustomKeycap = Boolean(newProduct.customDesignData?.trim());
-  // [커스텀 키캡 분기 처리]
-  if (isCustomKeycap) {
-    // 1. 현재 장바구니에 담긴 동일 키캡 상품의 총 수량 확인
-    const existingTotalQty = products
-      .filter((p) => p.productId === newProduct.productId)
-      .reduce((sum, p) => sum + p.quantity, 0);
-    const maxAllowed = Math.max(0, newProduct.stockQuantity - existingTotalQty);
-    let finalQuantity = newProduct.quantity;
-    if (finalQuantity > maxAllowed) {
-      alert(`${newProduct.name}의 남은 재고수는 ${maxAllowed}개입니다.`);
-      finalQuantity = maxAllowed;
-      if (finalQuantity <= 0) return false;
+    const currentList = productsRef.current;
+    const knownTotalStock =
+      typeof newProduct.totalStockQuantity === "number" ? newProduct.totalStockQuantity : undefined;
+    if (newProduct.productId > 0 && typeof knownTotalStock === "number") {
+      rawStockMapRef.current.set(newProduct.productId, knownTotalStock);
     }
-    // 2. 백엔드로 customDesignData를 함께 실어서 등록 요청
-    const success = await addCartItemApi(
-      { 
-        productId: newProduct.productId, 
-        customDesignData: newProduct.customDesignData 
-      },
-      finalQuantity
-    );
+    for (const part of newProduct.partDetails ?? []) {
+      if (part.productId > 0 && typeof part.stockQuantity === "number") {
+        rawStockMapRef.current.set(part.productId, part.stockQuantity);
+      }
+    }
 
-    if (success) {
-      await refreshCart(); // 장바구니 최신화
+    const isCustomKeycap = Boolean(newProduct.customDesignData?.trim());
+    // [커스텀 키캡 분기 처리]
+    if (isCustomKeycap) {
+      const remaining = getRemainingStockForProduct(
+        currentList,
+        newProduct.productId,
+        knownTotalStock ?? newProduct.stockQuantity,
+        rawStockMapRef.current,
+      );
+      let finalQuantity = newProduct.quantity;
+      if (finalQuantity > remaining) {
+        if (remaining <= 0) {
+          alert(`${newProduct.name}의 남은 재고는 0개입니다. (장바구니 내 동일 상품/빌드 포함)`);
+          return false;
+        }
+        alert(`${newProduct.name}의 남은 재고수는 ${remaining}개입니다.`);
+        finalQuantity = remaining;
+      }
+      mutationSeqRef.current += 1;
+      const success = await addCartItemApi(
+        {
+          productId: newProduct.productId,
+          customDesignData: newProduct.customDesignData,
+        },
+        finalQuantity,
+      );
+
+      if (success) {
+        await refreshCart();
+      }
+      return success;
     }
-    return success; // 장바구니 서랍 오픈
-  }
+
     const isCustom = Boolean(
-      newProduct.manualBuildId || newProduct.autoBuildId ||
-      newProduct.buildType === 'MANUAL' || newProduct.buildType === 'AUTO'
+      newProduct.manualBuildId ||
+        newProduct.autoBuildId ||
+        newProduct.buildType === "MANUAL" ||
+        newProduct.buildType === "AUTO",
     );
-    // 이미 장바구니에 있는 항목인지 확인
-    const existing = products.find((p) =>
+    const existing = currentList.find((p) =>
       isCustom
         ? (newProduct.manualBuildId && p.manualBuildId === newProduct.manualBuildId) ||
           (newProduct.autoBuildId && p.autoBuildId === newProduct.autoBuildId)
-        : !p.customDesignData && p.productId === newProduct.productId
+        : !p.customDesignData && p.productId === newProduct.productId,
     );
+
+    let remainingToAdd = newProduct.quantity;
+    let displayMax = newProduct.stockQuantity;
+
+    if (isCustom) {
+      if (existing) {
+        const availableForRow = computeAvailableForCartItem(
+          currentList,
+          existing,
+          rawStockMapRef.current,
+        );
+        remainingToAdd = Math.max(0, availableForRow - existing.quantity);
+        displayMax = availableForRow;
+      } else if (newProduct.partDetails && newProduct.partDetails.length > 0) {
+        const partRemainings = newProduct.partDetails.map((part) =>
+          getRemainingStockForProduct(
+            currentList,
+            part.productId,
+            part.stockQuantity ?? newProduct.stockQuantity,
+            rawStockMapRef.current,
+          ),
+        );
+        remainingToAdd = Math.min(...partRemainings);
+        displayMax = remainingToAdd;
+      }
+    } else if (newProduct.productId > 0) {
+      const productTotalStock =
+        knownTotalStock ??
+        rawStockMapRef.current.get(newProduct.productId) ??
+        (existing ? existing.totalStockQuantity ?? existing.stockQuantity : newProduct.stockQuantity);
+      remainingToAdd = getRemainingStockForProduct(
+        currentList,
+        newProduct.productId,
+        productTotalStock,
+        rawStockMapRef.current,
+      );
+      displayMax = existing
+        ? computeAvailableForCartItem(currentList, existing, rawStockMapRef.current)
+        : remainingToAdd;
+    }
+
     let quantityToAdd = newProduct.quantity;
-    const maxStock = existing ? existing.stockQuantity : newProduct.stockQuantity;
-    const currentQty = existing ? existing.quantity : 0;
-    // 담으려는 수량이 최대 재고수를 초과할 때
-    if (currentQty + quantityToAdd > maxStock) {
-      if (currentQty >= maxStock) {
+    if (quantityToAdd > remainingToAdd) {
+      if (remainingToAdd <= 0) {
         alert("이미 최대 주문 가능 수량만큼 장바구니에 담겨 있습니다.");
         return false;
       }
-      alert(`${newProduct.name || '해당 상품'}의 최대 주문 가능 수량은 ${maxStock}개입니다.\n(최대 수량에 맞추어 장바구니에 담깁니다.)`);
-      quantityToAdd = Math.max(1, maxStock - currentQty);
+      alert(
+        `${newProduct.name || "해당 상품"}의 최대 주문 가능 수량은 ${displayMax}개입니다.\n(추가 가능 수량 ${remainingToAdd}개만 장바구니에 담깁니다.)`,
+      );
+      quantityToAdd = remainingToAdd;
     }
+
     const targetPayload = isCustom
       ? { manualBuildId: newProduct.manualBuildId, autoBuildId: newProduct.autoBuildId }
       : { productId: newProduct.productId };
+    mutationSeqRef.current += 1;
     const success = await addCartItemApi(targetPayload, quantityToAdd);
 
     if (success) {
-      await refreshCart(); // 장바구니 최신화
+      await refreshCart();
     }
     return success;
   }
 
-  // 수량 변경 (+ / -)
+  // 수량 변경 (+ / -): 공유 재고를 즉시 재계산하고 직렬 큐로 서버에 반영합니다.
   async function handleUpdateCount(id: number, newQuantity: number) {
-    let finalQuantity = Math.max(1, newQuantity);
-    const targetProduct = products.find((p) => isTargetItem(p, id));
+    const currentList = productsRef.current;
+    const targetProduct = currentList.find((p) => isTargetItem(p, id));
+    if (!targetProduct) return;
 
-    if (targetProduct && newQuantity > targetProduct.stockQuantity) {
-      alert("재고수를 초과합니다.");
-      finalQuantity = targetProduct.stockQuantity;
+    const maxAllowed = computeAvailableForCartItem(
+      currentList,
+      targetProduct,
+      rawStockMapRef.current,
+    );
+    let finalQuantity = Math.max(1, newQuantity);
+    const isDecreasingOverStock =
+      newQuantity < targetProduct.quantity && targetProduct.quantity > maxAllowed;
+
+    if (!isDecreasingOverStock && newQuantity > maxAllowed) {
+      if (maxAllowed <= 0) {
+        alert("남은 재고가 없어 수량을 더 늘릴 수 없습니다.");
+        return;
+      }
+      alert(`재고 수를 초과할 수 없습니다. (최대 ${maxAllowed}개)`);
+      finalQuantity = maxAllowed;
     }
 
-    setProducts((prev) =>
-      prev.map((p) => (isTargetItem(p, id) ? { ...p, quantity: finalQuantity } : p))
-    );
+    if (finalQuantity === targetProduct.quantity) {
+      return;
+    }
 
-    await changeCartItem(id, finalQuantity);
-    await refreshCart();
+    mutationSeqRef.current += 1;
+    const nextList = currentList.map((p) =>
+      isTargetItem(p, id) ? { ...p, quantity: finalQuantity } : p,
+    );
+    commitProducts(nextList);
+
+    desiredQtyByIdRef.current.set(id, finalQuantity);
+    void flushQuantityQueue(id);
   }
 
   // 단건 삭제
   async function handleRemoveProduct(id: number) {
-    setProducts((prev) => prev.filter((p) => !isTargetItem(p, id)));
+    mutationSeqRef.current += 1;
+    desiredQtyByIdRef.current.delete(id);
+    commitProducts(productsRef.current.filter((p) => !isTargetItem(p, id)));
     await removeCartItemApi(id);
-    await refreshCart();
+    if (inFlightIdsRef.current.size === 0 && desiredQtyByIdRef.current.size === 0) {
+      await refreshCart();
+    }
   }
 
   // 전체 비우기
   async function handleClearCart() {
-    setProducts([]);
+    mutationSeqRef.current += 1;
+    desiredQtyByIdRef.current.clear();
+    rawStockMapRef.current = new Map();
+    commitProducts([]);
     const success = await clearCartApi();
     if (!success) await refreshCart();
   }
@@ -150,7 +315,7 @@ export function ProductCartProvider({ children }: { children: ReactNode }) {
         handleClearCart,
         refreshCart,
         refreshCartIfStale,
-        setProducts,
+        setProducts: setProductsSynced,
       }}
     >
       {children}

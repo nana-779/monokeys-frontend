@@ -18,6 +18,7 @@ import {
 import type { Product } from '@/features/products/types'
 import { formatPrice, isProductSoldOut, mediaFrom, type StoreProduct } from '@/lib/store-shared'
 import { requestLoginPrompt } from '@/features/auth/login-prompt'
+import { getRemainingStockForProduct } from '@/features/cart/cart-stock'
 import { ProductCartContext } from '@/features/cart/components/CartContext'
 import { ApiRequestError, apiRequest } from '@/lib/api-client'
 
@@ -342,6 +343,22 @@ export default function CustomBuilderPage() {
         return // 사용자가 취소를 누르면 담기 중단
       }
     }
+
+    const buildParts = [
+      { partType: 'HOUSING', part: build.housing },
+      { partType: 'PCB', part: build.pcb },
+      { partType: 'SWITCH', part: build.switchPart },
+      { partType: 'KEYCAP', part: build.keycap },
+    ] as const
+    const shortagePart = buildParts.find(
+      ({ part }) => getRemainingStockForProduct(products, part.productId, part.stockQuantity) < 1,
+    )
+    if (shortagePart) {
+      alert(
+        `[${shortagePart.part.name}]\n장바구니에 담긴 수량 포함 재고가 부족하여 커스텀 키보드를 더 담을 수 없습니다.`,
+      )
+      return
+    }
     
     setSavingBuild(true)
 
@@ -382,6 +399,12 @@ export default function CustomBuilderPage() {
           })
 
       const buildId = saved.buildId ?? build.buildId ?? 0
+      const minBuildStock = Math.min(
+        build.housing.stockQuantity,
+        build.pcb.stockQuantity,
+        build.switchPart.stockQuantity,
+        build.keycap.stockQuantity,
+      )
       const added = await addItem({
         productId: `${saved.buildType.toLowerCase()}-build-${buildId}`,
         slug: `custom-build-${buildId}`,
@@ -391,7 +414,17 @@ export default function CustomBuilderPage() {
         unitPrice: saved.totalPrice,
         shippingFee: 0,
         quantity: 1,
+        stockQuantity: minBuildStock,
+        totalStockQuantity: minBuildStock,
         buildType: saved.buildType,
+        partProductIds: buildParts.map(({ part }) => part.productId),
+        partDetails: buildParts.map(({ partType, part }) => ({
+          productId: part.productId,
+          partType,
+          name: part.name,
+          unitPrice: part.basePrice,
+          stockQuantity: part.stockQuantity,
+        })),
         ...(saved.buildType === 'MANUAL'
           ? { manualBuildId: buildId }
           : { autoBuildId: buildId }),

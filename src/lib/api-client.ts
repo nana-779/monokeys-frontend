@@ -39,6 +39,9 @@ const NO_REFRESH_PATHS = [
   "/api/users/signup",
 ];
 
+// 백엔드/RDS 일시 지연으로 화면 스켈레톤이 무한 정지하지 않도록 기본 요청 타임아웃을 제한합니다.
+const DEFAULT_REQUEST_TIMEOUT_MS = 12_000;
+
 // 진행 중인 재발급 요청입니다. 여러 요청이 동시에 401을 받아도 재발급은 한 번만 보냅니다.
 let refreshPromise: Promise<boolean> | null = null;
 
@@ -60,8 +63,10 @@ function refreshAccessToken(): Promise<boolean> {
 
 // 브라우저에서 보낸 요청이고 재발급 제외 경로가 아닐 때만 재발급을 시도합니다.
 // Next.js 서버에서 보낸 요청에는 브라우저 쿠키가 없어 재발급할 수 없습니다.
-function canRefresh(path: string): boolean {
-  return typeof window !== "undefined" && !NO_REFRESH_PATHS.some((p) => path.startsWith(p));
+function canRefresh(path: string, method?: string): boolean {
+  if (typeof window === "undefined") return false;
+  if (path === "/api/cart" && (!method || method.toUpperCase() === "GET")) return false;
+  return !NO_REFRESH_PATHS.some((p) => path.startsWith(p));
 }
 
 // Retry-After는 대기 초 또는 HTTP 날짜로 올 수 있습니다. 읽을 수 없으면 호출 화면에서 대기값을 정합니다.
@@ -79,17 +84,35 @@ export async function apiRequest<T>(
   expectedStatus?: number,
 ): Promise<T> {
   // 같은 요청을 재발급 후 한 번 더 보낼 수 있도록 요청 부분을 함수로 분리합니다.
-  const send = () =>
-    fetch(`${API_BASE_URL}${path}`, {
-      cache: 'no-store',
-      ...init,
-      credentials: "include",
-      headers: {
-        Accept: "application/json",
-        ...(init.body ? { "Content-Type": "application/json" } : {}),
-        ...init.headers,
-      },
-    });
+  const send = async () => {
+    const controller = init.signal ? null : new AbortController();
+    const timeoutId = controller
+      ? setTimeout(() => {
+          controller.abort(new Error("Request timeout"));
+        }, DEFAULT_REQUEST_TIMEOUT_MS)
+      : null;
+
+    try {
+      return await fetch(`${API_BASE_URL}${path}`, {
+        cache: "no-store",
+        ...init,
+        signal: init.signal ?? controller?.signal,
+        credentials: "include",
+        headers: {
+          Accept: "application/json",
+          ...(init.body ? { "Content-Type": "application/json" } : {}),
+          ...init.headers,
+        },
+      });
+    } catch (error) {
+      if (controller?.signal.aborted) {
+        throw new ApiRequestError("서버 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.", 504);
+      }
+      throw error;
+    } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId);
+    }
+  };
 
   let response = await send();
 
@@ -98,7 +121,7 @@ export async function apiRequest<T>(
 
   // Access Token 만료로 401이면 재발급 후 원래 요청을 한 번만 다시 보냅니다.
   // 재발급에 실패하면 다시 보내지 않고, 아래에서 기존과 같이 401 오류를 던집니다.
-  if (response.status === 401 && canRefresh(path) && canResend) {
+  if (response.status === 401 && canRefresh(path, init.method) && canResend) {
     const refreshed = await refreshAccessToken();
     if (refreshed) response = await send();
   }

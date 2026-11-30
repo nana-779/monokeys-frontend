@@ -42,6 +42,7 @@ export async function getCartApi(): Promise<ProductType[]> {
         name: item.name ?? item.product?.name ?? '',
         price: item.price ?? item.product?.basePrice ?? 0,
         stockQuantity: item.stockQuantity ?? item.product?.stockQuantity ?? 999,
+        totalStockQuantity: item.totalStockQuantity ?? item.product?.stockQuantity,
         quantity: item.quantity ?? 1,
         partType: item.partType ?? '',
         additionalPrice: item.additionalPrice ?? 0,

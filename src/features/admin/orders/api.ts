@@ -1,3 +1,4 @@
+import type { BuildPart } from '@/features/orders/build-parts'
 import { API_BASE_URL } from '@/lib/api-client'
 
 export type AdminOrder = {
@@ -16,7 +17,7 @@ export type AdminOrder = {
   roadAddress: string
   detailAddress: string
   memo: string | null
-  items: { name: string; quantity: number }[]
+  items: { parts?: BuildPart[]; name: string; quantity: number }[]
 }
 
 export async function getAdminOrders(): Promise<AdminOrder[]> {

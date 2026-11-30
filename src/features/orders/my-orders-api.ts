@@ -1,3 +1,4 @@
+import type { BuildPart } from '@/features/orders/build-parts'
 import { apiRequest } from '@/lib/api-client'
 
 export type MyOrder = {
@@ -7,7 +8,7 @@ export type MyOrder = {
   orderStatus: 'PENDING' | 'ORDERED' | 'CANCELLED' | 'CONFIRMED' | 'REFUNDED'
   paymentStatus: 'READY' | 'PAID' | 'FAILED' | 'CANCELLED' | null
   deliveryStatus: 'PREPARING' | 'SHIPPING' | 'DELIVERED' | 'RETURNED' | 'CANCELLED' | null
-  items: Array<{ orderItemId: number; productName: string; unitPrice: number; quantity: number; thumbnailUrl: string | null }>
+  items: Array<{ parts?: BuildPart[]; orderItemId: number; productName: string; unitPrice: number; quantity: number; thumbnailUrl: string | null }>
 }
 
 export type MyOrderDetail = MyOrder & {

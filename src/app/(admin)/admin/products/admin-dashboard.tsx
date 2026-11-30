@@ -1894,7 +1894,11 @@ export default function AdminDashboard({
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <div className="flex h-[72px] items-center border-b border-zinc-100 px-6">
+        <Link
+          aria-label="MONO / KEYS 홈페이지"
+          className="flex h-[72px] items-center border-b border-zinc-100 px-6 transition hover:bg-zinc-50 focus-visible:outline-2 focus-visible:-outline-offset-2"
+          href="/"
+        >
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-900 text-white shadow-[0_5px_14px_rgba(0,0,0,0.12)]">
             <Icon name="box" size={20} strokeWidth={2} />
           </div>
@@ -1906,7 +1910,7 @@ export default function AdminDashboard({
               관리자 콘솔
             </div>
           </div>
-        </div>
+        </Link>
         <nav className="flex-1 px-3 py-6">
           <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400">
             상품 관리
@@ -1988,16 +1992,6 @@ export default function AdminDashboard({
             </div>
           </div>
           <div className="flex items-center gap-3">
-            <span className="hidden rounded-full border border-zinc-200 bg-zinc-100 px-2.5 py-1 text-[10px] font-bold uppercase tracking-[0.08em] text-zinc-700 sm:inline">
-              {previewMode ? "미리보기" : "시스템 정상"}
-            </span>
-            <button
-              aria-label="알림"
-              className="relative flex h-9 w-9 items-center justify-center rounded-lg text-zinc-500 transition hover:bg-zinc-100"
-            >
-              <Icon name="bell" size={19} />
-              <span className="absolute right-2 top-1.5 h-1.5 w-1.5 rounded-full bg-zinc-900 ring-2 ring-white" />
-            </button>
           </div>
         </header>
 

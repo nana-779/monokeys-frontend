@@ -79,14 +79,21 @@ export async function confirmPaymentApi(input: PaymentConfirmInput): Promise<Ord
   return res.data
 }
 
+function notifyPaymentFailure(orderId: string, message: string, options?: RequestInit) {
+  return apiRequest<ApiResponse<string>>(
+    `/api/payments/fail?orderId=${encodeURIComponent(orderId)}&message=${encodeURIComponent(message)}`,
+    { ...options, method: 'POST' },
+  )
+}
+
+export async function cancelPendingOrderApi(orderId: string, message: string, keepalive = false): Promise<void> {
+  const result = await notifyPaymentFailure(orderId, message, { keepalive, signal: AbortSignal.timeout(15_000) })
+  if (result?.success !== true) throw new Error('주문 취소 응답을 확인하지 못했습니다.')
+}
+
 export async function failPaymentApi(orderId: string, message?: string): Promise<void> {
   try {
-    await apiRequest<ApiResponse<string>>(
-      `/api/payments/fail?orderId=${encodeURIComponent(orderId)}&message=${encodeURIComponent(message || '결제 실패')}`,
-      {
-        method: 'POST',
-      },
-    )
+    await notifyPaymentFailure(orderId, message || '결제 실패')
   } catch {
     // 실패 통지는 최선형 처리
   }

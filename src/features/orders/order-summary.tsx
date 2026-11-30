@@ -1,3 +1,4 @@
+import { BuildParts } from '@/features/orders/build-parts'
 import { ProductImage } from '@/components/common/product-image'
 import { formatPrice } from '@/lib/store-shared'
 import type { MyOrder } from './my-orders-api'
@@ -26,6 +27,7 @@ export function OrderItems({ items, alignedWithOrderNumber = false }: { items: M
           <div className="min-w-0 break-words">
             <p className="text-sm font-semibold">{item.productName}</p>
             <p className="mt-1 text-xs text-neutral-600">{formatPrice(item.unitPrice)} · {item.quantity}개</p>
+              <BuildParts parts={item.parts} />
           </div>
         </li>
       ))}

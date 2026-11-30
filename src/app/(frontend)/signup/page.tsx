@@ -476,9 +476,11 @@ export default function SignupPage() {
               </button>
             )}
           </div>
-          <span className={`mt-1 block text-xs ${emailFeedback.color}`} id="signup-email-feedback" role="status">
-            {emailFeedback.text}
-          </span>
+          {!verification.verified && (
+            <span className={`mt-1 block text-xs ${emailFeedback.color}`} id="signup-email-feedback" role="status">
+              {emailFeedback.text}
+            </span>
+          )}
           {verification.challenge && (
             <div className="mt-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
@@ -527,7 +529,7 @@ export default function SignupPage() {
             )}
             {/* 번호가 만료된 뒤 재발송도 제한됐다면 만료와 요청 제한을 함께 안내합니다. */}
             {verification.feedback && (verification.feedback.error || !verification.challenge || verification.codeSeconds > 0) && (
-              <p className={`mt-2 text-xs ${verification.feedback.error ? 'text-red-700' : 'text-green-700'}`}>
+              <p className={`mt-2 text-xs ${verification.feedback.error ? 'text-red-700' : 'text-green-600'}`}>
                 {verification.feedback.text}
               </p>
             )}

@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { BackendErrorState } from '@/components/common/backend-error-state'
 import { ProductCard } from '@/components/common/product-card'
+import { ProductCardSkeleton, Skeleton } from '@/components/common/skeleton'
 import { getCategories, getPaginatedProducts } from '@/features/products/api'
 import type { Category } from '@/features/products/types'
 import type { StoreProduct } from '@/lib/store-shared'
@@ -98,21 +99,23 @@ const SORT_OPTIONS = [
   { value: 'name_asc', label: '이름순' },
 ] as const
 
-export function ProductGridSkeleton() {
+export function ProductGridSkeleton({ withToolbar = false }: { withToolbar?: boolean }) {
   return (
-    <div
-      aria-busy="true"
-      aria-label="상품 목록을 불러오는 중입니다"
-      className="grid grid-cols-4 gap-4 max-lg:grid-cols-2 max-sm:grid-cols-1"
-      role="status"
-    >
-      {Array.from({ length: 8 }).map((_, idx) => (
-        <div className="space-y-3" key={idx}>
-          <div className="aspect-square w-full animate-pulse rounded-xl bg-zinc-100" />
-          <div className="h-4 w-3/4 animate-pulse rounded bg-zinc-100" />
-          <div className="h-4 w-1/3 animate-pulse rounded bg-zinc-200" />
+    <div aria-busy="true" aria-label="상품 목록을 불러오는 중입니다" role="status">
+      {withToolbar && (
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <Skeleton className="h-6 w-20 rounded" />
+          <div className="flex items-center gap-3">
+            <Skeleton className="h-7 w-20 rounded-md" />
+            <Skeleton className="h-4 w-16 rounded" />
+          </div>
         </div>
-      ))}
+      )}
+      <div className="grid grid-cols-4 gap-4 max-lg:grid-cols-2 max-sm:grid-cols-1">
+        {Array.from({ length: 8 }).map((_, idx) => (
+          <ProductCardSkeleton key={idx} />
+        ))}
+      </div>
     </div>
   )
 }
@@ -302,7 +305,11 @@ export function ProductGrid() {
               </option>
             ))}
           </select>
-          <span>총 {totalElements}개 상품</span>
+          {loading ? (
+            <Skeleton className="h-4 w-16 rounded" />
+          ) : (
+            <span>총 {totalElements}개 상품</span>
+          )}
         </div>
       </div>
 

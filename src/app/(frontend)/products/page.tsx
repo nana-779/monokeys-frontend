@@ -12,7 +12,7 @@ export default function ProductsPage() {
           Everything for a more considered desk.
         </h1>
       </div>
-      <Suspense fallback={<ProductGridSkeleton />}>
+      <Suspense fallback={<ProductGridSkeleton withToolbar />}>
         <ProductGrid />
       </Suspense>
     </section>

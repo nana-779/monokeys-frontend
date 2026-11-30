@@ -3,6 +3,8 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useEffect, useState } from 'react'
+import { Skeleton } from '@/components/common/skeleton'
+import { RefundPageSkeleton } from '@/features/orders/order-skeletons'
 import { apiRequest } from '@/lib/api-client'
 
 export const labels = {
@@ -73,7 +75,9 @@ export function RefundWorkflow({ orderNumber, compact = false, shipping = false 
       <p className="text-sm text-neutral-600">주문내역으로 이동합니다.</p>
     </div>
   )
-  if (busy || (!row && !error)) return <RefundSpinner />
+  if (busy || (!row && !error)) {
+    return compact ? <Skeleton className="h-9 w-24 rounded-md" /> : <RefundPageSkeleton />
+  }
   const detail = '/mypage/orders/' + encodeURIComponent(orderNumber)
   return <div className={compact ? 'grid w-full min-w-0 justify-items-center gap-2 break-words text-sm' : 'mx-auto max-w-lg space-y-5 text-center text-sm'}>
     {error && <p role="alert">{error}</p>}

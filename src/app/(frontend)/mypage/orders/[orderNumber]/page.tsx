@@ -5,7 +5,8 @@ import { useParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
 import { confirmMyDelivery, readMyOrder, type MyOrderDetail } from '@/features/orders/my-orders-api'
 import { OrderItems, OrderStatus } from '@/features/orders/order-summary'
-import { useWithdrawalSession } from '@/features/user/withdrawal-session'
+import { OrderDetailSkeleton } from '@/features/orders/order-skeletons'
+import { useAuthChecking, useWithdrawalSession } from '@/features/user/withdrawal-session'
 import { ApiRequestError } from '@/lib/api-client'
 import { formatPrice } from '@/lib/store-shared'
 
@@ -14,6 +15,7 @@ type Detail = { status: 'loading' | 'login' | 'missing' | 'error' } | { status: 
 export default function OrderDetailPage() {
   const { orderNumber } = useParams<{ orderNumber: string }>()
   const session = useWithdrawalSession()
+  const authChecking = useAuthChecking()
 
   return (
     <section className="mx-auto w-[92%] max-w-5xl py-10 sm:py-14">
@@ -21,6 +23,8 @@ export default function OrderDetailPage() {
       <h1 className="mb-6 text-3xl font-bold tracking-tight">주문 상세</h1>
       {session ? (
         <OrderDetail key={JSON.stringify([session.user.id, session.sessionVersion, orderNumber])} orderNumber={orderNumber} />
+      ) : authChecking ? (
+        <OrderDetailSkeleton />
       ) : <LoginLink />}
       <Link href="/mypage/orders" className="mt-6 inline-block rounded-md border border-neutral-300 px-4 py-2 text-sm">
         주문 내역으로 돌아가기
@@ -70,7 +74,7 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
   }
 
   switch (detail.status) {
-    case 'loading': return <p role="status" className="text-sm">주문 정보를 불러오는 중입니다.</p>
+    case 'loading': return <OrderDetailSkeleton />
     case 'login': return <LoginLink />
     case 'missing': return <p role="alert" className="text-sm">주문을 찾을 수 없습니다.</p>
     case 'error': return (

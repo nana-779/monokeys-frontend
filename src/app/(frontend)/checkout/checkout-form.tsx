@@ -10,6 +10,7 @@ import { renderPaymentWidgets } from '@/features/payments/order-widget-rendering
 import { paymentErrorMessage } from '@/features/payments/payment-request'
 import { loadPostcode, postcodeError } from '@/features/user/postcode'
 import { ProductCartContext } from '@/features/cart/components/CartContext'
+import { Skeleton } from '@/components/common/skeleton'
 import Link from 'next/link'
 
 const PART_TYPE_LABELS: Record<string, string> = {
@@ -20,7 +21,7 @@ const PART_TYPE_LABELS: Record<string, string> = {
 }
 
 export function CheckoutForm() {
-  const { selectedItems } = useCart()
+  const { selectedItems, cartLoading } = useCart()
   const { refreshCart } = useContext(ProductCartContext)
 
   const [message, setMessage] = useState('')
@@ -501,6 +502,17 @@ export function CheckoutForm() {
             {tossWidgetsState.status === 'error' && (
               <p className="mb-4 text-sm text-red-600">{tossWidgetsState.message}</p>
             )}
+            {tossWidgetsState.status !== 'error' && !widgetReady && (cartLoading || totalAmount > 0) && (
+              <div aria-busy="true" aria-label="결제 수단을 불러오는 중입니다" className="mb-4 space-y-4 py-1" role="status">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {[0, 1, 2, 3].map((idx) => (
+                    <Skeleton className="h-12 w-full rounded-lg" key={idx} />
+                  ))}
+                </div>
+                <Skeleton className="h-14 w-full rounded-lg" />
+                <Skeleton className="h-9 w-2/3 rounded-md" />
+              </div>
+            )}
             <div id="toss-payment-method" />
             <div id="toss-agreement" />
           </div>
@@ -509,16 +521,34 @@ export function CheckoutForm() {
         <aside className="h-fit rounded-xl bg-zinc-100 p-7 lg:sticky lg:top-28">
           <h2 className="text-xl font-medium tracking-[-0.03em]">Order summary</h2>
           <div className="my-6 divide-y divide-zinc-200 border-y border-zinc-200">
-            {selectedItems.map((item, index) => (
-              <CheckoutOrderItem
-                key={item.cartItemId ?? `${item.productId}-${index}`}
-                item={item}
-              />
-            ))}
-            {!selectedItems.length && (
-              <p className="py-8 text-center text-sm text-zinc-500">
-                선택된 상품이 없습니다. 장바구니에서 주문할 상품을 선택해 주세요.
-              </p>
+            {cartLoading && !selectedItems.length ? (
+              <div aria-busy="true" aria-label="주문 상품 요약을 불러오는 중입니다" className="divide-y divide-zinc-200" role="status">
+                {[0, 1].map((idx) => (
+                  <div className="flex items-start gap-4 py-4" key={idx}>
+                    <Skeleton className="size-16 shrink-0 rounded-md" tone="strong" />
+                    <div className="min-w-0 flex-1 space-y-2">
+                      <Skeleton className="h-4 w-16 rounded" tone="strong" />
+                      <Skeleton className="h-4 w-3/4 rounded" tone="strong" />
+                      <Skeleton className="h-3 w-20 rounded" tone="strong" />
+                    </div>
+                    <Skeleton className="h-4 w-16 shrink-0 rounded" tone="strong" />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <>
+                {selectedItems.map((item, index) => (
+                  <CheckoutOrderItem
+                    key={item.cartItemId ?? `${item.productId}-${index}`}
+                    item={item}
+                  />
+                ))}
+                {!selectedItems.length && (
+                  <p className="py-8 text-center text-sm text-zinc-500">
+                    선택된 상품이 없습니다. 장바구니에서 주문할 상품을 선택해 주세요.
+                  </p>
+                )}
+              </>
             )}
           </div>
           <dl className="space-y-3 text-sm">

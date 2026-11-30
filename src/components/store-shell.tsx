@@ -23,7 +23,7 @@ import {
   type RequireLoginDetail,
 } from "@/features/auth/login-prompt";
 import { useCart } from "@/features/cart/cart-provider";
-import { WithdrawalSessionContext } from "@/features/user/withdrawal-session";
+import { AuthCheckingContext, WithdrawalSessionContext } from "@/features/user/withdrawal-session";
 import { ApiRequestError } from "@/lib/api-client";
 import { ProductCartContext } from "@/features/cart/components/CartContext";
 import { ProductType } from "@/features/cart/interface/Product";
@@ -247,9 +247,11 @@ export function StoreShell({ children }: { children: ReactNode }) {
         visible={navVisible}
       />
       <main className="min-h-screen pt-[123px] md:pt-[150px]">
-        <WithdrawalSessionContext.Provider value={withdrawalSessionValue}>
-          {children}
-        </WithdrawalSessionContext.Provider>
+        <AuthCheckingContext.Provider value={authChecking}>
+          <WithdrawalSessionContext.Provider value={withdrawalSessionValue}>
+            {children}
+          </WithdrawalSessionContext.Provider>
+        </AuthCheckingContext.Provider>
       </main>
       <div
         className={`fixed inset-0 z-[60] transition ${authOpen ? "pointer-events-auto" : "pointer-events-none"}`}

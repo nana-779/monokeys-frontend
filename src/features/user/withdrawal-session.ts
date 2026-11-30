@@ -19,7 +19,12 @@ export type WithdrawalSession = {
 // 실제 로그인에서 이 컨텍스트로 사용자 상태와 정리 함수를 전달하는 연결은 아직 없습니다.
 // 연결 전에는 기본값이 null이므로 탈퇴 화면에 로그인 안내가 표시됩니다.
 export const WithdrawalSessionContext = createContext<WithdrawalSession | null>(null)
+export const AuthCheckingContext = createContext(false)
 
 export function useWithdrawalSession() {
   return useContext(WithdrawalSessionContext)
+}
+
+export function useAuthChecking() {
+  return useContext(AuthCheckingContext)
 }

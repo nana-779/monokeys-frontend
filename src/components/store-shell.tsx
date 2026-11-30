@@ -289,18 +289,31 @@ export function StoreShell({ children }: { children: ReactNode }) {
           {authUser ? (
             <>
               <div className="flex flex-1 flex-col justify-center">
-                <p className="text-xs font-semibold tracking-[0.16em] text-zinc-400">
-                  SIGNED IN AS
-                </p>
-                <p className="mt-4 break-all text-2xl font-medium tracking-[-0.04em]">
-                  {authUser.email}
-                </p>
-                <div className="mt-8 flex items-center justify-between border-y border-zinc-200 py-4 text-sm">
-                  <span className="text-zinc-500">Role</span>
-                  <strong className="uppercase tracking-[0.1em]">
-                    {authUser.role}
-                  </strong>
-                </div>
+                {authUser.role === "user" ? (
+                  <>
+                    <p className="break-words text-sm font-medium text-zinc-500">
+                      {authUser.email}
+                    </p>
+                    <p className="mt-4 break-words text-2xl font-medium tracking-[-0.04em]">
+                      {authUser.name?.trim() ? `${authUser.name.trim()} 회원님` : "회원님"} 안녕하세요!
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-xs font-semibold tracking-[0.16em] text-zinc-400">
+                      SIGNED IN AS
+                    </p>
+                    <p className="mt-4 break-all text-2xl font-medium tracking-[-0.04em]">
+                      {authUser.email}
+                    </p>
+                    <div className="mt-8 flex items-center justify-between border-y border-zinc-200 py-4 text-sm">
+                      <span className="text-zinc-500">Role</span>
+                      <strong className="uppercase tracking-[0.1em]">
+                        {authUser.role}
+                      </strong>
+                    </div>
+                  </>
+                )}
                 {authUser.role === "user" && (
                   <Link
                     className="mt-5 inline-flex h-12 items-center justify-center rounded-md border border-zinc-300 text-sm font-semibold transition hover:border-zinc-950 hover:bg-zinc-50"
@@ -316,7 +329,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
                     href="/admin/products"
                     onClick={() => setAuthOpen(false)}
                   >
-                    PRODUCT MANAGEMENT
+                    상품 / 주문 관리
                   </Link>
                 )}
                 {authError && (

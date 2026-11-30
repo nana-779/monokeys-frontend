@@ -21,6 +21,7 @@ export function AddToCart({ product, image }: { product: StoreProduct; image?: s
       name: product.name,
       price: unitPrice,
       stockQuantity: product.stockQuantity,
+      totalStockQuantity: product.stockQuantity,
       quantity,
       thumbnailUrl: image ?? '',
       partType: '',

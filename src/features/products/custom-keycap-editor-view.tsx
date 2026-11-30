@@ -16,6 +16,7 @@ import { useRouter } from 'next/navigation'
 import { MinusIcon, PlusIcon } from '@/components/icons'
 import { requestLoginPrompt } from '@/features/auth/login-prompt'
 import { useCart } from '@/features/cart/cart-provider'
+import { getRemainingStockForProduct } from '@/features/cart/cart-stock'
 import {
   deleteCustomKeycapImage,
   uploadCustomKeycapImages,
@@ -1161,11 +1162,20 @@ export function CustomKeycapEditorView({ product }: CustomKeycapEditorViewProps)
       alert('이미지 업로드, 문구 입력, 또는 인쇄 배경색 선택으로 디자인을 완성해 주세요.')
       return
     }
-    const existingCartQty = cartItems
-      .filter((item) => !item.manualBuildId && !item.autoBuildId && item.productId === String(product.id))
-      .reduce((sum, item) => sum + item.quantity, 0)
-    if (existingCartQty + quantity > product.stockQuantity) {
-      alert(`${product.name}의 현재 재고수는 ${product.stockQuantity}개입니다.`)
+    const remainingStock = getRemainingStockForProduct(
+      cartItems.map((item) => ({
+        ...item,
+        stockQuantity: item.stockQuantity ?? product.stockQuantity,
+      })),
+      product.id,
+      product.stockQuantity,
+    )
+    if (quantity > remainingStock) {
+      alert(
+        remainingStock <= 0
+          ? `${product.name}의 남은 재고가 모두 장바구니에 담겨 있습니다.`
+          : `${product.name}의 추가 가능 재고는 ${remainingStock}개입니다.`,
+      )
       return
     }
 
@@ -1223,6 +1233,8 @@ export function CustomKeycapEditorView({ product }: CustomKeycapEditorViewProps)
         unitPrice: product.basePrice,
         shippingFee: product.shippingFee || 3000,
         quantity,
+        stockQuantity: product.stockQuantity,
+        totalStockQuantity: product.stockQuantity,
         customDesignData: JSON.stringify(designPayload),
       })
       if (!added) {

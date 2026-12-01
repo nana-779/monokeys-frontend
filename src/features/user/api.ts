@@ -136,3 +136,74 @@ export async function changeMyPassword(currentPassword: string, newPassword: str
     body: JSON.stringify({ currentPassword, newPassword }),
   }, 200)
 }
+
+export type SavedAddress = {
+  addressId: number
+  addressAlias: string
+  recipientName: string
+  recipientPhone: string
+  postalCode: string
+  roadAddress: string
+  detailAddress: string
+  isDefault: boolean
+}
+
+export type AddressSaveInput = {
+  addressAlias: string
+  recipientName: string
+  recipientPhone: string
+  postalCode: string
+  roadAddress: string
+  detailAddress: string
+  isDefault?: boolean
+}
+
+/** 로그인 회원의 저장된 배송지 목록을 조회합니다. */
+export async function getMyAddresses(): Promise<SavedAddress[]> {
+  const data = await memberRequest<SavedAddress[]>('/api/users/me/addresses', {
+    cache: 'no-store',
+  }, 200)
+  return Array.isArray(data) ? data : []
+}
+
+/** 새 배송지를 추가합니다. */
+export async function createMyAddress(input: AddressSaveInput): Promise<SavedAddress> {
+  const created = await memberRequest<SavedAddress>('/api/users/me/addresses', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  }, 201)
+  if (!created) {
+    throw new Error('등록된 배송지 정보를 확인하지 못했습니다.')
+  }
+  return created
+}
+
+/** 기존 배송지를 수정합니다. */
+export async function updateMyAddress(addressId: number, input: AddressSaveInput): Promise<SavedAddress> {
+  const updated = await memberRequest<SavedAddress>(`/api/users/me/addresses/${addressId}`, {
+    method: 'PATCH',
+    body: JSON.stringify(input),
+  }, 200)
+  if (!updated) {
+    throw new Error('수정된 배송지 정보를 확인하지 못했습니다.')
+  }
+  return updated
+}
+
+/** 특정 배송지를 기본 배송지로 설정합니다. */
+export async function setDefaultMyAddress(addressId: number): Promise<SavedAddress> {
+  const updated = await memberRequest<SavedAddress>(`/api/users/me/addresses/${addressId}/default`, {
+    method: 'PATCH',
+  }, 200)
+  if (!updated) {
+    throw new Error('기본 배송지 변경 결과를 확인하지 못했습니다.')
+  }
+  return updated
+}
+
+/** 배송지를 삭제합니다. (최소 1개는 유지되어야 합니다.) */
+export async function deleteMyAddress(addressId: number): Promise<void> {
+  await memberRequest(`/api/users/me/addresses/${addressId}`, {
+    method: 'DELETE',
+  }, 200)
+}

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ApiRequestError, apiRequest, fetchCsrfToken } from './api-client'
+import { ApiRequestError, apiRequest, csrfFetch, fetchCsrfToken } from './api-client'
 
 async function withMockedBrowserFetch(mockFetch: typeof fetch, fn: () => Promise<void>) {
   const originalFetch = globalThis.fetch
@@ -165,6 +165,41 @@ test('새 토큰으로 다시 보내도 CSRF 오류이면 더 반복하지 않�
       )
       // 처음 요청 1번 + 토큰 새로 받기 1번 + 다시 보내기 1번 (무한 반복 없음)
       assert.equal(calls.filter((c) => c === 'POST /api/cart').length, 2)
+    },
+  )
+})
+
+test('csrfFetch도 CSRF 토큰 오류(403)이면 토큰을 새로 받아 한 번만 다시 보낸다', async () => {
+  const calls: string[] = []
+  const issued = ['stale-token', 'fresh-token']
+
+  await withMockedBrowserFetch(
+    (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      const method = (init?.method ?? 'GET').toUpperCase()
+      calls.push(`${method} ${new URL(url).pathname}`)
+
+      if (url.endsWith('/api/auth/csrf')) return csrfTokenResponse(issued.shift() ?? 'fresh-token')
+      if (url.endsWith('/api/admin/products/1') && method === 'PATCH') {
+        if (new Headers(init?.headers).get('X-XSRF-TOKEN') !== 'fresh-token') return csrfErrorResponse()
+        return new Response(JSON.stringify({ success: true }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`)
+    }) as typeof fetch,
+    async () => {
+      await fetchCsrfToken() // 오래된 토큰(stale-token)을 먼저 보관
+      calls.length = 0
+
+      const res = await csrfFetch('http://localhost:8080/api/admin/products/1', {
+        method: 'PATCH',
+        credentials: 'include',
+        body: new FormData(),
+      })
+      assert.equal(res.status, 200)
+      assert.deepEqual(calls, ['PATCH /api/admin/products/1', 'GET /api/auth/csrf', 'PATCH /api/admin/products/1'])
     },
   )
 })

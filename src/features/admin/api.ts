@@ -1,4 +1,4 @@
-import { API_BASE_URL, ApiRequestError, csrfHeaders } from "@/lib/api-client";
+import { API_BASE_URL, ApiRequestError, csrfFetch } from "@/lib/api-client";
 
 type ApiResponse<T> = {
   success: boolean;
@@ -91,10 +91,9 @@ export async function createAdminProduct(
     new Blob([JSON.stringify(input)], { type: "application/json" }),
   );
   if (image) body.append("image", image);
-  const response = await fetch(`${API_BASE_URL}/api/admin/products`, {
+  const response = await csrfFetch(`${API_BASE_URL}/api/admin/products`, {
     method: "POST",
     credentials: "include",
-    headers: await csrfHeaders("POST"),
     body,
   });
   const product = await readResponse<{ productId: number }>(response);
@@ -112,9 +111,9 @@ export async function updateAdminProduct(
     new Blob([JSON.stringify(input)], { type: "application/json" }),
   );
   if (image) body.append("image", image);
-  const response = await fetch(
+  const response = await csrfFetch(
     `${API_BASE_URL}/api/admin/products/${encodeURIComponent(productId)}`,
-    { method: "PATCH", body, credentials: "include", headers: await csrfHeaders("PATCH") },
+    { method: "PATCH", body, credentials: "include" },
   );
   return readResponse<AdminProductRecord>(response);
 }
@@ -122,9 +121,9 @@ export async function updateAdminProduct(
 export async function deleteAdminProduct(productId: string): Promise<void> {
   let response: Response;
   try {
-    response = await fetch(
+    response = await csrfFetch(
       `${API_BASE_URL}/api/admin/products/${encodeURIComponent(productId)}`,
-      { method: "DELETE", credentials: "include", headers: await csrfHeaders("DELETE") },
+      { method: "DELETE", credentials: "include" },
     );
   } catch {
     throw new Error("서버에 연결할 수 없어 삭제 결과를 확인하지 못했습니다. 목록을 새로고침해 주세요.");

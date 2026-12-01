@@ -128,6 +128,22 @@ async function renewCsrfToken(): Promise<boolean> {
   return (await fetchCsrfToken()) !== null;
 }
 
+// apiRequest를 쓰지 않고 fetch를 직접 써야 하는 요청(파일 업로드 등)을 위한 함수입니다.
+// fetch와 같은 방식으로 쓰면 되고, CSRF 헤더를 붙여 보내며 CSRF 오류(403)면 토큰을 새로 받아 한 번만 다시 보냅니다.
+// (apiRequest와 같은 재시도 방식. 응답 처리는 호출하는 쪽에서 기존처럼 합니다)
+export async function csrfFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const send = async () =>
+    fetch(url, {
+      ...init,
+      headers: { ...(await csrfHeaders(init.method)), ...(init.headers as Record<string, string> | undefined) },
+    });
+  let response = await send();
+  if ((await isCsrfError(response)) && (await renewCsrfToken())) {
+    response = await send();
+  }
+  return response;
+}
+
 // 진행 중인 재발급 요청입니다. 여러 요청이 동시에 401을 받아도 재발급은 한 번만 보냅니다.
 let refreshPromise: Promise<boolean> | null = null;
 

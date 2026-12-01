@@ -1,5 +1,5 @@
 import type { BuildPart } from '@/features/orders/build-parts'
-import { API_BASE_URL, csrfHeaders } from '@/lib/api-client'
+import { API_BASE_URL, csrfFetch } from '@/lib/api-client'
 
 export type AdminOrder = {
   id: number
@@ -39,10 +39,10 @@ export type AdminOrderChanges = Partial<
 >
 
 export async function updateAdminOrder(id: number, changes: AdminOrderChanges) {
-  const response = await fetch(`${API_BASE_URL}/api/admin/orders/${id}`, {
+  const response = await csrfFetch(`${API_BASE_URL}/api/admin/orders/${id}`, {
     method: 'PATCH',
     credentials: 'include',
-    headers: { 'Content-Type': 'application/json', ...(await csrfHeaders('PATCH')) },
+    headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(changes),
   })
   const result = (await response.json()) as { success: boolean; message?: string }

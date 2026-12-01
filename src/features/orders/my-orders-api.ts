@@ -45,3 +45,7 @@ export async function readMyOrders(signal: AbortSignal): Promise<MyOrder[]> {
 export async function confirmMyDelivery(orderNumber: string) {
   await apiRequest('/api/orders/me/' + encodeURIComponent(orderNumber) + '/receipt', { method: 'POST' })
 }
+
+export async function confirmMyOrder(orderNumber: string) {
+  await apiRequest('/api/orders/me/' + encodeURIComponent(orderNumber) + '/confirm', { method: 'POST' })
+}

@@ -3,11 +3,11 @@
 import Link from 'next/link'
 import { useParams } from 'next/navigation'
 import { useEffect, useState } from 'react'
-import { confirmMyDelivery, readMyOrder, type MyOrderDetail } from '@/features/orders/my-orders-api'
+import { confirmMyDelivery, confirmMyOrder, readMyOrder, type MyOrderDetail } from '@/features/orders/my-orders-api'
 import { OrderItems, OrderStatus } from '@/features/orders/order-summary'
 import { OrderDetailSkeleton } from '@/features/orders/order-skeletons'
 import { useAuthChecking, useWithdrawalSession } from '@/features/user/withdrawal-session'
-import { ApiRequestError } from '@/lib/api-client'
+import { apiRequest, ApiRequestError } from '@/lib/api-client'
 import { formatPrice } from '@/lib/store-shared'
 
 type Detail = { status: 'loading' | 'login' | 'missing' | 'error' } | { status: 'ready'; order: MyOrderDetail }
@@ -37,19 +37,33 @@ function LoginLink() {
   return <Link href="/?login=1" className="text-sm underline">로그인 후 주문 확인하기</Link>
 }
 
+const BLOCKING_REFUND_STATUSES = new Set(['PENDING_APPROVAL', 'REQUESTED', 'AWAITING_RETURN', 'COMPLETED'])
+
 // 상세 URL로 직접 들어와도 본인 주문 API에서 데이터를 다시 확인합니다.
 function OrderDetail({ orderNumber }: { orderNumber: string }) {
   const [detail, setDetail] = useState<Detail>({ status: 'loading' })
+  const [refundStatus, setRefundStatus] = useState<string | null>(null)
   const [confirming, setConfirming] = useState(false)
+  const [orderConfirming, setOrderConfirming] = useState(false)
   const [receiptError, setReceiptError] = useState('')
+  const [confirmError, setConfirmError] = useState('')
   const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     const controller = new AbortController()
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)])
-    void readMyOrder(orderNumber, signal)
-      .then((order) => {
-        if (!controller.signal.aborted) setDetail({ status: 'ready', order })
+    const refundPath = '/api/payments/orders/' + encodeURIComponent(orderNumber) + '/refund/request'
+
+    void Promise.all([
+      readMyOrder(orderNumber, signal),
+      apiRequest<{ data?: { status?: string | null } }>(refundPath, { signal })
+        .then((res) => res.data?.status ?? null)
+        .catch(() => null),
+    ])
+      .then(([order, latestRefundStatus]) => {
+        if (controller.signal.aborted) return
+        setRefundStatus(latestRefundStatus)
+        setDetail({ status: 'ready', order })
       })
       .catch((error: unknown) => {
         if (controller.signal.aborted) return
@@ -73,6 +87,23 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
     }
   }
 
+  async function confirmPurchase(order: MyOrderDetail) {
+    if (!window.confirm('구매를 확정하면 반품/환불 신청이 제한됩니다. 구매를 확정하시겠습니까?')) {
+      return
+    }
+    setOrderConfirming(true)
+    setConfirmError('')
+    try {
+      await confirmMyOrder(orderNumber)
+      setDetail({ status: 'ready', order: { ...order, orderStatus: 'CONFIRMED' } })
+    } catch (error) {
+      setConfirmError(error instanceof Error ? error.message : '구매 확정을 저장하지 못했습니다.')
+      setAttempt(value => value + 1)
+    } finally {
+      setOrderConfirming(false)
+    }
+  }
+
   switch (detail.status) {
     case 'loading': return <OrderDetailSkeleton />
     case 'login': return <LoginLink />
@@ -88,6 +119,7 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
     )
     case 'ready': {
       const { order } = detail
+      const hasBlockingRefund = Boolean(refundStatus && BLOCKING_REFUND_STATUSES.has(refundStatus))
       return (
         <div className="space-y-5 rounded-md border border-neutral-200 p-5">
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
@@ -103,12 +135,35 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
             {order.trackingCompany && <><dt>택배사</dt><dd>{order.trackingCompany}</dd></>}
             {order.trackingNumber && <><dt>운송장 번호</dt><dd className="break-all tabular-nums">{order.trackingNumber}</dd></>}
           </dl>
-          {!order.receiptConfirmed && ['SHIPPING','DELIVERED'].includes(order.deliveryStatus ?? '') && ['ORDERED', 'CONFIRMED'].includes(order.orderStatus) && (
-            <div className="space-y-2"><p className="text-sm">상품을 받으셨다면 수령 확인 후 반품/환불을 신청할 수 있습니다.</p>
+          {order.orderStatus === 'CONFIRMED' && (
+            <p className="text-sm font-semibold text-zinc-900">구매 확정 완료</p>
+          )}
+          {!order.receiptConfirmed && ['SHIPPING','DELIVERED'].includes(order.deliveryStatus ?? '') && order.orderStatus === 'ORDERED' && (
+            <div className="space-y-2"><p className="text-sm">상품을 받으셨다면 수령 확인 후 구매 확정 또는 반품/환불을 신청할 수 있습니다.</p>
             <button className="rounded-md border px-4 py-2 text-sm" disabled={confirming} onClick={() => confirmReceipt(order)}>수령 확인</button></div>
           )}
-          {order.receiptConfirmed && order.deliveryStatus === 'DELIVERED' && <Link className="underline" href={`/checkout/refund/${encodeURIComponent(orderNumber)}`}>반품/환불 신청</Link>}
+          {order.receiptConfirmed && order.deliveryStatus === 'DELIVERED' && order.orderStatus === 'ORDERED' && (
+            <div className="space-y-2">
+              {!hasBlockingRefund && (
+                <p className="text-sm text-neutral-600">상품에 이상이 없다면 구매 확정을 눌러 주세요. 구매 확정 후에는 반품/환불 신청이 제한됩니다.</p>
+              )}
+              <div className="flex flex-wrap items-center gap-3">
+                {!hasBlockingRefund && (
+                  <button
+                    type="button"
+                    className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"
+                    disabled={orderConfirming}
+                    onClick={() => confirmPurchase(order)}
+                  >
+                    구매 확정
+                  </button>
+                )}
+                <Link className="underline text-sm" href={`/checkout/refund/${encodeURIComponent(orderNumber)}`}>반품/환불 신청</Link>
+              </div>
+            </div>
+          )}
           {receiptError && <p role="alert" className="text-sm">{receiptError}</p>}
+          {confirmError && <p role="alert" className="text-sm text-red-700">{confirmError}</p>}
           <div className="space-y-3 border-t border-neutral-200 pt-4">
             <h2 className="text-sm font-semibold">주문 상품</h2>
             <OrderItems items={order.items} />

@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '@/lib/api-client'
+import { API_BASE_URL, csrfHeaders } from '@/lib/api-client'
 
 type ApiResponse<T> = {
   success: boolean
@@ -27,6 +27,7 @@ export async function uploadCustomKeycapImages(
   const response = await fetch(`${API_BASE_URL}/api/custom-keycaps/images`, {
     method: 'POST',
     credentials: 'include',
+    headers: await csrfHeaders('POST'),
     body: formData,
   })
   const result = (await response.json().catch(() => null)) as ApiResponse<CustomKeycapImageUploadResult> | null
@@ -45,5 +46,6 @@ export async function deleteCustomKeycapImage(imageUrl: string): Promise<void> {
   await fetch(`${API_BASE_URL}/api/custom-keycaps/images?${params.toString()}`, {
     method: 'DELETE',
     credentials: 'include',
+    headers: await csrfHeaders('DELETE'),
   }).catch(() => undefined)
 }

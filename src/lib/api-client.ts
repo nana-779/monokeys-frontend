@@ -64,16 +64,64 @@ async function fetchWithTimeout(path: string, init: RequestInit): Promise<Respon
   }
 }
 
+// ===== CSRF 토큰 (ETC-005) =====
+// 서버는 XSRF-TOKEN 쿠키 값과 X-XSRF-TOKEN 헤더 값이 같을 때만 POST·PUT·PATCH·DELETE를 통과시킵니다.
+const CSRF_HEADER = "X-XSRF-TOKEN";
+// 데이터를 바꾸지 않는 요청은 서버가 CSRF 검사를 하지 않으므로 헤더를 붙이지 않습니다.
+const CSRF_SAFE_METHODS = ["GET", "HEAD", "OPTIONS"];
+
+// 서버에서 받은 CSRF 토큰을 메모리에 보관합니다. (새로고침하면 비워지고, 다음 요청 때 다시 받습니다)
+let csrfToken: string | null = null;
+// 진행 중인 토큰 요청입니다. 여러 요청이 동시에 토큰을 찾아도 서버에는 한 번만 요청합니다.
+let csrfPromise: Promise<string | null> | null = null;
+
+// GET /api/auth/csrf로 토큰을 받습니다. 응답과 함께 XSRF-TOKEN 쿠키도 저장됩니다.
+// 쿠키를 직접 읽지 않고 응답 본문의 토큰을 쓰는 이유: 배포 후 프론트와 백엔드 도메인이 달라도 동작하도록
+export function fetchCsrfToken(): Promise<string | null> {
+  if (!csrfPromise) {
+    csrfPromise = fetchWithTimeout("/api/auth/csrf", {
+      cache: "no-store",
+      credentials: "include",
+      headers: { Accept: "application/json" },
+    })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((body: { data?: { token?: unknown } } | null) => {
+        csrfToken = typeof body?.data?.token === "string" ? body.data.token : null;
+        return csrfToken;
+      })
+      .catch(() => null)
+      .finally(() => {
+        csrfPromise = null;
+      });
+  }
+  return csrfPromise;
+}
+
+// 상태를 바꾸는 요청에 붙일 CSRF 헤더를 만듭니다. 토큰이 아직 없으면 먼저 받아 옵니다.
+// fetch를 직접 쓰는 곳에서도 headers에 펼쳐 넣어 사용할 수 있도록 내보냅니다.
+// Next.js 서버에서 보낸 요청에는 브라우저 쿠키가 없어 CSRF 쿠키와 짝을 맞출 수 없으므로 붙이지 않습니다.
+export async function csrfHeaders(method: string = "GET"): Promise<Record<string, string>> {
+  if (typeof window === "undefined") return {};
+  if (CSRF_SAFE_METHODS.includes(method.toUpperCase())) return {};
+  const token = csrfToken ?? (await fetchCsrfToken());
+  return token ? { [CSRF_HEADER]: token } : {};
+}
+
 // 진행 중인 재발급 요청입니다. 여러 요청이 동시에 401을 받아도 재발급은 한 번만 보냅니다.
 let refreshPromise: Promise<boolean> | null = null;
 
 // Refresh Token 쿠키로 새 Access Token을 발급받습니다. 성공하면 true를 반환합니다.
 function refreshAccessToken(): Promise<boolean> {
   if (!refreshPromise) {
-    refreshPromise = fetchWithTimeout("/api/auth/refresh", {
-      method: "POST",
-      credentials: "include",
-    })
+    // 재발급도 POST라서 CSRF 헤더가 필요합니다.
+    refreshPromise = csrfHeaders("POST")
+      .then((headers) =>
+        fetchWithTimeout("/api/auth/refresh", {
+          method: "POST",
+          credentials: "include",
+          headers,
+        }),
+      )
       .then((res) => res.ok)
       .catch(() => false)
       .finally(() => {
@@ -104,7 +152,8 @@ export async function apiRequest<T>(
   expectedStatus?: number,
 ): Promise<T> {
   // 같은 요청을 재발급 후 한 번 더 보낼 수 있도록 요청 부분을 함수로 분리합니다.
-  const send = () =>
+  // POST·PUT·PATCH·DELETE에는 CSRF 토큰 헤더를 붙입니다.
+  const send = async () =>
     fetchWithTimeout(path, {
       cache: "no-store",
       ...init,
@@ -112,6 +161,7 @@ export async function apiRequest<T>(
       headers: {
         Accept: "application/json",
         ...(init.body ? { "Content-Type": "application/json" } : {}),
+        ...(await csrfHeaders(init.method)),
         ...init.headers,
       },
     });

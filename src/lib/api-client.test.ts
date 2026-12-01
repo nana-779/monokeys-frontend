@@ -46,7 +46,16 @@ test('GET /api/cart가 401을 반환하면 토큰 재발급 후 재시도한다'
         })
       }
 
+      if (url.endsWith('/api/auth/csrf')) {
+        return new Response(JSON.stringify({ success: true, data: { headerName: 'X-XSRF-TOKEN', token: 'test-csrf' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+
       if (url.endsWith('/api/auth/refresh')) {
+        // 재발급 요청에 CSRF 헤더가 붙었는지 확인합니다.
+        assert.equal(new Headers(init?.headers).get('X-XSRF-TOKEN'), 'test-csrf')
         return new Response(null, { status: 204 })
       }
 
@@ -57,7 +66,8 @@ test('GET /api/cart가 401을 반환하면 토큰 재발급 후 재시도한다'
         '/api/cart',
       )
       assert.equal(res.data[0]?.cartItemId, 1)
-      assert.deepEqual(calls, ['GET /api/cart', 'POST /api/auth/refresh', 'GET /api/cart'])
+      // 재발급(POST) 전에 CSRF 토큰을 먼저 받아 옵니다.
+      assert.deepEqual(calls, ['GET /api/cart', 'GET /api/auth/csrf', 'POST /api/auth/refresh', 'GET /api/cart'])
     },
   )
 })

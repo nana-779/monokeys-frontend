@@ -9,18 +9,21 @@ type PaymentAttempt = {
 }
 
 export type CheckoutPaymentState =
-  | { phase: 'idle' | 'unknownOrder' | 'unknownPayment'; message?: string; previousAmount?: undefined }
+  | { phase: 'idle' | 'unknownPayment'; message?: string; previousAmount?: undefined }
+  | { phase: 'unknownOrder'; message: string; startedAt?: number; previousAmount?: undefined }
   | { phase: 'cleanupFailed'; message: string; previousAmount?: number }
   | { phase: 'cancelling'; previousAmount?: number }
   | { phase: 'creating' | 'settingAmount' | 'handedOff'; previousAmount: number }
   | { phase: 'review'; previousAmount: number; finalAmount: number }
 
 const unknownOrderMessage =
-  '주문 생성 결과를 확인하지 못했습니다. 중복 주문을 막기 위해 새 주문을 받지 않습니다. 주문 내역을 확인해 주세요.'
+  '주문 생성 여부를 확인하지 못했습니다. 주문 내역을 확인하고, 확인이 어려우면 고객센터에 문의해 주세요.'
+const offlineMessage = '인터넷 연결을 확인한 뒤 다시 결제해 주세요.'
 const cleanupFailedMessage =
   '결제 대기 주문의 취소를 확인하지 못했습니다. 취소를 다시 시도하거나 주문 내역을 확인해 주세요.'
 const invalidAmountMessage = '서버에서 확정한 결제 금액을 확인하지 못했습니다.'
 const unknownPaymentMessage = '결제 결과를 확인하지 못했습니다. 다시 결제하기 전에 주문 내역을 확인해 주세요.'
+const approvalPending = 'APPROVAL_PENDING'
 
 const definitivePaymentErrors = new Set([
   'USER_CANCEL', 'PAY_PROCESS_CANCELED', 'WIDGET_NOT_READY', 'PAY_PROCESS_ABORTED',
@@ -47,7 +50,8 @@ export async function setCheckoutWidgetAmount(widget: AmountWidget, amount: numb
 // 결제창을 열기 전까지 생성과 취소를 한 건씩 처리합니다.
 export function createCheckoutPaymentFlow(deps: {
   onChange: (state: CheckoutPaymentState) => void
-  remember: (order: string | null, code?: string) => void
+  remember: (pending: string | null) => void
+  isOffline?: () => boolean
   cancelOrder: (orderNumber: string, reason: string, keepalive: boolean, code?: string) => Promise<void>
   creationWasRejected: (error: unknown) => boolean
   errorMessage: (error: unknown) => string
@@ -73,15 +77,14 @@ export function createCheckoutPaymentFlow(deps: {
     change({ phase: 'idle', message })
   }
 
-  function unknownOrder() {
-    deps.remember('')
-    change({ phase: 'unknownOrder', message: unknownOrderMessage })
+  function unknownOrder(startedAt?: number) {
+    change({ phase: 'unknownOrder', message: unknownOrderMessage, startedAt })
   }
 
   async function cancel(reason: string, message: string, keepalive = false) {
     if (!orderNumber || phase === 'cancelling') return
     const previousAmount = attempt?.previousAmount
-    deps.remember(orderNumber, cleanupCode)
+    deps.remember(cleanupCode ? `${orderNumber}:${cleanupCode}` : orderNumber)
     change({ phase: 'cancelling', previousAmount })
     try {
       await deps.cancelOrder(orderNumber, reason, keepalive, cleanupCode)
@@ -116,6 +119,7 @@ export function createCheckoutPaymentFlow(deps: {
         const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined
         if (typeof code !== 'string' || !definitivePaymentErrors.has(code)) {
           // 결제창에 넘긴 뒤의 통신 오류는 승인 결과를 알 수 없으므로 주문을 정리하지 않습니다.
+          deps.remember(`${currentOrder}:${approvalPending}`)
           change({ phase: 'unknownPayment', message: unknownPaymentMessage })
           return
         }
@@ -127,13 +131,21 @@ export function createCheckoutPaymentFlow(deps: {
   }
 
   return {
-    restore(pending: string | null, code?: string) {
-      if (phase !== 'idle' || pending === null) return
-      if (!pending) {
-        unknownOrder()
+    restore(pending: string | null, hasPendingApproval = false) {
+      if (phase !== 'idle') return
+      const [order, code] = (pending ?? '').split(':', 2)
+      if (hasPendingApproval || (order && code === approvalPending)) {
+        change({ phase: 'unknownPayment', message: unknownPaymentMessage })
         return
       }
-      orderNumber = pending
+      if (pending === null) return
+      if (!order) {
+        // 기존 빈 값도 잠금을 복원하며 최초 시각을 새로 추정하지 않습니다.
+        const startedAt = Number(code)
+        unknownOrder(Number.isSafeInteger(startedAt) && startedAt > 0 ? startedAt : undefined)
+        return
+      }
+      orderNumber = order
       cleanupCode = code && definitivePaymentErrors.has(code) ? code : undefined
       change({ phase: 'cleanupFailed', message: cleanupFailedMessage })
     },
@@ -155,17 +167,25 @@ export function createCheckoutPaymentFlow(deps: {
         return
       }
 
-      deps.remember('')
+      // 요청이 전송되지 않은 경우에만 연결 복구 후 바로 재시도할 수 있습니다.
+      if (deps.isOffline?.()) {
+        attempt = undefined
+        change({ phase: 'idle', message: offlineMessage })
+        return
+      }
+      // 응답을 잃어도 최초 전송 시각은 보존합니다. 만료 시각만으로 생성 결과를 판단할 수 없습니다.
+      const startedAt = Date.now()
+      deps.remember(`:${startedAt}`)
       let created: CreatedOrder | null | undefined
       try {
         created = await input.createOrder()
       } catch (error) {
         if (deps.creationWasRejected(error)) clear(deps.errorMessage(error))
-        else unknownOrder()
+        else unknownOrder(startedAt)
         return
       }
       if (typeof created?.orderNumber !== 'string' || !created.orderNumber.trim()) {
-        unknownOrder()
+        unknownOrder(startedAt)
         return
       }
       orderNumber = created.orderNumber

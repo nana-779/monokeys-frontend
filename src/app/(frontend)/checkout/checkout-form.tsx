@@ -5,7 +5,7 @@ import { useCart } from '@/features/cart/cart-provider'
 import { getCurrentUser } from '@/features/auth/api'
 import { formatPrice } from '@/lib/store-shared'
 import { ApiRequestError } from '@/lib/api-client'
-import { cancelPendingOrderApi, submitOrderApi } from './api'
+import { APPROVAL_PENDING_ORDER_KEY, cancelPendingOrderApi, submitOrderApi } from './api'
 import { createCheckoutPaymentFlow, setCheckoutWidgetAmount, type CheckoutPaymentState } from './checkout-payment'
 import { useTossWidgets } from '@/features/payments/use-toss-widgets'
 import {
@@ -43,13 +43,14 @@ export function CheckoutForm() {
       setPayment(state)
     },
     cancelOrder: cancelPendingOrderApi,
+    isOffline: () => navigator.onLine === false,
     creationWasRejected: (error) =>
       error instanceof ApiRequestError && [400, 401, 403, 409, 422].includes(error.status),
     errorMessage: paymentErrorMessage,
-    remember(order, code) {
+    remember(pending) {
       try {
-        if (order === null) sessionStorage.removeItem(PENDING_ORDER_KEY)
-        else sessionStorage.setItem(PENDING_ORDER_KEY, code ? `${order}:${code}` : order)
+        if (pending === null) sessionStorage.removeItem(PENDING_ORDER_KEY)
+        else sessionStorage.setItem(PENDING_ORDER_KEY, pending)
       } catch {
         // 저장소를 사용할 수 없어도 현재 화면의 중복 요청은 차단합니다.
       }
@@ -97,9 +98,10 @@ export function CheckoutForm() {
 
   useEffect(() => {
     try {
-      const pending = sessionStorage.getItem(PENDING_ORDER_KEY)
-      const [order, code] = (pending ?? '').split(':', 2)
-      paymentFlow.restore(pending === null ? null : order, code)
+      paymentFlow.restore(
+        sessionStorage.getItem(PENDING_ORDER_KEY),
+        Boolean(sessionStorage.getItem(APPROVAL_PENDING_ORDER_KEY)),
+      )
     } catch { /* 저장소를 사용할 수 없음 */ }
     const leave = () => { void paymentFlow.leave() }
     window.addEventListener('pagehide', leave)
@@ -670,6 +672,11 @@ export function CheckoutForm() {
           {checkoutMessage && (
             <p className="mt-5 text-sm text-red-600" role="alert">
               {checkoutMessage}
+            </p>
+          )}
+          {payment.phase === 'unknownOrder' && payment.startedAt !== undefined && (
+            <p className="mt-2 text-sm text-zinc-600">
+              주문 요청 시각 {new Date(payment.startedAt).toLocaleString('ko-KR')}
             </p>
           )}
           {payment.phase === 'cleanupFailed' && (

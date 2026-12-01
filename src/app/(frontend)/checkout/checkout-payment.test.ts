@@ -16,13 +16,14 @@ function deferred<T>() {
   return { promise, resolve }
 }
 
-function checkout() {
+function checkout(isOffline?: () => boolean) {
   const calls: string[] = []
   let view: CheckoutPaymentState = { phase: 'idle' }
   let remembered: string | null = null
   const flow = createCheckoutPaymentFlow({
     onChange(state) { view = state },
     remember(order) { remembered = order },
+    isOffline,
     async cancelOrder(order, _reason, keepalive) { calls.push(`cancel:${order}:${keepalive}`) },
     creationWasRejected: (error) => error === 'rejected',
     errorMessage: () => '결제를 요청하지 못했습니다.',
@@ -236,13 +237,49 @@ for (const finalPayAmount of [undefined, null, '10000', 0, -1, 0.5, NaN, Infinit
   })
 }
 
-test('blocks resubmission after an ambiguous order creation response', async () => {
+test('keeps the first ambiguous request time and blocks resubmission after reload and expiry', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: 1_000 })
   const { flow, calls, input, view, remembered } = checkout()
-  await flow.begin({ ...input, createOrder: async () => { throw Error('response lost') } })
+  await flow.begin({ ...input, createOrder: async () => {
+    t.mock.timers.tick(12_000)
+    throw Error('response lost')
+  } })
   await flow.begin(input)
-  assert.equal(view().phase, 'unknownOrder')
-  assert.equal(remembered(), '')
+  const unknown = view()
+  assert.equal(unknown.phase, 'unknownOrder')
+  if (unknown.phase === 'unknownOrder') assert.equal(unknown.startedAt, 1_000)
+  assert.equal(remembered(), ':1000')
   assert.deepEqual(calls, [])
+
+  t.mock.timers.tick(31 * 60_000)
+  const remounted = checkout()
+  remounted.flow.restore(remembered())
+  await remounted.flow.begin(remounted.input)
+  await remounted.flow.retryCancellation()
+  assert.deepEqual(remounted.view(), unknown)
+  assert.deepEqual(remounted.calls, [])
+})
+
+test('keeps a legacy unknown order locked without inventing its request time', async () => {
+  const { flow, calls, input, view } = checkout()
+  flow.restore('')
+  await flow.begin(input)
+  const state = view()
+  assert.equal(state.phase, 'unknownOrder')
+  if (state.phase === 'unknownOrder') assert.equal(state.startedAt, undefined)
+  assert.deepEqual(calls, [])
+})
+
+test('allows a safe retry after going offline before order submission', async () => {
+  let offline = true
+  const { flow, calls, input, view, remembered } = checkout(() => offline)
+  await flow.begin(input)
+  assert.equal(view().phase, 'idle')
+  assert.equal(remembered(), null)
+  assert.deepEqual(calls, [])
+  offline = false
+  await Promise.all([flow.begin(input), flow.begin(input)])
+  assert.deepEqual(calls, ['create', 'amount:10000', 'pay:ORD-FIRST'])
 })
 
 test('unlocks after an explicit order creation rejection', async () => {
@@ -320,11 +357,20 @@ test('does not cancel a provider handoff when its SDK rejects after page exit', 
 })
 
 test('keeps an unknown SDK handoff out of the failed-order endpoint', async () => {
-  const { flow, calls, input, view } = checkout()
+  const { flow, calls, input, view, remembered } = checkout()
   await flow.begin({ ...input, requestPayment: async () => { throw new Error('response lost') } })
   await flow.begin(input)
   assert.deepEqual(calls, ['create', 'amount:10000'])
   assert.equal(view().phase, 'unknownPayment')
+
+  for (const [pending, fromSuccess] of [[remembered(), false], [null, true]] as const) {
+    const remounted = checkout()
+    remounted.flow.restore(pending, fromSuccess)
+    await remounted.flow.retryCancellation()
+    await remounted.flow.begin(remounted.input)
+    assert.equal(remounted.view().phase, 'unknownPayment')
+    assert.deepEqual(remounted.calls, [])
+  }
 })
 
 test('a restored cleanup retries with the original definitive provider failure code', async () => {
@@ -336,7 +382,7 @@ test('a restored cleanup retries with the original definitive provider failure c
     creationWasRejected: () => false,
     errorMessage: String,
   })
-  flow.restore('ORD-FIRST', 'PAY_PROCESS_ABORTED')
+  flow.restore('ORD-FIRST:PAY_PROCESS_ABORTED')
   await flow.retryCancellation()
   assert.deepEqual(calls, ['PAY_PROCESS_ABORTED'])
 })

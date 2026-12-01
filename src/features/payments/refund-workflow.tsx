@@ -15,7 +15,7 @@ export const labels = {
   REJECTED: '거절', WITHDRAWN: '철회', AWAITING_RETURN: '보류 · 회수 대기',
 }
 export const reasons = { CHANGE_OF_MIND: '단순 변심', DEFECT: '상품 불량', WRONG_ITEM: '오배송' }
-// <반품 가능한 수량과 공임을 제외한 개당 환불액을 화면에 전달합니다.>
+// <반품 가능한 수량과 주문 당시 개당 환불액을 화면에 전달합니다.>
 type ReturnItem = { orderItemId: number; name: string; quantity: number; unitRefund: number; assemblyFee: number | null }
 export type Workflow = {
   options: ReturnItem[]
@@ -145,7 +145,7 @@ export function RefundWorkflow({ orderNumber, compact = false, shipping = false 
                     <strong className="block break-words">{item.name}</strong>
                     <span className="block text-xs text-zinc-600">개당 환불액 {item.unitRefund.toLocaleString()}원 · 신청 가능 {item.quantity}개</span>
                     <span className="block break-all text-xs text-zinc-500">주문번호 {orderNumber}</span>
-                    {!cancellation && item.assemblyFee !== null && <span className="block text-xs">완제품 반품 · 불량/오배송만 가능 · 대당 공임 {item.assemblyFee.toLocaleString()}원 제외</span>}
+                    {!cancellation && item.assemblyFee !== null && <span className="block text-xs">완제품 반품 · 불량/오배송만 가능 · 대당 조립대행비 {item.assemblyFee.toLocaleString()}원도 환불</span>}
                   </span>
                 </label>
                 {!!quantities[item.orderItemId] && <input type="number" aria-label={item.name + ' 환불 수량'}

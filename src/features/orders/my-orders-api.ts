@@ -5,8 +5,8 @@ export type MyOrder = {
   orderNumber: string
   orderedAt: string
   paymentAmount: number | null
-  orderStatus: 'PENDING' | 'ORDERED' | 'CANCELLED' | 'CONFIRMED' | 'REFUNDED'
-  paymentStatus: 'READY' | 'PAID' | 'FAILED' | 'CANCELLED' | null
+  orderStatus: 'PENDING' | 'ORDERED' | 'CANCELLED' | 'FAILED' | 'CONFIRMED' | 'REFUNDED'
+  paymentStatus: 'READY' | 'PAID' | 'CANCELLED' | null
   deliveryStatus: 'PREPARING' | 'SHIPPING' | 'DELIVERED' | 'RETURNED' | 'CANCELLED' | null
   items: Array<{ parts?: BuildPart[]; orderItemId: number; productName: string; unitPrice: number; quantity: number; thumbnailUrl: string | null }>
 }

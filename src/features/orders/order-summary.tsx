@@ -12,6 +12,9 @@ const deliveryLabels: Record<NonNullable<MyOrder['deliveryStatus']>, string> = {
 }
 
 export function OrderStatus({ order }: { order: MyOrder }) {
+  if (order.orderStatus === 'FAILED') {
+    return <p className="text-sm font-medium text-red-600">결제 실패</p>
+  }
   return <p className="text-sm text-neutral-600">{order.deliveryStatus ? deliveryLabels[order.deliveryStatus] : '배송 정보 없음'}</p>
 }
 

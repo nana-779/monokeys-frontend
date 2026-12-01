@@ -3,9 +3,10 @@
 import { Suspense, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { confirmPaymentApi, OrderResponseData } from '../api'
+import { confirmPaymentApi, failPaymentApi, OrderResponseData } from '../api'
 import { useCart } from '@/features/cart/cart-provider'
 import { formatPrice } from '@/lib/store-shared'
+import { ApiRequestError } from '@/lib/api-client'
 
 function CheckoutSuccessContent() {
   const searchParams = useSearchParams()
@@ -44,10 +45,12 @@ function CheckoutSuccessContent() {
         setOrder(confirmedOrder)
         setStatus('success')
       } catch (err) {
+        const msg = err instanceof Error ? err.message : '결제 승인 처리 중 오류가 발생했습니다.'
+        if (orderId && err instanceof ApiRequestError) {
+          void failPaymentApi(orderId, msg, 'CONFIRM_FAILED')
+        }
         setStatus('error')
-        setErrorMessage(
-          err instanceof Error ? err.message : '결제 승인 처리 중 오류가 발생했습니다.',
-        )
+        setErrorMessage(msg)
       }
     }
 

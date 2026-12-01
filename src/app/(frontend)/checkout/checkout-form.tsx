@@ -21,7 +21,7 @@ const PART_TYPE_LABELS: Record<string, string> = {
 }
 
 export function CheckoutForm() {
-  const { selectedItems, cartLoading } = useCart()
+  const { selectedItems, cartLoading, openCart } = useCart()
   const { refreshCart } = useContext(ProductCartContext)
 
   const [message, setMessage] = useState('')
@@ -522,7 +522,23 @@ export function CheckoutForm() {
         </div>
 
         <aside className="h-fit rounded-xl bg-zinc-100 p-7 lg:sticky lg:top-28">
-          <h2 className="text-xl font-medium tracking-[-0.03em]">Order summary</h2>
+          <div className="flex items-baseline justify-between gap-2">
+            <h2 className="text-xl font-medium tracking-[-0.03em]">Order summary</h2>
+            {selectedItems.length > 0 && (
+              <button
+                type="button"
+                onClick={openCart}
+                className="text-xs font-medium text-zinc-500 underline underline-offset-4 transition hover:text-zinc-950"
+              >
+                장바구니 수정
+              </button>
+            )}
+          </div>
+          {selectedItems.length > 0 && (
+            <p className="mt-1.5 text-xs text-zinc-500">
+              상품 수량 조절 및 삭제는 장바구니에서 변경할 수 있습니다.
+            </p>
+          )}
           <div className="my-6 divide-y divide-zinc-200 border-y border-zinc-200">
             {cartLoading && !selectedItems.length ? (
               <div aria-busy="true" aria-label="주문 상품 요약을 불러오는 중입니다" className="divide-y divide-zinc-200" role="status">

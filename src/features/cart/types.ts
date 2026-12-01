@@ -13,11 +13,14 @@ export type CartItem = {
   unitPrice: number
   shippingFee: number
   quantity: number
+  stockQuantity?: number
+  totalStockQuantity?: number
   itemKind?: CartItemKind
   includeAssembly?: boolean
   manualBuildId?: number
   autoBuildId?: number
   buildType?: 'MANUAL' | 'AUTO'
+  partProductIds?: number[]
   partDetails?: CartBuildPart[]
   customDesignData?: string
 }

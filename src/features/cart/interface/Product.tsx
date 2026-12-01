@@ -3,6 +3,7 @@ export interface CartBuildPart {
     partType: string;
     name: string;
     unitPrice: number;
+    stockQuantity?: number;
 }
 
 export interface ProductType {
@@ -10,7 +11,8 @@ export interface ProductType {
     productId : number,         // Id
     name : string,              // 이름
     price : number,             // 기본 단가
-    stockQuantity : number,             // 재고수
+    stockQuantity : number,             // 현재 행 기준 최대 가능 수량 (다른 장바구니 항목 사용량 제외)
+    totalStockQuantity? : number,       // DB 상품 원재고 (또는 빌드 부품 중 최소 원재고)
     quantity : number,          // 담은 수량
     thumbnailUrl : string | undefined,      // 이미지 주소
     partType : string,          // 카테고리 분류

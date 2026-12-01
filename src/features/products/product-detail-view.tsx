@@ -96,6 +96,8 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
       unitPrice,
       shippingFee: product.shippingFee,
       quantity,
+      stockQuantity: product.stockQuantity,
+      totalStockQuantity: product.stockQuantity,
     });
   };
 

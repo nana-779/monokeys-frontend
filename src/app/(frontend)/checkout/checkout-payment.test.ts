@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cancelPendingOrderApi, confirmPaymentApi, failPaymentApi } from './api'
+import {
+  cancelPendingOrderApi, canRetryPaymentApproval, confirmPaymentApi,
+  failPaymentApi, isApprovalUnconfirmed, isProviderFailureUnconfirmed, recoverPaymentApi,
+} from './api'
+import { ApiRequestError } from '../../../lib/api-client'
 import { createCheckoutPaymentFlow, setCheckoutWidgetAmount, type CheckoutPaymentState } from './checkout-payment'
 import { paymentSelectionError, trackPaymentSelection, virtualAccountMessage } from '../../../features/payments/order-widget-rendering'
 
@@ -288,7 +292,7 @@ test('leaves successful provider handoff to the existing redirect pages', async 
 
 test('cleans up a rejected SDK request before allowing another order', async () => {
   const { flow, calls, input, view } = checkout()
-  await flow.begin({ ...input, requestPayment: async () => { throw Error('USER_CANCEL') } })
+  await flow.begin({ ...input, requestPayment: async () => { throw Object.assign(new Error('사용자 취소'), { code: 'USER_CANCEL' }) } })
   assert.deepEqual(calls, ['create', 'amount:10000', 'cancel:ORD-FIRST:false'])
   assert.equal(view().phase, 'idle')
 })
@@ -313,6 +317,28 @@ test('does not cancel a provider handoff when its SDK rejects after page exit', 
   assert.deepEqual(calls, ['create', 'amount:10000', 'pay:ORD-FIRST'])
 })
 
+test('keeps an unknown SDK handoff out of the failed-order endpoint', async () => {
+  const { flow, calls, input, view } = checkout()
+  await flow.begin({ ...input, requestPayment: async () => { throw new Error('response lost') } })
+  await flow.begin(input)
+  assert.deepEqual(calls, ['create', 'amount:10000'])
+  assert.equal(view().phase, 'unknownPayment')
+})
+
+test('a restored cleanup retries with the original definitive provider failure code', async () => {
+  const calls: Array<string | undefined> = []
+  const flow = createCheckoutPaymentFlow({
+    onChange() {},
+    remember() {},
+    async cancelOrder(_order, _reason, _keepalive, code) { calls.push(code) },
+    creationWasRejected: () => false,
+    errorMessage: String,
+  })
+  flow.restore('ORD-FIRST', 'PAY_PROCESS_ABORTED')
+  await flow.retryCancellation()
+  assert.deepEqual(calls, ['PAY_PROCESS_ABORTED'])
+})
+
 test('serializes amount updates and skips stale widget initialization', async () => {
   const calls: number[] = []
   const entered = deferred<void>()
@@ -334,19 +360,35 @@ test('serializes amount updates and skips stale widget initialization', async ()
 })
 
 test('keeps the existing approval and failure endpoints and reports a rejected cancellation', async (t) => {
-  const calls: Array<{ path: string; options?: RequestInit }> = []
+  const calls: Array<{ path: string; code: string | null; options?: RequestInit }> = []
   const approval = { orderNumber: 'ORD-FIRST', finalPayAmount: 12_000 }
   t.mock.method(globalThis, 'fetch', async (url: string, options?: RequestInit) => {
-    const path = new URL(url).pathname
-    calls.push({ path, options })
-    if (path.endsWith('/complete')) return Response.json({ success: true, data: approval })
+    const { pathname: path, searchParams } = new URL(url)
+    calls.push({ path, code: searchParams.get('code'), options })
+    if (path.endsWith('/complete') || path.endsWith('/recover')) return Response.json({ success: true, data: approval })
     return Response.json({ success: false, message: 'cancel failed' }, { status: 503 })
   })
   const request = { orderId: 'ORD-FIRST', amount: 12_000, paymentKey: 'fixture' }
   assert.deepEqual(await confirmPaymentApi(request), approval)
-  await failPaymentApi(request.orderId)
+  assert.deepEqual(await recoverPaymentApi(request), approval)
+  await failPaymentApi(request.orderId, '결제 실패', 'PAY_PROCESS_ABORTED')
   await assert.rejects(cancelPendingOrderApi(request.orderId, '결제 취소', true))
-  assert.deepEqual(calls.map(({ path }) => path), ['/api/payments/complete', '/api/payments/fail', '/api/payments/fail'])
+  assert.deepEqual(calls.map(({ path, code }) => [path, code]), [
+    ['/api/payments/complete', null], ['/api/payments/complete/recover', null],
+    ['/api/payments/fail', 'PAY_PROCESS_ABORTED'], ['/api/payments/fail', 'USER_CANCEL'],
+  ])
   assert.deepEqual(JSON.parse(String(calls[0].options?.body)), request)
-  assert.equal(calls[2].options?.keepalive, true)
+  assert.deepEqual(JSON.parse(String(calls[1].options?.body)), request)
+  assert.equal(calls[3].options?.keepalive, true)
+})
+
+test('treats network errors, gateway timeouts and in-progress approval as unconfirmed', () => {
+  assert.equal(isApprovalUnconfirmed(new Error('connection lost')), true)
+  for (const status of [401, 409, 504]) assert.equal(isApprovalUnconfirmed(new ApiRequestError('pending', status)), true)
+  assert.equal(isApprovalUnconfirmed(new ApiRequestError('declined', 400)), false)
+  assert.equal(canRetryPaymentApproval(new ApiRequestError('blocked', 409)), false)
+  assert.equal(canRetryPaymentApproval(new ApiRequestError('blocked', 409, undefined, 'PAYMENT_APPROVAL_RETRYABLE')), true)
+  assert.equal(isProviderFailureUnconfirmed(null), true)
+  assert.equal(isProviderFailureUnconfirmed('NETWORK_ERROR'), true)
+  assert.equal(isProviderFailureUnconfirmed('PAY_PROCESS_ABORTED'), false)
 })

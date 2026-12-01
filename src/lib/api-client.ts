@@ -26,8 +26,7 @@ export class ApiRequestError extends Error {
 }
 
 // 재발급을 시도하지 않는 경로 목록입니다.
-// 로그인 상태 확인(/api/auth/me)이나 장바구니 조회(/api/cart)에서 발생한 401은
-// 로그인하지 않은 일반 방문자이므로 무의미한 재발급 네트워크 요청을 차단하여 속도를 높입니다.
+// 로그인·로그아웃·재발급과 비로그인 상태 확인(/api/auth/me), 공개 가입/인증 경로의 401은 재발급으로 해결하지 않습니다.
 const NO_REFRESH_PATHS = [
   "/api/auth/login",
   "/api/auth/logout",
@@ -39,13 +38,39 @@ const NO_REFRESH_PATHS = [
   "/api/users/signup",
 ];
 
+// 백엔드/RDS 일시 지연으로 화면 스켈레톤이 무한 정지하지 않도록 기본 요청 타임아웃을 제한합니다.
+const DEFAULT_REQUEST_TIMEOUT_MS = 12_000;
+
+async function fetchWithTimeout(path: string, init: RequestInit): Promise<Response> {
+  const controller = init.signal ? null : new AbortController();
+  const timeoutId = controller
+    ? setTimeout(() => {
+        controller.abort(new Error("Request timeout"));
+      }, DEFAULT_REQUEST_TIMEOUT_MS)
+    : null;
+
+  try {
+    return await fetch(`${API_BASE_URL}${path}`, {
+      ...init,
+      signal: init.signal ?? controller?.signal,
+    });
+  } catch (error) {
+    if (controller?.signal.aborted) {
+      throw new ApiRequestError("서버 응답 시간이 초과되었습니다. 잠시 후 다시 시도해 주세요.", 504);
+    }
+    throw error;
+  } finally {
+    if (timeoutId !== null) clearTimeout(timeoutId);
+  }
+}
+
 // 진행 중인 재발급 요청입니다. 여러 요청이 동시에 401을 받아도 재발급은 한 번만 보냅니다.
 let refreshPromise: Promise<boolean> | null = null;
 
 // Refresh Token 쿠키로 새 Access Token을 발급받습니다. 성공하면 true를 반환합니다.
 function refreshAccessToken(): Promise<boolean> {
   if (!refreshPromise) {
-    refreshPromise = fetch(`${API_BASE_URL}/api/auth/refresh`, {
+    refreshPromise = fetchWithTimeout("/api/auth/refresh", {
       method: "POST",
       credentials: "include",
     })
@@ -80,8 +105,8 @@ export async function apiRequest<T>(
 ): Promise<T> {
   // 같은 요청을 재발급 후 한 번 더 보낼 수 있도록 요청 부분을 함수로 분리합니다.
   const send = () =>
-    fetch(`${API_BASE_URL}${path}`, {
-      cache: 'no-store',
+    fetchWithTimeout(path, {
+      cache: "no-store",
       ...init,
       credentials: "include",
       headers: {

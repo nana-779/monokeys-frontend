@@ -13,6 +13,7 @@ const labels: Record<string, string> = {
   CANCELLED: '취소',
   REFUNDED: '환불 완료',
   CONFIRMED: '구매 확정',
+  FAILED: '결제 실패'
 }
 const headings = [
   '저장',
@@ -198,6 +199,7 @@ export default function AdminOrders() {
       (!exclude ||
         (o.orderStatus !== 'PENDING' &&
           o.orderStatus !== 'CANCELLED' &&
+          o.orderStatus !== 'FAILED' &&
           o.paymentStatus !== 'CANCELLED')),
   )
   const pages = Math.max(1, Math.ceil(visible.length / 50))

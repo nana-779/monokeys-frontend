@@ -9,7 +9,7 @@ type PaymentAttempt = {
 }
 
 export type CheckoutPaymentState =
-  | { phase: 'idle' | 'unknownOrder'; message?: string; previousAmount?: undefined }
+  | { phase: 'idle' | 'unknownOrder' | 'unknownPayment'; message?: string; previousAmount?: undefined }
   | { phase: 'cleanupFailed'; message: string; previousAmount?: number }
   | { phase: 'cancelling'; previousAmount?: number }
   | { phase: 'creating' | 'settingAmount' | 'handedOff'; previousAmount: number }
@@ -20,6 +20,12 @@ const unknownOrderMessage =
 const cleanupFailedMessage =
   '결제 대기 주문의 취소를 확인하지 못했습니다. 취소를 다시 시도하거나 주문 내역을 확인해 주세요.'
 const invalidAmountMessage = '서버에서 확정한 결제 금액을 확인하지 못했습니다.'
+const unknownPaymentMessage = '결제 결과를 확인하지 못했습니다. 다시 결제하기 전에 주문 내역을 확인해 주세요.'
+
+const definitivePaymentErrors = new Set([
+  'USER_CANCEL', 'PAY_PROCESS_CANCELED', 'WIDGET_NOT_READY', 'PAY_PROCESS_ABORTED',
+  'REJECT_CARD_PAYMENT', 'EXCEED_MAX_DAILY_PAYMENT_COUNT', 'EXCEED_MAX_PAYMENT_AMOUNT',
+])
 
 type AmountWidget = { setAmount: (amount: { currency: 'KRW'; value: number }) => Promise<unknown> }
 const widgetAmounts = new WeakMap<AmountWidget, Promise<unknown>>()
@@ -41,8 +47,8 @@ export async function setCheckoutWidgetAmount(widget: AmountWidget, amount: numb
 // 결제창을 열기 전까지 생성과 취소를 한 건씩 처리합니다.
 export function createCheckoutPaymentFlow(deps: {
   onChange: (state: CheckoutPaymentState) => void
-  remember: (order: string | null) => void
-  cancelOrder: (orderNumber: string, reason: string, keepalive: boolean) => Promise<void>
+  remember: (order: string | null, code?: string) => void
+  cancelOrder: (orderNumber: string, reason: string, keepalive: boolean, code?: string) => Promise<void>
   creationWasRejected: (error: unknown) => boolean
   errorMessage: (error: unknown) => string
 }) {
@@ -50,6 +56,7 @@ export function createCheckoutPaymentFlow(deps: {
   let attempt: PaymentAttempt | undefined
   let orderNumber: string | undefined
   let amount: number | undefined
+  let cleanupCode: string | undefined
   let left = false
 
   function change(state: CheckoutPaymentState) {
@@ -60,6 +67,7 @@ export function createCheckoutPaymentFlow(deps: {
   function clear(message?: string) {
     orderNumber = undefined
     amount = undefined
+    cleanupCode = undefined
     attempt = undefined
     deps.remember(null)
     change({ phase: 'idle', message })
@@ -73,10 +81,10 @@ export function createCheckoutPaymentFlow(deps: {
   async function cancel(reason: string, message: string, keepalive = false) {
     if (!orderNumber || phase === 'cancelling') return
     const previousAmount = attempt?.previousAmount
-    deps.remember(orderNumber)
+    deps.remember(orderNumber, cleanupCode)
     change({ phase: 'cancelling', previousAmount })
     try {
-      await deps.cancelOrder(orderNumber, reason, keepalive)
+      await deps.cancelOrder(orderNumber, reason, keepalive, cleanupCode)
       clear(message)
     } catch {
       change({ phase: 'cleanupFailed', message: cleanupFailedMessage, previousAmount })
@@ -104,19 +112,29 @@ export function createCheckoutPaymentFlow(deps: {
     } catch (error) {
       if (attempt !== current || (phase !== 'settingAmount' && phase !== 'handedOff')) return
       if (phase === 'handedOff' && left) return
+      if (phase === 'handedOff') {
+        const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined
+        if (typeof code !== 'string' || !definitivePaymentErrors.has(code)) {
+          // 결제창에 넘긴 뒤의 통신 오류는 승인 결과를 알 수 없으므로 주문을 정리하지 않습니다.
+          change({ phase: 'unknownPayment', message: unknownPaymentMessage })
+          return
+        }
+        cleanupCode = code
+      }
       const message = deps.errorMessage(error)
       await cancel(message, message, left)
     }
   }
 
   return {
-    restore(pending: string | null) {
+    restore(pending: string | null, code?: string) {
       if (phase !== 'idle' || pending === null) return
       if (!pending) {
         unknownOrder()
         return
       }
       orderNumber = pending
+      cleanupCode = code && definitivePaymentErrors.has(code) ? code : undefined
       change({ phase: 'cleanupFailed', message: cleanupFailedMessage })
     },
     async begin(input: PaymentAttempt) {

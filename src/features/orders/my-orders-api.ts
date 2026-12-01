@@ -5,8 +5,8 @@ export type MyOrder = {
   orderNumber: string
   orderedAt: string
   paymentAmount: number | null
-  orderStatus: 'PENDING' | 'ORDERED' | 'CANCELLED' | 'CONFIRMED' | 'REFUNDED'
-  paymentStatus: 'READY' | 'PAID' | 'FAILED' | 'CANCELLED' | null
+  orderStatus: 'PENDING' | 'ORDERED' | 'CANCELLED' | 'FAILED' | 'CONFIRMED' | 'REFUNDED'
+  paymentStatus: 'READY' | 'PAID' | 'CANCELLED' | null
   deliveryStatus: 'PREPARING' | 'SHIPPING' | 'DELIVERED' | 'RETURNED' | 'CANCELLED' | null
   items: Array<{ parts?: BuildPart[]; orderItemId: number; productName: string; unitPrice: number; quantity: number; thumbnailUrl: string | null }>
 }
@@ -44,4 +44,8 @@ export async function readMyOrders(signal: AbortSignal): Promise<MyOrder[]> {
 
 export async function confirmMyDelivery(orderNumber: string) {
   await apiRequest('/api/orders/me/' + encodeURIComponent(orderNumber) + '/receipt', { method: 'POST' })
+}
+
+export async function confirmMyOrder(orderNumber: string) {
+  await apiRequest('/api/orders/me/' + encodeURIComponent(orderNumber) + '/confirm', { method: 'POST' })
 }

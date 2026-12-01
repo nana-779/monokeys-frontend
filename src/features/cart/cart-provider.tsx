@@ -81,11 +81,14 @@ export function CartProvider({ children }: { children: ReactNode }) {
         unitPrice: p.price,
         shippingFee: 0,
         quantity: p.quantity,
+        stockQuantity: p.stockQuantity,
+        totalStockQuantity: p.totalStockQuantity,
         itemKind,
         includeAssembly: Boolean(p.includeAssembly),
         buildType: p.buildType as 'MANUAL' | 'AUTO' | undefined,
         manualBuildId: p.manualBuildId,
         autoBuildId: p.autoBuildId,
+        partProductIds: p.partProductIds,
         partDetails: p.partDetails,
         customDesignData: p.customDesignData,
       };
@@ -159,11 +162,13 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
       const effectiveProductId = Number(item.productId) || (manualBuildId ? -manualBuildId : (autoBuildId ? -autoBuildId : 0));
 
+      const resolvedStock = item.totalStockQuantity ?? item.stockQuantity;
       const isSuccess = await handleAddCart({
         productId: effectiveProductId,
         name: item.name,
         price: item.unitPrice,
-        stockQuantity: 999,
+        stockQuantity: resolvedStock ?? 999,
+        totalStockQuantity: resolvedStock,
         quantity: item.quantity,
         thumbnailUrl: item.image,
         partType: isCustom ? 'CUSTOM' : '',
@@ -174,6 +179,8 @@ export function CartProvider({ children }: { children: ReactNode }) {
         buildType: item.buildType,
         buildName: item.name || item.optionLabel || '',
         includeAssembly: item.optionLabel?.includes('조립 대행') ?? false,
+        partProductIds: item.partProductIds,
+        partDetails: item.partDetails,
         customDesignData: item.customDesignData,
       });
       if (isSuccess !== false) {

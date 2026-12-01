@@ -21,7 +21,7 @@ const verificationRow = 'grid gap-2 min-[420px]:grid-cols-[minmax(0,1fr)_auto]'
 const dialogClass =
   'm-auto w-[min(92%,480px)] rounded-xl border border-zinc-200 bg-white p-6 shadow-xl backdrop:bg-black/50'
 
-const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+const emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
 const phonePattern = /^010[0-9]{8}$/
 
 // 회원가입 필수 약관 목록
@@ -390,11 +390,21 @@ export default function SignupPage() {
   const passwordConfirmFeedback = getPasswordConfirmFeedback()
   // 4) 전화번호 피드백 (미충족: 빨강 / 형식 일치: 초록)
   const getPhoneFeedback = () => {
-    if (fields?.phoneNumber) {
-      return { text: fields.phoneNumber, color: 'text-red-700' }
+    const serverError = fields?.phoneNumber || fields?.phone
+    if (serverError) {
+      return { text: serverError, color: 'text-red-700' }
     }
+    // 1) 포커스 했다가 빈칸으로 남겨둔 경우
+    if (phoneTouched && !phone) {
+      return { text: '전화번호를 입력해 주세요.', color: 'text-red-700' }
+    }
+    // 2) 입력 중이나 형식이 미완성인 경우
     if (phone && !phoneValid) {
       return { text: '010으로 시작하는 11자리 연락처를 입력해 주세요.', color: 'text-red-700' }
+    }
+    // 3) 올바르게 11자리 입력 완료된 경우 (초록색 안내)
+    if (phone && phoneValid) {
+      return { text: '사용 가능한 연락처입니다.', color: 'text-green-600' }
     }
     return { text: '', color: '' }
   }
@@ -466,9 +476,11 @@ export default function SignupPage() {
               </button>
             )}
           </div>
-          <span className={`mt-1 block text-xs ${emailFeedback.color}`} id="signup-email-feedback" role="status">
-            {emailFeedback.text}
-          </span>
+          {!verification.verified && (
+            <span className={`mt-1 block text-xs ${emailFeedback.color}`} id="signup-email-feedback" role="status">
+              {emailFeedback.text}
+            </span>
+          )}
           {verification.challenge && (
             <div className="mt-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2 text-sm">
@@ -517,7 +529,7 @@ export default function SignupPage() {
             )}
             {/* 번호가 만료된 뒤 재발송도 제한됐다면 만료와 요청 제한을 함께 안내합니다. */}
             {verification.feedback && (verification.feedback.error || !verification.challenge || verification.codeSeconds > 0) && (
-              <p className={`mt-2 text-xs ${verification.feedback.error ? 'text-red-700' : 'text-green-700'}`}>
+              <p className={`mt-2 text-xs ${verification.feedback.error ? 'text-red-700' : 'text-green-600'}`}>
                 {verification.feedback.text}
               </p>
             )}
@@ -617,7 +629,7 @@ export default function SignupPage() {
             type="tel"
             value={formatPhoneNumber(phone)}
           />
-          {(fields?.phoneNumber || (phoneTouched && !phoneValid)) && (
+          {phoneFeedback.text && (
             <span className={`mt-1 block text-xs ${phoneFeedback.color}`}>
               {phoneFeedback.text}
             </span>

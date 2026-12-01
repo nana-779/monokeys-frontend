@@ -368,7 +368,7 @@ export function CheckoutForm() {
                 <button
                   type="button"
                   onClick={handleApplyDefaultEmail}
-                  className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
+                  className="cursor-pointer rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
                 >
                   기본 이메일 불러오기
                 </button>
@@ -393,7 +393,7 @@ export function CheckoutForm() {
                 <button
                   type="button"
                   onClick={handleApplyDefaultName}
-                  className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
+                  className="cursor-pointer rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
                 >
                   기본 수령인 불러오기
                 </button>
@@ -417,7 +417,7 @@ export function CheckoutForm() {
                 <button
                   type="button"
                   onClick={handleApplyDefaultPhone}
-                  className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
+                  className="cursor-pointer rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
                 >
                   기본 전화번호 불러오기
                 </button>
@@ -445,7 +445,7 @@ export function CheckoutForm() {
                 <button
                   type="button"
                   onClick={handleApplyDefaultAddress}
-                  className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
+                  className="cursor-pointer rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
                 >
                   기본 배송지 불러오기
                 </button>
@@ -463,7 +463,7 @@ export function CheckoutForm() {
                 <button
                   type="button"
                   onClick={openAddressSearch}
-                  className="h-14 shrink-0 rounded-md border border-zinc-300 bg-white px-5 text-sm font-medium transition hover:border-black hover:bg-zinc-50"
+                  className="cursor-pointer h-14 shrink-0 rounded-md border border-zinc-300 bg-white px-5 text-sm font-medium transition hover:border-black hover:bg-zinc-50"
                 >
                   우편번호 검색
                 </button>
@@ -528,7 +528,7 @@ export function CheckoutForm() {
               <button
                 type="button"
                 onClick={openCart}
-                className="text-xs font-medium text-zinc-500 underline underline-offset-4 transition hover:text-zinc-950"
+                className="cursor-pointer text-xs font-medium text-zinc-500 underline underline-offset-4 transition hover:text-zinc-950"
               >
                 장바구니 수정
               </button>
@@ -590,7 +590,7 @@ export function CheckoutForm() {
             </p>
           )}
           <button
-            className="mt-7 h-14 w-full rounded-md bg-black text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-30"
+            className="cursor-pointer mt-7 h-14 w-full rounded-md bg-black text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-30"
             disabled={!selectedItems.length || isSubmitting || !widgetReady}
             type="submit"
           >
@@ -610,7 +610,7 @@ export function CheckoutForm() {
           <button
             type="button"
             onClick={closeAddressSearch}
-            className="text-2xl leading-none text-zinc-400 hover:text-black"
+            className="cursor-pointer text-2xl leading-none text-zinc-400 hover:text-black"
             aria-label="닫기"
           >
             &times;
@@ -679,7 +679,7 @@ function CheckoutOrderItem({ item }: { item: (typeof useCart extends () => { sel
             <div className="pt-1">
               <button
                 type="button"
-                className="inline-flex items-center gap-1 text-xs font-medium text-zinc-600 transition hover:text-zinc-950"
+                className="cursor-pointer inline-flex items-center gap-1 text-xs font-medium text-zinc-600 transition hover:text-zinc-950"
                 onClick={() => setDetailsOpen((prev) => !prev)}
               >
                 <span>{detailsOpen ? '구성품 접기' : `구성품 보기 (${partDetails.length || 4}종)`}</span>

@@ -158,7 +158,7 @@ export function Cart({ open, onClose }: CartProps) {
           <div id="Cart-Footer">
             <div id="Total-Const-Fraim">
               <p id="Subtotal">
-                {products.length > 0 ? `주문 금액 (${selectedLineCount}건)` : "Subtotal"}
+                {products.length > 0 ? `주문 금액 (${selectedLineCount}건)` : "주문 금액"}
               </p>
               <p id="Total-Cost">{formatPrice(selectedCost)}</p>
             </div>

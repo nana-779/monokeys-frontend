@@ -107,8 +107,11 @@ export function MyOrderList() {
                       주문 상세
                     </Link>
                     <div className="grid justify-items-center gap-1 text-center text-xs">
-                      {order.paymentStatus === 'PAID' || order.paymentStatus === 'CANCELLED'
-                        ? <RefundWorkflow orderNumber={order.orderNumber} shipping={order.deliveryStatus === 'SHIPPING' || order.deliveryStatus === 'DELIVERED'} compact /> : '—'}
+                      {order.orderStatus === 'CONFIRMED' ? (
+                        <span className="font-semibold text-zinc-900">구매 확정 완료</span>
+                      ) : order.paymentStatus === 'PAID' || order.paymentStatus === 'CANCELLED' ? (
+                        <RefundWorkflow orderNumber={order.orderNumber} shipping={order.deliveryStatus === 'SHIPPING' || order.deliveryStatus === 'DELIVERED'} compact />
+                      ) : '—'}
                     </div>
                   </div>
                 </li>

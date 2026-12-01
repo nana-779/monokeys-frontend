@@ -107,6 +107,27 @@ export async function csrfHeaders(method: string = "GET"): Promise<Record<string
   return token ? { [CSRF_HEADER]: token } : {};
 }
 
+// 서버가 CSRF 검사 실패 때 data.code에 담아 보내는 오류 코드입니다.
+const CSRF_ERROR_CODE = "CSRF_TOKEN_INVALID";
+
+// 403 응답이 CSRF 토큰 문제(토큰 없음·불일치)인지 확인합니다.
+// 본문을 읽으면 다시 읽을 수 없으므로 복사본(clone)을 읽어, 원래 응답은 아래 오류 처리에서 그대로 쓸 수 있게 둡니다.
+async function isCsrfError(response: Response): Promise<boolean> {
+  if (response.status !== 403) return false;
+  try {
+    const body = (await response.clone().json()) as ApiErrorBody;
+    return body.data?.code === CSRF_ERROR_CODE;
+  } catch {
+    return false;
+  }
+}
+
+// 보관 중인 토큰을 버리고 서버에서 새로 받습니다. 새 토큰을 받았으면 true를 반환합니다.
+async function renewCsrfToken(): Promise<boolean> {
+  csrfToken = null;
+  return (await fetchCsrfToken()) !== null;
+}
+
 // 진행 중인 재발급 요청입니다. 여러 요청이 동시에 401을 받아도 재발급은 한 번만 보냅니다.
 let refreshPromise: Promise<boolean> | null = null;
 
@@ -114,14 +135,15 @@ let refreshPromise: Promise<boolean> | null = null;
 function refreshAccessToken(): Promise<boolean> {
   if (!refreshPromise) {
     // 재발급도 POST라서 CSRF 헤더가 필요합니다.
-    refreshPromise = csrfHeaders("POST")
-      .then((headers) =>
-        fetchWithTimeout("/api/auth/refresh", {
-          method: "POST",
-          credentials: "include",
-          headers,
-        }),
-      )
+    const sendRefresh = async () =>
+      fetchWithTimeout("/api/auth/refresh", {
+        method: "POST",
+        credentials: "include",
+        headers: await csrfHeaders("POST"),
+      });
+    refreshPromise = sendRefresh()
+      // CSRF 토큰 문제로 막히면 토큰을 새로 받아 한 번만 다시 보냅니다.
+      .then(async (res) => ((await isCsrfError(res)) && (await renewCsrfToken()) ? sendRefresh() : res))
       .then((res) => res.ok)
       .catch(() => false)
       .finally(() => {
@@ -170,6 +192,13 @@ export async function apiRequest<T>(
 
   // 본문이 없거나 문자열일 때만 다시 보낼 수 있습니다. (스트림 등은 첫 전송에서 소진됨)
   const canResend = init.body == null || typeof init.body === "string";
+
+  // CSRF 토큰이 없거나 서버 쿠키와 달라 403(CSRF_TOKEN_INVALID)이면 토큰을 새로 받아 한 번만 다시 보냅니다.
+  // (새로고침 없이 오래 머문 경우, 쿠키가 지워진 경우 등) 다시 보내도 실패하면 아래에서 기존과 같이 오류를 던집니다.
+  // 401 재발급보다 먼저 확인합니다. 서버는 CSRF 검사를 로그인 검사보다 먼저 하기 때문입니다.
+  if (canResend && (await isCsrfError(response)) && (await renewCsrfToken())) {
+    response = await send();
+  }
 
   // Access Token 만료로 401이면 재발급 후 원래 요청을 한 번만 다시 보냅니다.
   // 재발급에 실패하면 다시 보내지 않고, 아래에서 기존과 같이 401 오류를 던집니다.

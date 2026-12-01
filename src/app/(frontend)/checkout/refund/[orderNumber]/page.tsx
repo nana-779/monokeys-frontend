@@ -13,8 +13,8 @@ export default async function OrderRefundPage({
   const historyOnly = view === 'history'
 
   return (
-    <section className="mx-auto w-[92%] max-w-5xl py-10 sm:py-14">
-      <header className={historyOnly ? undefined : 'mb-6 text-center'}>
+    <section className={historyOnly ? "mx-auto w-[92%] max-w-5xl py-10 sm:py-14" : "mx-auto w-[92%] max-w-[1196px] py-10 sm:py-14"}>
+      <header className={historyOnly ? undefined : 'mb-8 sm:mb-12'}>
       <p className="mb-2 text-xs text-neutral-500">주문 내역 / 취소 및 환불</p>
       <h1 className="text-3xl font-bold tracking-tight">{historyOnly ? '환불 내역' : '주문 취소 및 환불'}</h1>
       </header>

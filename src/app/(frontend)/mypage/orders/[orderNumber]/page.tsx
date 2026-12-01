@@ -11,6 +11,7 @@ import { apiRequest, ApiRequestError } from '@/lib/api-client'
 import { formatPrice } from '@/lib/store-shared'
 
 type Detail = { status: 'loading' | 'login' | 'missing' | 'error' } | { status: 'ready'; order: MyOrderDetail }
+type RefundCheckState = { status: 'verified'; refundStatus: string | null } | { status: 'failed' }
 
 export default function OrderDetailPage() {
   const { orderNumber } = useParams<{ orderNumber: string }>()
@@ -42,7 +43,7 @@ const BLOCKING_REFUND_STATUSES = new Set(['PENDING_APPROVAL', 'REQUESTED', 'AWAI
 // 상세 URL로 직접 들어와도 본인 주문 API에서 데이터를 다시 확인합니다.
 function OrderDetail({ orderNumber }: { orderNumber: string }) {
   const [detail, setDetail] = useState<Detail>({ status: 'loading' })
-  const [refundStatus, setRefundStatus] = useState<string | null>(null)
+  const [refundCheck, setRefundCheck] = useState<RefundCheckState>({ status: 'failed' })
   const [confirming, setConfirming] = useState(false)
   const [orderConfirming, setOrderConfirming] = useState(false)
   const [receiptError, setReceiptError] = useState('')
@@ -57,12 +58,12 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
     void Promise.all([
       readMyOrder(orderNumber, signal),
       apiRequest<{ data?: { status?: string | null } }>(refundPath, { signal })
-        .then((res) => res.data?.status ?? null)
-        .catch(() => null),
+        .then((res): RefundCheckState => ({ status: 'verified', refundStatus: res.data?.status ?? null }))
+        .catch((): RefundCheckState => ({ status: 'failed' })),
     ])
-      .then(([order, latestRefundStatus]) => {
+      .then(([order, latestRefundCheck]) => {
         if (controller.signal.aborted) return
-        setRefundStatus(latestRefundStatus)
+        setRefundCheck(latestRefundCheck)
         setDetail({ status: 'ready', order })
       })
       .catch((error: unknown) => {
@@ -88,6 +89,9 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
   }
 
   async function confirmPurchase(order: MyOrderDetail) {
+    if (refundCheck.status !== 'verified') {
+      return
+    }
     if (!window.confirm('구매를 확정하면 반품/환불 신청이 제한됩니다. 구매를 확정하시겠습니까?')) {
       return
     }
@@ -119,7 +123,11 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
     )
     case 'ready': {
       const { order } = detail
-      const hasBlockingRefund = Boolean(refundStatus && BLOCKING_REFUND_STATUSES.has(refundStatus))
+      const refundCheckFailed = refundCheck.status === 'failed'
+      const hasBlockingRefund =
+        refundCheck.status === 'verified' &&
+        Boolean(refundCheck.refundStatus && BLOCKING_REFUND_STATUSES.has(refundCheck.refundStatus))
+      const canPurchaseConfirm = refundCheck.status === 'verified' && !hasBlockingRefund
       return (
         <div className="space-y-5 rounded-md border border-neutral-200 p-5">
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
@@ -144,11 +152,26 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
           )}
           {order.receiptConfirmed && order.deliveryStatus === 'DELIVERED' && order.orderStatus === 'ORDERED' && (
             <div className="space-y-2">
-              {!hasBlockingRefund && (
+              {refundCheckFailed && (
+                <div role="alert" className="space-y-1 text-sm text-red-700">
+                  <p>환불 상태를 확인하지 못해 구매 확정을 진행할 수 없습니다.</p>
+                  <button
+                    type="button"
+                    className="underline text-neutral-900"
+                    onClick={() => {
+                      setDetail({ status: 'loading' })
+                      setAttempt((value) => value + 1)
+                    }}
+                  >
+                    다시 조회
+                  </button>
+                </div>
+              )}
+              {canPurchaseConfirm && (
                 <p className="text-sm text-neutral-600">상품에 이상이 없다면 구매 확정을 눌러 주세요. 구매 확정 후에는 반품/환불 신청이 제한됩니다.</p>
               )}
               <div className="flex flex-wrap items-center gap-3">
-                {!hasBlockingRefund && (
+                {canPurchaseConfirm && (
                   <button
                     type="button"
                     className="rounded-md bg-neutral-900 px-4 py-2 text-sm font-semibold text-white disabled:opacity-50"

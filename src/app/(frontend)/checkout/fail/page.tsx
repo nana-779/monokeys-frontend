@@ -3,20 +3,34 @@
 import { Suspense, useEffect } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { failPaymentApi } from '../api'
+import { failPaymentApi, isProviderFailureUnconfirmed } from '../api'
 
 function CheckoutFailContent() {
   const searchParams = useSearchParams()
 
-  const code = searchParams.get('code') || 'PAYMENT_FAILED'
+  const failureCode = searchParams.get('code')
+  const pending = isProviderFailureUnconfirmed(failureCode)
+  const code = failureCode || 'PAYMENT_FAILED'
   const message = searchParams.get('message') || '결제에 실패했습니다.'
   const orderId = searchParams.get('orderId') || ''
 
   useEffect(() => {
-    if (orderId) {
+    if (orderId && !pending) {
       void failPaymentApi(orderId, message, code)
     }
-  }, [orderId, code, message])
+  }, [orderId, code, message, pending])
+
+  if (pending) {
+    return (
+      <div className="mx-auto max-w-xl rounded-2xl border border-zinc-200 bg-white p-12 text-center shadow-sm">
+        <h1 className="mb-4 text-2xl font-semibold">결제 결과 확인이 필요합니다</h1>
+        <p className="mb-6 text-sm text-zinc-600">다시 결제하기 전에 주문 내역에서 기존 결제 상태를 확인해 주세요.</p>
+        <Link href="/mypage/orders" className="rounded-md bg-zinc-900 px-6 py-3 text-sm font-semibold text-white">
+          주문 내역
+        </Link>
+      </div>
+    )
+  }
 
   return (
     <div className="mx-auto max-w-xl rounded-2xl border border-red-200 bg-white p-12 text-center shadow-sm">

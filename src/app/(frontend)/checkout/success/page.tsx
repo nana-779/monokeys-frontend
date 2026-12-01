@@ -148,7 +148,7 @@ function CheckoutSuccessContent() {
         </svg>
       </div>
       <p className="mb-2 text-xs font-semibold tracking-[0.2em] text-zinc-500">ORDER CONFIRMATION</p>
-      <h1 className="mb-4 text-4xl font-medium tracking-[-0.04em]">Thank you for your order!</h1>
+      <h1 className="mb-4 text-4xl font-medium tracking-[-0.04em]">주문이 완료되었습니다!</h1>
       <p className="mb-8 text-sm text-zinc-600">
         결제 및 주문이 정상적으로 완료되었습니다. (주문번호: <strong>{order.orderNumber}</strong>)
       </p>

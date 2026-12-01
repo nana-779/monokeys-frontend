@@ -431,13 +431,13 @@ export function CheckoutForm() {
         <div>
           <p className="mb-4 text-xs font-semibold tracking-[0.2em] text-zinc-500">CHECKOUT</p>
           <h1 className="mb-12 text-5xl font-medium tracking-[-0.06em]">
-            Where should we send it?
+            배송 정보를 입력해 주세요
           </h1>
           <div className="space-y-6">
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <label htmlFor="ordererEmail" className="text-sm font-medium">
-                  Orderer Email
+                  주문자 이메일
                 </label>
                 <button
                   type="button"
@@ -462,7 +462,7 @@ export function CheckoutForm() {
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <label htmlFor="recipientName" className="text-sm font-medium">
-                  Recipient name
+                  수령인 이름
                 </label>
                 <button
                   type="button"
@@ -486,7 +486,7 @@ export function CheckoutForm() {
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <label htmlFor="phone" className="text-sm font-medium">
-                  Phone number
+                  수령인 전화번호
                 </label>
                 <button
                   type="button"
@@ -515,7 +515,7 @@ export function CheckoutForm() {
             {/* 배송지 주소 영역 (우편번호 검색 + 기본 주소 + 상세 주소 + 배송 메모) */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
-                <span className="block text-sm font-medium">Shipping address</span>
+                <span className="block text-sm font-medium">배송지 주소</span>
                 <button
                   type="button"
                   onClick={handleApplyDefaultAddress}
@@ -608,7 +608,7 @@ export function CheckoutForm() {
 
         <aside className="h-fit rounded-xl bg-zinc-100 p-7 lg:sticky lg:top-28">
           <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-xl font-medium tracking-[-0.03em]">Order summary</h2>
+            <h2 className="text-xl font-medium tracking-[-0.03em]">주문 요약</h2>
             {selectedItems.length > 0 && (
               <button
                 type="button"
@@ -657,15 +657,15 @@ export function CheckoutForm() {
           </div>
           <dl className="space-y-3 text-sm">
             <div className="flex justify-between">
-              <dt className="text-zinc-500">Subtotal</dt>
+              <dt className="text-zinc-500">상품 금액</dt>
               <dd>{formatPrice(subtotal)}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-zinc-500">Shipping</dt>
+              <dt className="text-zinc-500">배송비</dt>
               <dd>{formatPrice(shipping)}</dd>
             </div>
             <div className="flex justify-between border-t border-zinc-300 pt-4 text-lg">
-              <dt>Total</dt>
+              <dt>총 결제 금액</dt>
               <dd className="font-semibold">{formatPrice(totalAmount)}</dd>
             </div>
           </dl>
@@ -694,7 +694,7 @@ export function CheckoutForm() {
             type="submit"
           >
             {payment.phase === 'creating' || payment.phase === 'settingAmount' || payment.phase === 'handedOff'
-              ? 'PROCESSING...'
+              ? '결제 준비 중...'
               : payment.phase === 'cancelling' ? '주문 취소 확인 중…' : `${formatPrice(totalAmount)} 결제하기`}
           </button>
         </aside>
@@ -777,7 +777,7 @@ function CheckoutOrderItem({ item }: { item: (typeof useCart extends () => { sel
           />
         ) : (
           <div className="flex size-16 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-zinc-100 text-[10px] text-zinc-400">
-            NO IMG
+            이미지 없음
           </div>
         )}
         {/* 2. 상품 정보 및 배지 */}

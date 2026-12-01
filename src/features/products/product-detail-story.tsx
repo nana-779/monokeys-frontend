@@ -318,7 +318,7 @@ export function ProductDetailStory({
                 </h2>
               </div>
               <span className="text-xs text-zinc-400">
-                {extraImages.length} Cut View
+                총 {extraImages.length} 컷
               </span>
             </div>
 

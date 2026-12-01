@@ -6,7 +6,9 @@ import {
 } from './api'
 import { ApiRequestError } from '../../../lib/api-client'
 import { createCheckoutPaymentFlow, setCheckoutWidgetAmount, type CheckoutPaymentState } from './checkout-payment'
-import { paymentSelectionError, trackPaymentSelection, virtualAccountMessage } from '../../../features/payments/order-widget-rendering'
+import {
+  paymentSelectionError, trackPaymentSelection, unsupportedPaymentMethodMessage, virtualAccountMessage,
+} from '../../../features/payments/order-widget-rendering'
 
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -55,7 +57,7 @@ for (const { name, selection } of [
   })
 }
 
-for (const restriction of [virtualAccountMessage, paymentSelectionError]) {
+for (const restriction of [virtualAccountMessage, unsupportedPaymentMethodMessage, paymentSelectionError]) {
   test(`blocks order creation when payment method verification returns ${restriction}`, async () => {
     const { flow, calls, input, remembered, view } = checkout()
     await flow.begin({ ...input, checkPaymentMethod: async () => restriction })
@@ -77,7 +79,7 @@ test('cancels the pending order when a virtual account is selected during price 
   assert.deepEqual(view(), { phase: 'idle', message: virtualAccountMessage })
 })
 
-for (const restriction of [virtualAccountMessage, paymentSelectionError]) {
+for (const restriction of [virtualAccountMessage, unsupportedPaymentMethodMessage, paymentSelectionError]) {
   test(`cancels before PG handoff when the latest method check returns ${restriction}`, async () => {
     const { flow, calls, input, remembered, view } = checkout()
     await flow.begin({

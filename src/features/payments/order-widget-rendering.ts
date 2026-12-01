@@ -11,13 +11,18 @@ type SelectablePaymentWidget = {
 }
 
 export const virtualAccountMessage = '가상계좌 결제는 지원하지 않습니다. 다른 결제수단을 선택해 주세요.'
+export const unsupportedPaymentMethodMessage = '이 결제수단은 지원하지 않습니다. 카드, 계좌이체 또는 간편결제를 선택해 주세요.'
 export const paymentSelectionError = '결제수단을 확인하지 못했습니다. 결제수단을 다시 선택해 주세요.'
 const selectionTimeoutMs = 5_000
+// 토스 위젯은 국내 간편결제를 method: 'CARD'와 card.easyPay로 반환합니다.
+const supportedPaymentMethods = new Set(['CARD', 'TRANSFER'])
 
 function selectionError(selection: PaymentSelection | null | undefined) {
-  const method = typeof selection?.method === 'string' ? selection.method.trim() : ''
-  if (method === 'VIRTUAL_ACCOUNT') return virtualAccountMessage
-  if (!method) return paymentSelectionError
+  const method = selection?.method
+  if (typeof method !== 'string' || !method.trim()) return paymentSelectionError
+  if (!supportedPaymentMethods.has(method)) {
+    return method === 'VIRTUAL_ACCOUNT' ? virtualAccountMessage : unsupportedPaymentMethodMessage
+  }
 }
 
 export function trackPaymentSelection(widget: SelectablePaymentWidget, onChange: (error?: string) => void) {

@@ -2,6 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   OrderWidgetRenderingError, paymentSelectionError, renderPaymentWidgets, trackPaymentSelection, virtualAccountMessage,
+  unsupportedPaymentMethodMessage,
 } from './order-widget-rendering'
 
 const selectors = { payment: '#payment', agreement: '#agreement' }
@@ -63,16 +64,38 @@ test('blocks a failed selection lookup and recovers on a selection event', async
   tracker.dispose()
 })
 
+test('blocks every unsupported or missing method both on selection and on lookup', async () => {
+  const { widget, select, errors } = selectionFixture()
+  const tracker = trackPaymentSelection(widget, (error) => errors.push(error))
+  for (const method of [
+    'MOBILE_PHONE', 'CULTURE_GIFT_CERTIFICATE', 'BOOK_GIFT_CERTIFICATE', 'GAME_GIFT_CERTIFICATE',
+    'FOREIGN_EASY_PAY', 'BRANDPAY', 'KEYIN', 'CUSTOM', 'EASY_PAY', 'UNKNOWN',
+  ]) {
+    select(method)
+    assert.equal(errors.at(-1), unsupportedPaymentMethodMessage)
+    assert.equal(await tracker.check(), unsupportedPaymentMethodMessage)
+  }
+  for (const method of ['', '   ']) {
+    select(method)
+    assert.equal(errors.at(-1), paymentSelectionError)
+    assert.equal(await tracker.check(), paymentSelectionError)
+  }
+  select('TRANSFER')
+  assert.equal(errors.at(-1), undefined)
+  assert.equal(await tracker.check(), undefined)
+  tracker.dispose()
+})
+
 test('interrupts an SDK lookup on selection or disposal and ignores late results', async () => {
   const { widget, select, errors } = selectionFixture()
   let resolve!: (selection: { method: string }) => void
   widget.getSelectedPaymentMethod = () => new Promise((done) => { resolve = done })
   const tracker = trackPaymentSelection(widget, (error) => errors.push(error))
   const stale = tracker.check()
-  select('VIRTUAL_ACCOUNT')
-  assert.equal(await stale, virtualAccountMessage)
+  select('MOBILE_PHONE')
+  assert.equal(await stale, unsupportedPaymentMethodMessage)
   resolve({ method: 'CARD' })
-  assert.deepEqual(errors, [virtualAccountMessage])
+  assert.deepEqual(errors, [unsupportedPaymentMethodMessage])
 
   const unmounted = tracker.check()
   tracker.dispose()
@@ -80,7 +103,7 @@ test('interrupts an SDK lookup on selection or disposal and ignores late results
   assert.equal(await unmounted, paymentSelectionError)
   resolve({ method: 'CARD' })
   assert.equal(await tracker.check(), paymentSelectionError)
-  assert.deepEqual(errors, [virtualAccountMessage])
+  assert.deepEqual(errors, [unsupportedPaymentMethodMessage])
 })
 
 test('fails closed if the SDK never returns the selected payment method', async (t) => {

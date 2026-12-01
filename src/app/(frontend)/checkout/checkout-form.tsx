@@ -9,7 +9,7 @@ import { cancelPendingOrderApi, submitOrderApi } from './api'
 import { createCheckoutPaymentFlow, setCheckoutWidgetAmount, type CheckoutPaymentState } from './checkout-payment'
 import { useTossWidgets } from '@/features/payments/use-toss-widgets'
 import {
-  paymentSelectionError, renderPaymentWidgets, trackPaymentSelection, virtualAccountMessage,
+  paymentSelectionError, renderPaymentWidgets, trackPaymentSelection,
 } from '@/features/payments/order-widget-rendering'
 import { paymentErrorMessage } from '@/features/payments/payment-request'
 import { loadPostcode, postcodeError } from '@/features/user/postcode'
@@ -207,7 +207,7 @@ export function CheckoutForm() {
   const canPay = widgetReady && selectionError === undefined
   const flowMessage = 'message' in payment ? payment.message : undefined
   const checkoutMessage = message || (
-    flowMessage === virtualAccountMessage || flowMessage === selectionError ? undefined : flowMessage
+    widgetReady && !widgetError && flowMessage === selectionError ? undefined : flowMessage
   )
 
   useEffect(() => {

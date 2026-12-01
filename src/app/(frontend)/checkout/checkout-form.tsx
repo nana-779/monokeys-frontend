@@ -293,7 +293,7 @@ export function CheckoutForm() {
       if (!widgets || !widgetReady) {
         setMessage('결제 위젯이 아직 준비되지 않았습니다. 잠시 후 다시 시도해 주세요.')
         if (createdOrderNumber) {
-          void failPaymentApi(createdOrderNumber, '결제 위젯 미준비')
+          void failPaymentApi(createdOrderNumber, '결제 위젯 미준비', 'WIDGET_NOT_READY')
         }
         setIsSubmitting(false)
         return
@@ -316,7 +316,10 @@ export function CheckoutForm() {
       })
     } catch (err) {
       if (createdOrderNumber) {
-        void failPaymentApi(createdOrderNumber, paymentErrorMessage(err))
+        const errorCode = typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown}).code ?? '')
+          : undefined
+        void failPaymentApi(createdOrderNumber, paymentErrorMessage(err), errorCode)
       }
       setMessage(paymentErrorMessage(err))
     } finally {

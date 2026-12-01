@@ -79,10 +79,16 @@ export async function confirmPaymentApi(input: PaymentConfirmInput): Promise<Ord
   return res.data
 }
 
-export async function failPaymentApi(orderId: string, message?: string): Promise<void> {
+export async function failPaymentApi(orderId: string, message?: string, code?: string): Promise<void> {
   try {
-    await apiRequest<ApiResponse<string>>(
-      `/api/payments/fail?orderId=${encodeURIComponent(orderId)}&message=${encodeURIComponent(message || '결제 실패')}`,
+    const params = new URLSearchParams({
+      orderId,
+      message: message || '결제 실패'
+    })
+    if (code) {
+      params.set('code', code)
+    }
+    await apiRequest<ApiResponse<string>>(`/api/payments/fail?${params.toString()}`,
       {
         method: 'POST',
       },

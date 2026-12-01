@@ -14,7 +14,7 @@ function CheckoutFailContent() {
 
   useEffect(() => {
     if (orderId) {
-      void failPaymentApi(orderId, `${code}: ${message}`)
+      void failPaymentApi(orderId, message, code)
     }
   }, [orderId, code, message])
 

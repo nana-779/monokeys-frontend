@@ -132,3 +132,10 @@ export async function clearCartApi(): Promise<boolean> {
     return false
   }
 }
+
+export async function removeCartItemsApi(cartItemIds: number[]): Promise<void> {
+  await apiRequest('/api/cart/items', {
+    method: 'DELETE',
+    body: JSON.stringify(cartItemIds),
+  })
+}

@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { Cart } from "./components/Cart"; 
 import type { CartItem } from "@/features/cart/types";
 import { ProductCartContext } from "./components/CartContext";
-import { removeCartItemApi } from "./api";
+import { removeCartItemsApi } from "./api";
 import type { ProductType } from "./interface/Product";
 
 const DESELECTED_STORAGE_KEY = "monokeys:cart-deselected-ids";
@@ -228,7 +228,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
 
     setRemovingSelected(true);
     try {
-      await Promise.all(targetIds.map((id) => removeCartItemApi(id)));
+      await removeCartItemsApi(targetIds);
       if (refreshCart) {
         await refreshCart();
       }

@@ -133,9 +133,15 @@ export async function clearCartApi(): Promise<boolean> {
   }
 }
 
-export async function removeCartItemsApi(cartItemIds: number[]): Promise<void> {
-  await apiRequest('/api/cart/items', {
-    method: 'DELETE',
-    body: JSON.stringify(cartItemIds),
-  })
+export async function removeCartItemsApi(cartItemIds: number[]): Promise<boolean> {
+  try {
+    await apiRequest('/api/cart/items', {
+      method: 'DELETE',
+      body: JSON.stringify(cartItemIds),
+    })
+    return true
+  } catch (error) {
+    console.warn('선택 삭제 DB 동기화 실패:', error)
+    return false
+  }
 }

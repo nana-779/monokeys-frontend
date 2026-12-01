@@ -1,4 +1,4 @@
-import { apiRequest } from '@/lib/api-client'
+import { ApiRequestError, apiRequest } from '@/lib/api-client'
 
 export type ApiResponse<T> = {
   success: boolean
@@ -79,20 +79,54 @@ export async function confirmPaymentApi(input: PaymentConfirmInput): Promise<Ord
   return res.data
 }
 
+export async function recoverPaymentApi(input: PaymentConfirmInput): Promise<OrderResponseData> {
+  const res = await apiRequest<ApiResponse<OrderResponseData>>('/api/payments/complete/recover', {
+    method: 'POST',
+    body: JSON.stringify(input),
+  })
+  return res.data
+}
+
+export function isApprovalUnconfirmed(error: unknown) {
+  return !(error instanceof ApiRequestError)
+    || [401, 408, 409, 429].includes(error.status)
+    || error.status >= 500
+}
+
+export function canRetryPaymentApproval(error: unknown) {
+  return error instanceof ApiRequestError && error.status === 409 && error.code === 'PAYMENT_APPROVAL_RETRYABLE'
+}
+
+const unconfirmedFailureCodes = new Set([
+  'CONFIRM_FAILED', 'NETWORK_ERROR', 'TIMEOUT', 'PROVIDER_STATUS_UNHEALTHY',
+  'FAILED_INTERNAL_SYSTEM_PROCESSING', 'FAILED_PAYMENT_INTERNAL_SYSTEM_PROCESSING', 'UNKNOWN',
+])
+
+export function isProviderFailureUnconfirmed(code: string | null) {
+  return !code || unconfirmedFailureCodes.has(code.toUpperCase())
+}
+
+export const APPROVAL_PENDING_ORDER_KEY = 'monokeys.checkout.pending-approval'
+
+function notifyPaymentFailure(orderId: string, message: string, code?: string, options?: RequestInit) {
+  const params = new URLSearchParams({ orderId, message })
+  if (code) params.set('code', code)
+  return apiRequest<ApiResponse<string>>(
+    `/api/payments/fail?${params.toString()}`,
+    { ...options, method: 'POST' },
+  )
+}
+
+export async function cancelPendingOrderApi(
+  orderId: string, message: string, keepalive = false, code = 'USER_CANCEL',
+): Promise<void> {
+  const result = await notifyPaymentFailure(orderId, message, code, { keepalive, signal: AbortSignal.timeout(15_000) })
+  if (result?.success !== true) throw new Error('주문 취소 응답을 확인하지 못했습니다.')
+}
+
 export async function failPaymentApi(orderId: string, message?: string, code?: string): Promise<void> {
   try {
-    const params = new URLSearchParams({
-      orderId,
-      message: message || '결제 실패'
-    })
-    if (code) {
-      params.set('code', code)
-    }
-    await apiRequest<ApiResponse<string>>(`/api/payments/fail?${params.toString()}`,
-      {
-        method: 'POST',
-      },
-    )
+    await notifyPaymentFailure(orderId, message || '결제 실패', code)
   } catch {
     // 실패 통지는 최선형 처리
   }

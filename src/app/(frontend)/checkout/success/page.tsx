@@ -6,6 +6,7 @@ import Link from 'next/link'
 import { confirmPaymentApi, failPaymentApi, OrderResponseData } from '../api'
 import { useCart } from '@/features/cart/cart-provider'
 import { formatPrice } from '@/lib/store-shared'
+import { ApiRequestError } from '@/lib/api-client'
 
 function CheckoutSuccessContent() {
   const searchParams = useSearchParams()
@@ -45,7 +46,7 @@ function CheckoutSuccessContent() {
         setStatus('success')
       } catch (err) {
         const msg = err instanceof Error ? err.message : '결제 승인 처리 중 오류가 발생했습니다.'
-        if (orderId) {
+        if (orderId && err instanceof ApiRequestError) {
           void failPaymentApi(orderId, msg, 'CONFIRM_FAILED')
         }
         setStatus('error')

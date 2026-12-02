@@ -424,6 +424,7 @@ export default function CustomBuilderPage() {
           name: part.name,
           unitPrice: part.basePrice,
           stockQuantity: part.stockQuantity,
+          thumbnailUrl: part.thumbnailUrl,
         })),
         ...(saved.buildType === 'MANUAL'
           ? { manualBuildId: buildId }

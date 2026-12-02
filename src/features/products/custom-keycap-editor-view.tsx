@@ -22,6 +22,7 @@ import {
   uploadCustomKeycapImages,
 } from '@/features/products/custom-keycap-api'
 import { KeyboardMountPreview } from '@/features/products/custom-keycap-preview'
+import { ProductReviewSection } from '@/features/reviews/product-review-section'
 import { ApiRequestError, apiRequest } from '@/lib/api-client'
 import {
   ALLOWED_MIME_TYPES,
@@ -2133,9 +2134,7 @@ export function CustomKeycapEditorView({ product }: CustomKeycapEditorViewProps)
           )}
 
           {activeTab === 'review' && (
-            <div className="py-6 text-center text-[#52525B]">
-              실구매 리뷰 기능(3차)이 연결되면 구매 고객의 포토 리뷰와 평점이 이곳에 표시됩니다.
-            </div>
+            <ProductReviewSection productId={product.id} compact />
           )}
         </div>
       </div>

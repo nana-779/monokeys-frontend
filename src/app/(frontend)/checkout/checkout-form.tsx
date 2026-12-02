@@ -17,14 +17,11 @@ import { loadPostcode, postcodeError } from '@/features/user/postcode'
 import { ProductCartContext } from '@/features/cart/components/CartContext'
 import { ClearInputButton } from '@/components/common/clear-input-button'
 import { Skeleton } from '@/components/common/skeleton'
+import { CustomBuildThumbnail } from '@/components/common/custom-build-thumbnail'
+import { BUILD_PART_TYPE_LABELS } from '@/lib/build-parts'
 import Link from 'next/link'
 
-const PART_TYPE_LABELS: Record<string, string> = {
-  HOUSING: '하우징',
-  PCB: '기판',
-  SWITCH: '스위치',
-  KEYCAP: '키캡',
-}
+const PART_TYPE_LABELS = BUILD_PART_TYPE_LABELS
 
 const PENDING_ORDER_KEY = 'monokeys.checkout.pending-order'
 
@@ -930,7 +927,14 @@ function CheckoutOrderItem({ item }: { item: (typeof useCart extends () => { sel
     <div className="py-4 text-sm">
       <div className="flex items-start gap-4">
         {/* 1. 상품 썸네일 이미지 */}
-        {item.image ? (
+        {isBuild ? (
+          <CustomBuildThumbnail
+            parts={partDetails}
+            fallbackUrl={item.image}
+            alt={item.name}
+            className="size-16 shrink-0 rounded-md border border-zinc-200"
+          />
+        ) : item.image ? (
           <img
             src={item.image}
             alt={item.name}

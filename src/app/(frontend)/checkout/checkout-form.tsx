@@ -754,9 +754,7 @@ export function CheckoutForm() {
             disabled={!selectedItems.length || isSubmitting || !widgetReady}
             type="submit"
           >
-            {payment.phase === 'creating' || payment.phase === 'settingAmount' || payment.phase === 'handedOff'
-              ? '결제 준비 중...'
-              : payment.phase === 'cancelling' ? '주문 취소 확인 중…' : `${formatPrice(totalAmount)} 결제하기`}
+            {isSubmitting ? '결제 준비 중...' : `${formatPrice(totalAmount)} 결제하기`}
           </button>
         </aside>
       </form>

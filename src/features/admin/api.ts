@@ -1,4 +1,4 @@
-import { API_BASE_URL, ApiRequestError } from "@/lib/api-client";
+import { API_BASE_URL, ApiRequestError, csrfFetch } from "@/lib/api-client";
 
 type ApiResponse<T> = {
   success: boolean;
@@ -91,7 +91,7 @@ export async function createAdminProduct(
     new Blob([JSON.stringify(input)], { type: "application/json" }),
   );
   if (image) body.append("image", image);
-  const response = await fetch(`${API_BASE_URL}/api/admin/products`, {
+  const response = await csrfFetch(`${API_BASE_URL}/api/admin/products`, {
     method: "POST",
     credentials: "include",
     body,
@@ -111,7 +111,7 @@ export async function updateAdminProduct(
     new Blob([JSON.stringify(input)], { type: "application/json" }),
   );
   if (image) body.append("image", image);
-  const response = await fetch(
+  const response = await csrfFetch(
     `${API_BASE_URL}/api/admin/products/${encodeURIComponent(productId)}`,
     { method: "PATCH", body, credentials: "include" },
   );
@@ -121,7 +121,7 @@ export async function updateAdminProduct(
 export async function deleteAdminProduct(productId: string): Promise<void> {
   let response: Response;
   try {
-    response = await fetch(
+    response = await csrfFetch(
       `${API_BASE_URL}/api/admin/products/${encodeURIComponent(productId)}`,
       { method: "DELETE", credentials: "include" },
     );

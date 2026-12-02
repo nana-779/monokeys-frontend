@@ -252,7 +252,7 @@ export function ProductDetailStory({
           <button
             aria-current={activeSectionId === tab.id ? "location" : undefined}
             aria-label={tab.label}
-            className="group relative flex min-h-9 items-center justify-center rounded-full text-xs font-semibold tracking-wider text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 lg:justify-start lg:px-4 lg:py-2 lg:text-left"
+            className="group relative flex min-h-9 items-center justify-center rounded-full text-xs font-semibold tracking-wider text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-950 lg:justify-start lg:px-4 lg:py-2 lg:text-left"
             key={tab.id}
             onClick={() => scrollToSection(tab.id)}
             type="button"

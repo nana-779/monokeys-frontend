@@ -66,7 +66,7 @@ export function StarRatingInput({
             className={`rounded p-1 transition ${
               disabled
                 ? 'cursor-not-allowed opacity-70'
-                : 'hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950'
+                : 'hover:scale-105'
             }`}
           >
             <StarIcon

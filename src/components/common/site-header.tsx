@@ -351,7 +351,7 @@ export function SiteHeader({
             aria-controls="mobile-category-menu"
             aria-haspopup="dialog"
             aria-label="카테고리 열기"
-            className="absolute bottom-[18px] -left-2 hidden size-11 items-center justify-center rounded-md hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-zinc-900 [@media(max-width:770px)]:inline-flex"
+            className="absolute bottom-[18px] -left-2 hidden size-11 items-center justify-center rounded-md hover:bg-zinc-100 [@media(max-width:770px)]:inline-flex"
             onClick={() => categoryDrawer.current?.showModal()}
             type="button"
           >

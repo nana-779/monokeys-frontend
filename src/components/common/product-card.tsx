@@ -29,7 +29,7 @@ export function ProductCard({
           />
         ) : (
           <div className="absolute inset-0 grid place-items-center text-xs tracking-[0.16em] text-zinc-400">
-            IMAGE PENDING
+            이미지 준비 중
           </div>
         )}
         {isSoldOut && (

@@ -46,7 +46,7 @@ type CategoryItem = {
 }
 
 const categories: CategoryItem[] = [
-  { label: '전체상품', href: '/products', children: [] },
+  { label: 'ALL', href: '/products', children: [] },
   {
     label: 'HOUSING',
     href: '/products?category=housing',
@@ -661,7 +661,7 @@ export function SiteHeader({
                                   />
                                 ) : (
                                   <div className="grid h-full w-full place-items-center text-[10px] text-zinc-400">
-                                    NO IMG
+                                    이미지 없음
                                   </div>
                                 )}
                               </div>

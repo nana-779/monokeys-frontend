@@ -5,9 +5,13 @@ import { useCart } from '@/features/cart/cart-provider'
 import { getCurrentUser } from '@/features/auth/api'
 import { getMyAddresses, type SavedAddress } from '@/features/user/api'
 import { formatPrice } from '@/lib/store-shared'
-import { failPaymentApi, submitOrderApi } from './api'
+import { ApiRequestError } from '@/lib/api-client'
+import { APPROVAL_PENDING_ORDER_KEY, cancelPendingOrderApi, submitOrderApi } from './api'
+import { createCheckoutPaymentFlow, setCheckoutWidgetAmount, type CheckoutPaymentState } from './checkout-payment'
 import { useTossWidgets } from '@/features/payments/use-toss-widgets'
-import { renderPaymentWidgets } from '@/features/payments/order-widget-rendering'
+import {
+  paymentSelectionError, renderPaymentWidgets, trackPaymentSelection,
+} from '@/features/payments/order-widget-rendering'
 import { paymentErrorMessage } from '@/features/payments/payment-request'
 import { loadPostcode, postcodeError } from '@/features/user/postcode'
 import { ProductCartContext } from '@/features/cart/components/CartContext'
@@ -19,6 +23,8 @@ import Link from 'next/link'
 
 const PART_TYPE_LABELS = BUILD_PART_TYPE_LABELS
 
+const PENDING_ORDER_KEY = 'monokeys.checkout.pending-order'
+
 function formatPhone(digits: string) {
   const only = digits.replace(/[^0-9]/g, '').slice(0, 11)
   return [only.slice(0, 3), only.slice(3, 7), only.slice(7, 11)].filter(Boolean).join('-')
@@ -29,7 +35,31 @@ export function CheckoutForm() {
   const { refreshCart } = useContext(ProductCartContext)
 
   const [message, setMessage] = useState('')
-  const [isSubmitting, setIsSubmitting] = useState(false)
+  const [payment, setPayment] = useState<CheckoutPaymentState>({ phase: 'idle' })
+  const [previewRevision, setPreviewRevision] = useState(0)
+  const needsPreviewReset = useRef(false)
+  const [paymentFlow] = useState(() => createCheckoutPaymentFlow({
+    onChange(state) {
+      if (state.phase === 'idle' && needsPreviewReset.current) {
+        needsPreviewReset.current = false
+        setPreviewRevision((revision) => revision + 1)
+      }
+      setPayment(state)
+    },
+    cancelOrder: cancelPendingOrderApi,
+    isOffline: () => navigator.onLine === false,
+    creationWasRejected: (error) =>
+      error instanceof ApiRequestError && [400, 401, 403, 409, 422].includes(error.status),
+    errorMessage: paymentErrorMessage,
+    remember(pending) {
+      try {
+        if (pending === null) sessionStorage.removeItem(PENDING_ORDER_KEY)
+        else sessionStorage.setItem(PENDING_ORDER_KEY, pending)
+      } catch {
+        // 저장소를 사용할 수 없어도 현재 화면의 중복 요청은 차단합니다.
+      }
+    },
+  }))
   const [userEmail, setUserEmail] = useState('')
   const [recipientName, setRecipientName] = useState('')
   const [phone, setPhone] = useState('')
@@ -40,7 +70,6 @@ export function CheckoutForm() {
   const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([])
   const [selectedAddressTab, setSelectedAddressTab] = useState<'member' | 'custom' | number>('custom')
   const [addressMenuOpen, setAddressMenuOpen] = useState(false)
-  const [widgetReady, setWidgetReady] = useState(false)
   const [postcodeMessage, setPostcodeMessage] = useState('')
 
   // 주문 페이지 진입 시 최신 수량/재고 동기화
@@ -65,6 +94,37 @@ export function CheckoutForm() {
 
   const tossWidgetsState = useTossWidgets()
   const { widgets } = tossWidgetsState
+  const [readyWidget, setReadyWidget] = useState<{
+    widgets: NonNullable<typeof widgets>; amount: number; revision: number
+    checkPaymentMethod: () => Promise<string | undefined>
+  }>()
+  const [widgetError, setWidgetError] = useState('')
+  const [selectionError, setSelectionError] = useState<string | null | undefined>(null)
+  const readyWidgetRef = useRef<typeof readyWidget>(undefined)
+  const amountDialog = useRef<HTMLDialogElement>(null)
+
+  useEffect(() => {
+    try {
+      paymentFlow.restore(
+        sessionStorage.getItem(PENDING_ORDER_KEY),
+        Boolean(sessionStorage.getItem(APPROVAL_PENDING_ORDER_KEY)),
+      )
+    } catch { /* 저장소를 사용할 수 없음 */ }
+    const leave = () => { void paymentFlow.leave() }
+    window.addEventListener('pagehide', leave)
+    return () => {
+      window.removeEventListener('pagehide', leave)
+      leave()
+    }
+  }, [paymentFlow])
+
+  const reviewingAmount = payment.phase === 'review'
+  useEffect(() => {
+    const dialog = amountDialog.current
+    if (!dialog) return
+    if (reviewingAmount && !dialog.open) dialog.showModal()
+    else if (!reviewingAmount && dialog.open) dialog.close()
+  }, [reviewingAmount])
 
   // DB에 저장된 회원 이메일과 배송지 목록을 불러옵니다. (초기 기본값은 '직접 입력' 상태를 유지합니다.)
   useEffect(() => {
@@ -173,33 +233,63 @@ export function CheckoutForm() {
   const subtotal = selectedItems.reduce((total, item) => total + item.unitPrice * item.quantity, 0)
   const shipping = selectedItems.reduce((total, item) => total + item.shippingFee, 0)
   const totalAmount = subtotal + shipping
+  // 주문을 처리하는 동안 장바구니 갱신이 결제 위젯의 금액을 다시 쓰지 않도록 고정합니다.
+  const previewAmount = payment.previousAmount ?? totalAmount
+  const widgetReady = readyWidget?.widgets === widgets && readyWidget.amount === previewAmount &&
+    readyWidget.revision === previewRevision
+  const canPay = widgetReady && selectionError === undefined
+  const flowMessage = 'message' in payment ? payment.message : undefined
+  const checkoutMessage = message || (
+    widgetReady && !widgetError && flowMessage === selectionError ? undefined : flowMessage
+  )
 
   useEffect(() => {
-    if (!widgets || totalAmount <= 0) return
+    if (reviewingAmount && widgetReady && selectionError) {
+      void paymentFlow.cancelReview(selectionError)
+    }
+  }, [paymentFlow, reviewingAmount, selectionError, widgetReady])
+
+  useEffect(() => {
+    if (!widgets || previewAmount <= 0) return
     let active = true
+    let rendering: Pick<ReturnType<typeof renderPaymentWidgets>, 'dispose'> | undefined
+    let selection: ReturnType<typeof trackPaymentSelection> | undefined
+    let prepared: typeof readyWidget
 
-    // 위젯에 결제 금액 설정
-    void widgets.setAmount({ currency: 'KRW', value: totalAmount })
-
-    const rendering = renderPaymentWidgets(widgets, {
-      payment: '#toss-payment-method',
-      agreement: '#toss-agreement',
+    setWidgetError('')
+    setSelectionError(null)
+    void setCheckoutWidgetAmount(widgets, previewAmount, () => active).then(async () => {
+      if (!active) return
+      const mounted = renderPaymentWidgets(widgets, {
+        payment: '#toss-payment-method',
+        agreement: '#toss-agreement',
+      })
+      rendering = mounted
+      await mounted.ready
+      if (!active) return
+      const paymentWidget = mounted.getPaymentWidget()
+      if (!paymentWidget) throw new Error(paymentSelectionError)
+      selection = trackPaymentSelection(paymentWidget, (error) => {
+        if (active) setSelectionError(error)
+      })
+      prepared = { widgets, amount: previewAmount, revision: previewRevision, checkPaymentMethod: selection.check }
+      readyWidgetRef.current = prepared
+      setReadyWidget(prepared)
+      void selection.check()
+    }).catch(() => {
+      if (!active) return
+      setReadyWidget(undefined)
+      setWidgetError('결제수단을 준비하지 못했습니다. 결제수단을 다시 불러와 주세요.')
+      void rendering?.dispose().catch(() => {})
     })
-
-    rendering.ready.then(
-      () => {
-        if (active) setWidgetReady(true)
-      },
-      () => {
-        if (active) setWidgetReady(false)
-      },
-    )
 
     return () => {
       active = false
-      void rendering.dispose().catch(() => {})
+      if (readyWidgetRef.current === prepared) readyWidgetRef.current = undefined
+      selection?.dispose()
+      void rendering?.dispose().catch(() => {})
     }
-  }, [widgets, totalAmount])
+  }, [widgets, previewAmount, previewRevision])
 
   // 우편번호 및 도로명 주소 검색 모달 열기/닫기
   const closeAddressSearch = () => {
@@ -254,9 +344,9 @@ export function CheckoutForm() {
 
   const submitOrder = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!selectedItems.length || isSubmitting) return
+    if (!selectedItems.length || payment.phase !== 'idle' || !widgets || !canPay ||
+        !readyWidget || readyWidgetRef.current !== readyWidget) return
 
-    setIsSubmitting(true)
     setMessage('')
 
     const cleanRecipientName = recipientName.trim()
@@ -267,48 +357,55 @@ export function CheckoutForm() {
 
     if (!cleanEmail) {
       setMessage('주문자 이메일을 입력해 주세요.')
-      setIsSubmitting(false)
       return
     }
 
     if (!cleanRecipientName) {
       setMessage('받는 분 이름을 입력해 주세요.')
-      setIsSubmitting(false)
       return
     }
 
     if (cleanPhone.length < 10) {
       setMessage('올바른 전화번호를 입력해 주세요. (10~11자리 숫자)')
-      setIsSubmitting(false)
       return
     }
 
     if (!cleanRoadAddress) {
       setMessage('배송지 주소를 검색하여 입력해 주세요.')
-      setIsSubmitting(false)
       return
     }
 
     if (!cleanDetailAddress) {
       setMessage('상세 주소를 입력해 주세요.')
-      setIsSubmitting(false)
       detailAddressInputRef.current?.focus()
       return
     }
 
-    let createdOrderNumber: string | null = null
-    try {
-      const items = selectedItems.map((item) => ({
-        cartItemId: item.cartItemId,
-        productId: item.productId && !item.manualBuildId && !item.autoBuildId ? Number(item.productId) : undefined,
-        manualBuildId: item.manualBuildId,
-        autoBuildId: item.autoBuildId,
-        customDesignData: item.customDesignData,
-        quantity: item.quantity,
-      }))
+    const items = selectedItems.map((item) => ({
+      cartItemId: item.cartItemId,
+      productId: item.productId && !item.manualBuildId && !item.autoBuildId ? Number(item.productId) : undefined,
+      manualBuildId: item.manualBuildId,
+      autoBuildId: item.autoBuildId,
+      customDesignData: item.customDesignData,
+      quantity: item.quantity,
+    }))
+    const firstItemName = selectedItems[0]?.name || '주문 상품'
+    const orderName = selectedItems.length > 1
+      ? `${firstItemName} 외 ${selectedItems.length - 1}건`
+      : firstItemName
+    const prepared = readyWidget
+    const ensureWidgetIsCurrent = () => {
+      if (readyWidgetRef.current !== prepared) throw new Error('결제 위젯이 변경되었습니다.')
+    }
 
-      // 1. 백엔드에 PENDING(결제 대기) 상태로 주문서 생성 (배송지 정보 포함)
-      const result = await submitOrderApi({
+    await paymentFlow.begin({
+      previousAmount: totalAmount,
+      checkPaymentMethod: async () => {
+        if (readyWidgetRef.current !== prepared) return paymentSelectionError
+        const error = await prepared.checkPaymentMethod()
+        return readyWidgetRef.current === prepared ? error : paymentSelectionError
+      },
+      createOrder: () => submitOrderApi({
         ordererEmail: cleanEmail,
         ordererName: cleanRecipientName,
         ordererPhone: cleanPhone,
@@ -319,47 +416,25 @@ export function CheckoutForm() {
         detailAddress: cleanDetailAddress,
         deliveryMemo: deliveryMemo.trim(),
         items,
-      })
-      createdOrderNumber = result.orderNumber
-
-      if (!widgets || !widgetReady) {
-        setMessage('결제 위젯이 아직 준비되지 않았습니다. 잠시 후 다시 시도해 주세요.')
-        if (createdOrderNumber) {
-          void failPaymentApi(createdOrderNumber, '결제 위젯 미준비', 'WIDGET_NOT_READY')
-        }
-        setIsSubmitting(false)
-        return
-      }
-
-      // 2. 토스페이먼츠 결제 요청 (결제 완료 시 successUrl, 실패/취소 시 failUrl로 이동)
-      const firstItemName = selectedItems[0]?.name || '주문 상품'
-      const orderName =
-        selectedItems.length > 1
-          ? `${firstItemName} 외 ${selectedItems.length - 1}건`
-          : firstItemName
-
-      await widgets.requestPayment({
-        orderId: result.orderNumber,
+      }),
+      setAmount: async (amount) => {
+        ensureWidgetIsCurrent()
+        if (amount !== prepared.amount) needsPreviewReset.current = true
+        await setCheckoutWidgetAmount(widgets, amount, () => readyWidgetRef.current === prepared)
+        ensureWidgetIsCurrent()
+      },
+      requestPayment: (orderId) => widgets.requestPayment({
+        orderId,
         orderName,
         customerEmail: cleanEmail,
         customerName: cleanRecipientName,
         successUrl: `${window.location.origin}/checkout/success`,
         failUrl: `${window.location.origin}/checkout/fail`,
-      })
-    } catch (err) {
-      if (createdOrderNumber) {
-        const errorCode = typeof err === 'object' && err !== null && 'code' in err
-          ? String((err as { code?: unknown}).code ?? '')
-          : undefined
-        void failPaymentApi(createdOrderNumber, paymentErrorMessage(err), errorCode)
-      }
-      setMessage(paymentErrorMessage(err))
-    } finally {
-      setIsSubmitting(false)
-    }
+      }),
+    })
   }
 
-  if (selectedItems.length === 0) {
+  if (selectedItems.length === 0 && payment.phase === 'idle') {
     return (
       <div className="mx-auto max-w-md rounded-2xl border border-zinc-200 bg-white p-10 text-center shadow-sm my-12">
         <div className="mx-auto mb-5 flex size-14 items-center justify-center rounded-full bg-zinc-100 text-zinc-500">
@@ -662,7 +737,18 @@ export function CheckoutForm() {
             {tossWidgetsState.status === 'error' && (
               <p className="mb-4 text-sm text-red-600">{tossWidgetsState.message}</p>
             )}
-            {tossWidgetsState.status !== 'error' && !widgetReady && (cartLoading || totalAmount > 0) && (
+            {(widgetError || (widgetReady && selectionError)) && (
+              <div className="mb-4 text-sm" role="alert">
+                <p className="text-red-600">{widgetError || selectionError}</p>
+                {(widgetError || selectionError === paymentSelectionError) && (
+                  <button type="button" className="mt-2 cursor-pointer underline" disabled={payment.phase !== 'idle'}
+                    onClick={() => setPreviewRevision((revision) => revision + 1)}>
+                    결제수단 다시 불러오기
+                  </button>
+                )}
+              </div>
+            )}
+            {tossWidgetsState.status !== 'error' && !widgetError && !widgetReady && (cartLoading || totalAmount > 0) && (
               <div aria-busy="true" aria-label="결제 수단을 불러오는 중입니다" className="mb-4 space-y-4 py-1" role="status">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {[0, 1, 2, 3].map((idx) => (
@@ -741,14 +827,28 @@ export function CheckoutForm() {
               <dd className="font-semibold">{formatPrice(totalAmount)}</dd>
             </div>
           </dl>
-          {message && (
+          {checkoutMessage && (
             <p className="mt-5 text-sm text-red-600" role="alert">
-              {message}
+              {checkoutMessage}
             </p>
+          )}
+          {payment.phase === 'unknownOrder' && payment.startedAt !== undefined && (
+            <p className="mt-2 text-sm text-zinc-600">
+              주문 요청 시각 {new Date(payment.startedAt).toLocaleString('ko-KR')}
+            </p>
+          )}
+          {payment.phase === 'cleanupFailed' && (
+            <button type="button" className="mt-3 cursor-pointer text-sm underline" onClick={() => void paymentFlow.retryCancellation()}>
+              주문 취소 다시 시도
+            </button>
+          )}
+          {(payment.phase === 'cleanupFailed' || payment.phase === 'unknownOrder'
+            || payment.phase === 'unknownPayment' || payment.phase === 'handedOff') && (
+            <Link href="/mypage/orders" className="mt-3 block text-sm underline">주문 내역 확인</Link>
           )}
           <button
             className="cursor-pointer mt-7 h-14 w-full rounded-md bg-black text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-30"
-            disabled={!selectedItems.length || isSubmitting || !widgetReady}
+            disabled={!selectedItems.length || payment.phase !== 'idle' || !canPay}
             type="submit"
           >
             {payment.phase === 'creating' || payment.phase === 'settingAmount' || payment.phase === 'handedOff'
@@ -757,6 +857,41 @@ export function CheckoutForm() {
           </button>
         </aside>
       </form>
+
+      <dialog
+        ref={amountDialog}
+        aria-labelledby="checkout-amount-title"
+        aria-describedby="checkout-amount-description"
+        className="m-auto w-[min(92%,440px)] rounded-xl border border-neutral-200 bg-white p-5 text-neutral-900 shadow-xl backdrop:bg-black/50 sm:p-7"
+        onCancel={(event) => {
+          event.preventDefault()
+          void paymentFlow.cancelReview()
+        }}
+        onClose={() => void paymentFlow.cancelReview()}
+      >
+        <h2 id="checkout-amount-title" className="text-xl font-semibold tracking-tight">결제 금액 변경 안내</h2>
+        <p id="checkout-amount-description" className="mt-3 text-sm text-neutral-600">
+          주문 금액이 변경되었습니다. 변경된 금액을 확인해 주세요.
+        </p>
+        {payment.phase === 'review' && (
+          <dl className="my-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 border-y border-neutral-200 py-4 text-sm">
+            <dt className="text-neutral-600">기존 결제 금액</dt>
+            <dd className="text-right">{formatPrice(payment.previousAmount)}</dd>
+            <dt className="font-semibold">변경된 최종 결제 금액</dt>
+            <dd className="text-right font-semibold">{formatPrice(payment.finalAmount)}</dd>
+          </dl>
+        )}
+        <div className="mt-6 grid grid-cols-2 gap-2">
+          <button type="button" onClick={() => void paymentFlow.cancelReview()} disabled={!reviewingAmount}
+            className="cursor-pointer rounded-md border border-neutral-300 px-3 py-3 font-semibold disabled:opacity-50">
+            결제 취소
+          </button>
+          <button type="button" onClick={() => void paymentFlow.proceed()} disabled={!reviewingAmount || !canPay}
+            className="cursor-pointer rounded-md bg-neutral-900 px-3 py-3 font-semibold text-white disabled:opacity-50">
+            결제 진행
+          </button>
+        </div>
+      </dialog>
 
       {/* 카카오 다음 우편번호 검색 팝업 다이얼로그 */}
       <dialog

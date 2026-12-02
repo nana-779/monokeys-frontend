@@ -255,13 +255,17 @@ export function MyReviewsView() {
                         <StarRatingDisplay rating={review.rating} size="sm" />
                         <span>·</span>
                         <time dateTime={review.createdAt}>{formatReviewDate(review.createdAt)}</time>
-                        <span>·</span>
-                        <Link
-                          href={`/mypage/orders/${encodeURIComponent(review.orderNumber)}`}
-                          className="underline underline-offset-4 hover:text-zinc-900"
-                        >
-                          {review.orderNumber}
-                        </Link>
+                        {review.orderNumber && (
+                          <>
+                            <span>·</span>
+                            <Link
+                              href={`/mypage/orders/${encodeURIComponent(review.orderNumber)}`}
+                              className="underline underline-offset-4 hover:text-zinc-900"
+                            >
+                              {review.orderNumber}
+                            </Link>
+                          </>
+                        )}
                         {review.edited && <span className="text-zinc-400">(수정됨)</span>}
                       </div>
                     </div>

@@ -12,8 +12,8 @@ export type ReviewItem = {
   productName: string
   productThumbnailUrl: string | null
   productAvailable: boolean
-  orderItemId: number
-  orderNumber: string
+  orderItemId: number | null
+  orderNumber: string | null
   customKeycap: boolean
   authorName: string
   mine: boolean

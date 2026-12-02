@@ -526,6 +526,8 @@
     flex-direction: column;
     align-items: flex-start;
     padding: 20px 0px 0px;
+    /* Subtotal 줄과 CHECKOUT 버튼 사이 간격: 위쪽 여백(20px)과 같게 맞춰 Subtotal 줄을 가운데 오게 함 */
+    gap: 20px;
 
     width: 100%;
     height: auto;

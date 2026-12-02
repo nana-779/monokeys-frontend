@@ -164,7 +164,7 @@ export function Cart({ open, onClose }: CartProps) {
           <div id="Cart-Footer">
             <div id="Total-Const-Fraim">
               <p id="Subtotal">
-                {products.length > 0 ? `Subtotal (${selectedLineCount}건)` : "Subtotal"}
+                Subtotal
               </p>
               <p id="Total-Cost">{formatPrice(selectedCost)}</p>
             </div>
@@ -183,7 +183,7 @@ export function Cart({ open, onClose }: CartProps) {
                 router.push("/checkout");
               }}
             >
-              {selectedLineCount > 0 ? `CHECKOUT (${selectedLineCount})` : "상품을 선택해 주세요"}
+              {selectedLineCount > 0 ? "CHECKOUT" : "상품을 선택해 주세요"}
             </button>
           </div>
         </aside>

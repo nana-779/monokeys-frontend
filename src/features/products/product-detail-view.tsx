@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import Image from "next/image";
 import { CloseIcon, MinusIcon, PlusIcon } from "@/components/icons";
 import { useCart } from "@/features/cart/cart-provider";
@@ -64,8 +64,10 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
 
   // 수량
   const [quantity, setQuantity] = useState(1);
-  // 장바구니 담기 요청 중인지 (연타 방지·"담는 중..." 표시용)
+  // 장바구니 담기 요청 중인지 ("담는 중..." 표시·버튼 잠금용)
   const [adding, setAdding] = useState(false);
+  // 연타 차단용: state는 다음 화면 갱신 때 바뀌어 아주 빠른 두 번째 클릭을 못 막으므로, 즉시 바뀌는 ref로 막음
+  const addingRef = useRef(false);
 
   // 품절 상태
   const isSoldOut = isProductSoldOut(product);
@@ -85,12 +87,13 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
 
   // 장바구니 담기: 요청 중에는 다시 누를 수 없고, 끝나면(성공·실패 모두) 버튼을 원래대로 되돌림
   const handleAddToCart = async () => {
-    if (adding) return;
+    if (addingRef.current) return;
     if (isSoldOut) {
       alert("현재 품절되어 장바구니에 담을 수 없습니다.");
       return;
     }
 
+    addingRef.current = true;
     setAdding(true);
     try {
       await addItem({
@@ -105,6 +108,7 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
         totalStockQuantity: product.stockQuantity,
       });
     } finally {
+      addingRef.current = false;
       setAdding(false);
     }
   };

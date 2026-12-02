@@ -35,6 +35,11 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export function StoreShell({ children }: { children: ReactNode }) {
   const { products, cartLoading, refreshCart, setProducts } = useContext(ProductCartContext);
+  // 헤더 장바구니 개수: 상품 종류(줄) 수가 아니라 담긴 수량의 합계
+  const cartCount = useMemo(
+    () => products.reduce((sum, p) => sum + p.quantity, 0),
+    [products],
+  );
   const { openCart, closeCart, clearCart } = useCart();
 
   const pathname = usePathname();
@@ -232,7 +237,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
     <>
       <SiteHeader
         authChecking={authChecking}
-        cartCount={products.length}
+        cartCount={cartCount}
         cartLoading={cartLoading}
         onOpenAccount={openAccount}
         onOpenCart={() => {

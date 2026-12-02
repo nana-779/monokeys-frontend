@@ -64,6 +64,12 @@ export function Cart({ open, onClose }: CartProps) {
 
   const isAllSelected = items.length > 0 && selectedLineCount === items.length;
 
+  // 서랍 제목 개수: 서랍이 열리면 헤더 CART (n)이 가려지므로, 헤더와 같은 기준(담긴 수량 합계)으로 표시
+  const totalQuantity = useMemo(
+    () => products.reduce((sum, p) => sum + p.quantity, 0),
+    [products],
+  );
+
   return (
     <div
       id="Cart-Root"
@@ -92,7 +98,7 @@ export function Cart({ open, onClose }: CartProps) {
           }`}
         >
           <div id="Cart-Header">
-            <h2 id="Cart-Header-Name">장바구니</h2>
+            <h2 id="Cart-Header-Name">장바구니 {cartLoading ? "" : `(${totalQuantity})`}</h2>
             <button id="Cart-Close-Button" type="button" onClick={onClose}>
               <svg id="Cart-Close-Icon" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M5 5L10 10M10 10L15 15M10 10L15 5M10 10L15 5M10 10L5 15" strokeWidth="1.25" strokeLinecap="round" stroke="#09090B" />

@@ -119,7 +119,7 @@ function MonochromeSlider({
   return (
     <input
       aria-label={ariaLabel}
-      className="cursor-pointer h-1 w-full appearance-none rounded-[2px] outline-none [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-[#18181B] [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-[#18181B]"
+      className="h-1 w-full appearance-none rounded-[2px] outline-none [&::-moz-range-thumb]:h-3 [&::-moz-range-thumb]:w-3 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-[#18181B] [&::-webkit-slider-thumb]:h-3 [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-[#18181B]"
       max={max}
       min={min}
       onChange={(e) => onChange(Number(e.target.value))}
@@ -1784,7 +1784,7 @@ export function CustomKeycapEditorView({ product }: CustomKeycapEditorViewProps)
                       <div className="flex items-center justify-between">
                         <span className="font-medium text-[#18181B]">글자 색상</span>
                         <input
-                          className="cursor-pointer h-8 w-12 rounded-[6px] border border-[#E4E4E7] bg-white p-0.5"
+                          className="h-8 w-12 rounded-[6px] border border-[#E4E4E7] bg-white p-0.5"
                           onChange={(e) => updateSelectedText({ color: e.target.value })}
                           type="color"
                           value={activeTextLayer.color}
@@ -1798,7 +1798,7 @@ export function CustomKeycapEditorView({ product }: CustomKeycapEditorViewProps)
                           </span>
                           <input
                             aria-label="글자 외곽선 색상"
-                            className="cursor-pointer h-7 w-10 rounded-[6px] border border-[#E4E4E7] bg-white p-0.5"
+                            className="h-7 w-10 rounded-[6px] border border-[#E4E4E7] bg-white p-0.5"
                             onChange={(e) =>
                               updateSelectedText({
                                 strokeColor: e.target.value,
@@ -1905,7 +1905,7 @@ export function CustomKeycapEditorView({ product }: CustomKeycapEditorViewProps)
                         <span className="font-medium text-[#18181B]">직접 색상 선택</span>
                         <div className="flex items-center gap-2">
                           <input
-                            className="cursor-pointer h-8 w-12 rounded-[6px] border border-[#E4E4E7] bg-white p-0.5"
+                            className="h-8 w-12 rounded-[6px] border border-[#E4E4E7] bg-white p-0.5"
                             onChange={(e) => applyBackgroundColor(e.target.value, false)}
                             type="color"
                             value={backgroundColor}

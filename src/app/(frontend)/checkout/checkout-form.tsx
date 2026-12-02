@@ -663,7 +663,7 @@ export function CheckoutForm() {
               <span className="block text-sm font-medium">배송지 주소</span>
               <div className="flex gap-3">
                 <input
-                  className="cursor-pointer h-14 w-36 rounded-md border border-zinc-300 bg-zinc-50 px-4 text-sm outline-none transition focus:border-black"
+                  className="h-14 w-36 rounded-md border border-zinc-300 bg-zinc-50 px-4 text-sm outline-none transition focus:border-black"
                   name="postalCode"
                   placeholder="우편번호"
                   readOnly
@@ -680,7 +680,7 @@ export function CheckoutForm() {
               </div>
 
               <input
-                className="h-14 w-full rounded-md border border-zinc-300 bg-zinc-50 px-4 text-sm outline-none transition focus:border-black"
+                className="cursor-pointer h-14 w-full rounded-md border border-zinc-300 bg-zinc-50 px-4 text-sm outline-none transition focus:border-black"
                 name="roadAddress"
                 placeholder="기본 주소 (도로명 주소)"
                 readOnly

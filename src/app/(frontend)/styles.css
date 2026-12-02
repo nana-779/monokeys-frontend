@@ -66,6 +66,15 @@
   dialog {
     overscroll-behavior: contain;
   }
+
+  img {
+    -webkit-user-drag: none;
+    user-select: none;
+  }
+
+  a:has(img) {
+    -webkit-user-drag: none;
+  }
 }
 
 .figma-custom-code-fragment {

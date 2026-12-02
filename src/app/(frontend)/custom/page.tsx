@@ -1012,13 +1012,19 @@ export default function CustomBuilderPage() {
                         type="button"
                       >
                         <div className="relative aspect-video w-full overflow-hidden bg-zinc-100">
-                          <Image
-                            alt={item.name}
-                            className="object-cover transition duration-300 group-hover:scale-105"
-                            fill
-                            sizes="(max-width: 768px) 100vw, 30vw"
-                            src={item.thumbnailUrl}
-                          />
+                          {item.thumbnailUrl ? (
+                            <Image
+                              alt={item.name}
+                              className="object-cover transition duration-300 group-hover:scale-105"
+                              fill
+                              sizes="(max-width: 768px) 100vw, 30vw"
+                              src={item.thumbnailUrl}
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-xs text-zinc-400">
+                              이미지 없음
+                            </div>
+                          )}
                           {isSelected && (
                             <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/40">
                               <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-zinc-950">

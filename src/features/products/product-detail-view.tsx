@@ -126,7 +126,7 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
               </button>
             ) : (
               <div className="absolute inset-0 grid place-items-center text-xs tracking-[0.16em] text-zinc-400">
-                IMAGE PENDING
+                이미지 준비 중
               </div>
             )}
 
@@ -262,25 +262,25 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
               type="button"
             >
               {isSoldOut
-                ? "SOLD OUT"
-                : `ADD TO CART — ${formatPrice(unitPrice * quantity)}`}
+                ? "품절"
+                : `장바구니 담기 — ${formatPrice(unitPrice * quantity)}`}
             </button>
           </div>
 
           {/* 제품 사양 및 상세 정보 */}
           <dl className="mt-10 grid grid-cols-2 gap-y-4 border-t border-zinc-200 pt-7 text-sm">
-            <dt className="text-zinc-500">Stock</dt>
+            <dt className="text-zinc-500">재고</dt>
             <dd className="text-right font-medium">
               {isSoldOut
-                ? "Out of stock"
-                : `${product.stockQuantity} available`}
+                ? "품절"
+                : `${product.stockQuantity}개 남음`}
             </dd>
 
-            <dt className="text-zinc-500">Shipping</dt>
+            <dt className="text-zinc-500">배송비</dt>
             <dd className="text-right">
               {product.shippingFee
                 ? formatPrice(product.shippingFee)
-                : "Complimentary"}
+                : "무료배송"}
             </dd>
 
             {product.category === "keycaps" ? (
@@ -292,30 +292,30 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
               </>
             ) : product.layout ? (
               <>
-                <dt className="text-zinc-500">Layout</dt>
+                <dt className="text-zinc-500">배열</dt>
                 <dd className="text-right font-medium">{product.layout}%</dd>
               </>
             ) : null}
 
             {product.pin && (
               <>
-                <dt className="text-zinc-500">Pin spec</dt>
-                <dd className="text-right font-medium">{product.pin} Pin</dd>
+                <dt className="text-zinc-500">핀 규격</dt>
+                <dd className="text-right font-medium">{product.pin} 핀</dd>
               </>
             )}
 
             {product.supportPins && product.supportPins.length > 0 && (
               <>
-                <dt className="text-zinc-500">Supported Pins</dt>
+                <dt className="text-zinc-500">지원 핀</dt>
                 <dd className="text-right font-medium">
-                  {product.supportPins.join(", ")} Pin
+                  {product.supportPins.join(", ")} 핀
                 </dd>
               </>
             )}
 
             {product.switchType && (
               <>
-                <dt className="text-zinc-500">Switch Type</dt>
+                <dt className="text-zinc-500">스위치 타입</dt>
                 <dd className="text-right font-medium uppercase">
                   {product.switchType}
                 </dd>
@@ -324,7 +324,7 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
 
             {product.material && (
               <>
-                <dt className="text-zinc-500">Material</dt>
+                <dt className="text-zinc-500">소재</dt>
                 <dd className="text-right font-medium">{product.material}</dd>
               </>
             )}

@@ -1027,7 +1027,7 @@ export default function CustomBuilderPage() {
                           )}
                           {isUnavailable && (
                             <span className="absolute right-2 top-2 rounded bg-zinc-800 px-2 py-0.5 text-[10px] text-white font-semibold">
-                              품절
+                              SOLD OUT
                             </span>
                           )}
                         </div>

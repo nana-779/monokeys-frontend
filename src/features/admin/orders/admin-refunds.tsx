@@ -45,16 +45,21 @@ export function AdminRefunds() {
       const pending = row.status === 'PENDING_APPROVAL'
       const held = row.status === 'AWAITING_RETURN'
       const returning = row.type === 'RETURN'
+      
+      // 관리자가 승인 전에 선택된 품목별 수량과 환불액을 확인할 수 있도록 접수 내역을 표시합니다.
       return <article key={row.id} className="flex flex-col gap-4 py-5 text-sm lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0 space-y-1.5 break-words">
         <h3 className="font-semibold">{row.orderNumber} · {returning ? '반품' : '취소'} · {row.status && labels[row.status]}</h3>
         <p className="text-xs tabular-nums text-zinc-500">{row.requestedAt?.replace('T', ' ').slice(0,16)} · {row.amount.toLocaleString('ko-KR')}원</p>
+        {!!row.selected?.length && <ul>{row.selected.map(item => <li key={item.orderItemId}>
+          {item.name} · {item.quantity}개 · {(item.unitRefund * item.quantity).toLocaleString('ko-KR')}원
+        </li>)}</ul>}
         <p>{row.returnReason && reasons[row.returnReason] + ' · '}{row.reason}</p>
         {row.rejectionReason && <p>거절 사유 {row.rejectionReason}</p>}
         </div>
         {(pending || held) && <fieldset disabled={busy || loading} className="flex min-w-0 flex-wrap items-center gap-2 lg:justify-end">
           <button className={button} onClick={() => {
-            if (window.confirm(returning ? '반품을 회수했나요? 승인하면 전액 환불됩니다.' : '취소를 승인하고 전액 환불할까요?'))
+            if (window.confirm(returning ? '선택한 상품을 회수했나요? 승인하면 요청 금액이 환불됩니다.' : '선택한 상품의 취소를 승인하고 요청 금액을 환불할까요?'))
               void act(row, returning ? 'RECEIVE_RETURN' : 'APPROVE_CANCELLATION')
           }}>승인</button>
           {returning && pending && <button className={button} onClick={() => void act(row, 'HOLD_RETURN')}>보류</button>}

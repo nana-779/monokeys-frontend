@@ -1,4 +1,4 @@
-import { API_BASE_URL, ApiRequestError, apiRequest, type ApiErrorBody } from '@/lib/api-client'
+import { API_BASE_URL, ApiRequestError, apiRequest, csrfFetch, type ApiErrorBody } from '@/lib/api-client'
 import type {
   OrderReviewStatus,
   OrderReviewSummary,
@@ -38,7 +38,7 @@ export async function uploadReviewImage(file: File): Promise<string> {
   const send = () => {
     const formData = new FormData()
     formData.append('image', file)
-    return fetch(`${API_BASE_URL}/api/reviews/images`, {
+    return csrfFetch(`${API_BASE_URL}/api/reviews/images`, {
       method: 'POST',
       credentials: 'include',
       body: formData,
@@ -47,7 +47,7 @@ export async function uploadReviewImage(file: File): Promise<string> {
 
   let response = await send()
   if (response.status === 401) {
-    const refreshed = await fetch(`${API_BASE_URL}/api/auth/refresh`, {
+    const refreshed = await csrfFetch(`${API_BASE_URL}/api/auth/refresh`, {
       method: 'POST',
       credentials: 'include',
     })

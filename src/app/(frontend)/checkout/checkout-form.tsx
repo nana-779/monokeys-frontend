@@ -816,15 +816,15 @@ export function CheckoutForm() {
           <dl className="space-y-3 text-sm">
             <div className="flex justify-between">
               <dt className="text-zinc-500">상품 금액</dt>
-              <dd>{formatPrice(subtotal)}</dd>
+              <dd className="tabular-nums">{formatPrice(subtotal)}</dd>
             </div>
             <div className="flex justify-between">
               <dt className="text-zinc-500">배송비</dt>
-              <dd>{formatPrice(shipping)}</dd>
+              <dd className="tabular-nums">{formatPrice(shipping)}</dd>
             </div>
             <div className="flex justify-between border-t border-zinc-300 pt-4 text-lg">
               <dt>총 결제 금액</dt>
-              <dd className="font-semibold">{formatPrice(totalAmount)}</dd>
+              <dd className="font-semibold tabular-nums">{formatPrice(totalAmount)}</dd>
             </div>
           </dl>
           {checkoutMessage && (
@@ -876,9 +876,9 @@ export function CheckoutForm() {
         {payment.phase === 'review' && (
           <dl className="my-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 border-y border-neutral-200 py-4 text-sm">
             <dt className="text-neutral-600">기존 결제 금액</dt>
-            <dd className="text-right">{formatPrice(payment.previousAmount)}</dd>
+            <dd className="text-right tabular-nums">{formatPrice(payment.previousAmount)}</dd>
             <dt className="font-semibold">변경된 최종 결제 금액</dt>
-            <dd className="text-right font-semibold">{formatPrice(payment.finalAmount)}</dd>
+            <dd className="text-right font-semibold tabular-nums">{formatPrice(payment.finalAmount)}</dd>
           </dl>
         )}
         <div className="mt-6 grid grid-cols-2 gap-2">
@@ -971,7 +971,7 @@ function CheckoutOrderItem({ item }: { item: (typeof useCart extends () => { sel
             )}
           </div>
           <p className="truncate font-medium text-zinc-900">{item.name}</p>
-          <p className="text-xs text-zinc-500">수량: {item.quantity}개</p>
+          <p className="text-xs text-zinc-500 tabular-nums">수량: {item.quantity}개</p>
           {item.optionLabel && (
             <p className="truncate text-xs text-zinc-400">{item.optionLabel}</p>
           )}
@@ -990,7 +990,7 @@ function CheckoutOrderItem({ item }: { item: (typeof useCart extends () => { sel
           )}
         </div>
         {/* 3. 가격 */}
-        <strong className="shrink-0 text-sm font-semibold">
+        <strong className="shrink-0 text-sm font-semibold tabular-nums">
           {formatPrice(item.unitPrice * item.quantity)}
         </strong>
       </div>
@@ -1011,7 +1011,7 @@ function CheckoutOrderItem({ item }: { item: (typeof useCart extends () => { sel
                     {part.name}
                   </span>
                 </div>
-                <span className="shrink-0 font-medium text-zinc-600">
+                <span className="shrink-0 font-medium text-zinc-600 tabular-nums">
                   {formatPrice(part.unitPrice)}
                 </span>
               </div>

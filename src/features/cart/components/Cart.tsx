@@ -157,7 +157,7 @@ export function Cart({ open, onClose }: CartProps) {
               <p id="Subtotal">
                 {products.length > 0 ? `주문 금액 (${selectedLineCount}건)` : "주문 금액"}
               </p>
-              <p id="Total-Cost">{formatPrice(selectedCost)}</p>
+              <p id="Total-Cost" className="tabular-nums">{formatPrice(selectedCost)}</p>
             </div>
             <button
               id="Cart-Payment-Button"
@@ -373,7 +373,7 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
                           {part.name}
                         </span>
                       </div>
-                      <span className="shrink-0 font-medium text-zinc-600">{formatPrice(part.unitPrice)}</span>
+                      <span className="shrink-0 font-medium tabular-nums text-zinc-600">{formatPrice(part.unitPrice)}</span>
                     </div>
                   ))
                 ) : (
@@ -436,7 +436,7 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
               </svg>
             </button>
             <div id="Cart-Item-Count-Frame">
-              <p id="Cart-Item-Count">{product.quantity}</p>
+              <p id="Cart-Item-Count" className="tabular-nums">{product.quantity}</p>
             </div>
             <button
               id="Cart-Count-Plus"
@@ -451,7 +451,7 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
               </svg>
             </button>
           </div>
-          <p id="Cart-Explain">{formatPrice(product.price * product.quantity)}</p>
+          <p id="Cart-Explain" className="tabular-nums">{formatPrice(product.price * product.quantity)}</p>
         </div>
       </div>
     </li>

@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '@/lib/api-client'
+import { API_BASE_URL, csrfFetch } from '@/lib/api-client'
 
 type ApiResponse<T> = {
   success: boolean
@@ -24,7 +24,7 @@ export async function uploadCustomKeycapImages(
     formData.append('previewImage', previewImage, 'custom-keycap-preview.png')
   }
 
-  const response = await fetch(`${API_BASE_URL}/api/custom-keycaps/images`, {
+  const response = await csrfFetch(`${API_BASE_URL}/api/custom-keycaps/images`, {
     method: 'POST',
     credentials: 'include',
     body: formData,
@@ -42,7 +42,7 @@ export async function uploadCustomKeycapImages(
 export async function deleteCustomKeycapImage(imageUrl: string): Promise<void> {
   if (!imageUrl.trim()) return
   const params = new URLSearchParams({ imageUrl })
-  await fetch(`${API_BASE_URL}/api/custom-keycaps/images?${params.toString()}`, {
+  await csrfFetch(`${API_BASE_URL}/api/custom-keycaps/images?${params.toString()}`, {
     method: 'DELETE',
     credentials: 'include',
   }).catch(() => undefined)

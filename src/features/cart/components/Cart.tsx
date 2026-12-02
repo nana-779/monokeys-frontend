@@ -100,7 +100,7 @@ export function Cart({ open, onClose }: CartProps) {
             </button>
           </div>
 
-          <div id="Cart-Body" className="w-full overflow-y-auto overflow-x-hidden py-3" style={{ padding: "12px 0" }}>
+          <div id="Cart-Body" className="w-full overflow-y-auto overscroll-contain overflow-x-hidden py-3" style={{ padding: "12px 0" }}>
             {cartLoading ? (
               <CartSkeletonList />
             ) : products.length === 0 ? (

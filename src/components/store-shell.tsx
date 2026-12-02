@@ -361,7 +361,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
               onSubmit={submitAuth}
               noValidate
             >
-              <div className="flex-1 overflow-y-auto py-7 pr-1">
+              <div className="flex-1 overflow-y-auto overscroll-contain py-7 pr-1">
                 {authMode === "login" ? (
                   <>
                     {authNotice && !authError && (

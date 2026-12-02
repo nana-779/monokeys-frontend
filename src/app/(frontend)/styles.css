@@ -62,6 +62,10 @@
   color: #ffffff;
   background: #18181b;
   }
+
+  dialog {
+    overscroll-behavior: contain;
+  }
 }
 
 .figma-custom-code-fragment {

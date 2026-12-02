@@ -3,17 +3,15 @@
 import { useContext, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useCart } from '@/features/cart/cart-provider'
 import { getCurrentUser } from '@/features/auth/api'
+import { getMyAddresses, type SavedAddress } from '@/features/user/api'
 import { formatPrice } from '@/lib/store-shared'
-import { ApiRequestError } from '@/lib/api-client'
-import { APPROVAL_PENDING_ORDER_KEY, cancelPendingOrderApi, submitOrderApi } from './api'
-import { createCheckoutPaymentFlow, setCheckoutWidgetAmount, type CheckoutPaymentState } from './checkout-payment'
+import { failPaymentApi, submitOrderApi } from './api'
 import { useTossWidgets } from '@/features/payments/use-toss-widgets'
-import {
-  paymentSelectionError, renderPaymentWidgets, trackPaymentSelection,
-} from '@/features/payments/order-widget-rendering'
+import { renderPaymentWidgets } from '@/features/payments/order-widget-rendering'
 import { paymentErrorMessage } from '@/features/payments/payment-request'
 import { loadPostcode, postcodeError } from '@/features/user/postcode'
 import { ProductCartContext } from '@/features/cart/components/CartContext'
+import { ClearInputButton } from '@/components/common/clear-input-button'
 import { Skeleton } from '@/components/common/skeleton'
 import Link from 'next/link'
 
@@ -24,38 +22,17 @@ const PART_TYPE_LABELS: Record<string, string> = {
   KEYCAP: '키캡',
 }
 
-const PENDING_ORDER_KEY = 'monokeys.checkout.pending-order'
+function formatPhone(digits: string) {
+  const only = digits.replace(/[^0-9]/g, '').slice(0, 11)
+  return [only.slice(0, 3), only.slice(3, 7), only.slice(7, 11)].filter(Boolean).join('-')
+}
 
 export function CheckoutForm() {
   const { selectedItems, cartLoading, openCart } = useCart()
   const { refreshCart } = useContext(ProductCartContext)
 
   const [message, setMessage] = useState('')
-  const [payment, setPayment] = useState<CheckoutPaymentState>({ phase: 'idle' })
-  const [previewRevision, setPreviewRevision] = useState(0)
-  const needsPreviewReset = useRef(false)
-  const [paymentFlow] = useState(() => createCheckoutPaymentFlow({
-    onChange(state) {
-      if (state.phase === 'idle' && needsPreviewReset.current) {
-        needsPreviewReset.current = false
-        setPreviewRevision((revision) => revision + 1)
-      }
-      setPayment(state)
-    },
-    cancelOrder: cancelPendingOrderApi,
-    isOffline: () => navigator.onLine === false,
-    creationWasRejected: (error) =>
-      error instanceof ApiRequestError && [400, 401, 403, 409, 422].includes(error.status),
-    errorMessage: paymentErrorMessage,
-    remember(pending) {
-      try {
-        if (pending === null) sessionStorage.removeItem(PENDING_ORDER_KEY)
-        else sessionStorage.setItem(PENDING_ORDER_KEY, pending)
-      } catch {
-        // 저장소를 사용할 수 없어도 현재 화면의 중복 요청은 차단합니다.
-      }
-    },
-  }))
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [userEmail, setUserEmail] = useState('')
   const [recipientName, setRecipientName] = useState('')
   const [phone, setPhone] = useState('')
@@ -63,6 +40,10 @@ export function CheckoutForm() {
   const [roadAddress, setRoadAddress] = useState('')
   const [detailAddress, setDetailAddress] = useState('')
   const [deliveryMemo, setDeliveryMemo] = useState('')
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([])
+  const [selectedAddressTab, setSelectedAddressTab] = useState<'member' | 'custom' | number>('custom')
+  const [addressMenuOpen, setAddressMenuOpen] = useState(false)
+  const [widgetReady, setWidgetReady] = useState(false)
   const [postcodeMessage, setPostcodeMessage] = useState('')
 
   // 주문 페이지 진입 시 최신 수량/재고 동기화
@@ -87,41 +68,15 @@ export function CheckoutForm() {
 
   const tossWidgetsState = useTossWidgets()
   const { widgets } = tossWidgetsState
-  const [readyWidget, setReadyWidget] = useState<{
-    widgets: NonNullable<typeof widgets>; amount: number; revision: number
-    checkPaymentMethod: () => Promise<string | undefined>
-  }>()
-  const [widgetError, setWidgetError] = useState('')
-  const [selectionError, setSelectionError] = useState<string | null | undefined>(null)
-  const readyWidgetRef = useRef<typeof readyWidget>(undefined)
-  const amountDialog = useRef<HTMLDialogElement>(null)
 
+  // DB에 저장된 회원 이메일과 배송지 목록을 불러옵니다. (초기 기본값은 '직접 입력' 상태를 유지합니다.)
   useEffect(() => {
-    try {
-      paymentFlow.restore(
-        sessionStorage.getItem(PENDING_ORDER_KEY),
-        Boolean(sessionStorage.getItem(APPROVAL_PENDING_ORDER_KEY)),
-      )
-    } catch { /* 저장소를 사용할 수 없음 */ }
-    const leave = () => { void paymentFlow.leave() }
-    window.addEventListener('pagehide', leave)
-    return () => {
-      window.removeEventListener('pagehide', leave)
-      leave()
-    }
-  }, [paymentFlow])
+    let active = true
+    void Promise.allSettled([getCurrentUser(), getMyAddresses()]).then(([userResult, addressesResult]) => {
+      if (!active) return
+      const user = userResult.status === 'fulfilled' ? userResult.value.user : null
+      const addresses = addressesResult.status === 'fulfilled' ? addressesResult.value : []
 
-  const reviewingAmount = payment.phase === 'review'
-  useEffect(() => {
-    const dialog = amountDialog.current
-    if (!dialog) return
-    if (reviewingAmount && !dialog.open) dialog.showModal()
-    else if (!reviewingAmount && dialog.open) dialog.close()
-  }, [reviewingAmount])
-
-  // DB에 저장된 회원 정보(이름, 전화번호, 기본 배송지)를 기본값으로 불러옵니다.
-  useEffect(() => {
-    getCurrentUser().then(({ user }) => {
       if (user) {
         defaultUserInfoRef.current = {
           email: user.email || null,
@@ -131,14 +86,14 @@ export function CheckoutForm() {
           roadAddress: user.roadAddress || null,
           detailAddress: user.detailAddress || null,
         }
+        if (user.email) setUserEmail(user.email)
       }
-      if (user?.email) setUserEmail(user.email)
-      if (user?.name) setRecipientName(user.name)
-      if (user?.phone) setPhone(user.phone)
-      if (user?.postalCode) setPostalCode(user.postalCode)
-      if (user?.roadAddress) setRoadAddress(user.roadAddress)
-      if (user?.detailAddress) setDetailAddress(user.detailAddress)
+
+      setSavedAddresses(addresses)
     })
+    return () => {
+      active = false
+    }
   }, [])
 
   const ensureUserInfo = async () => {
@@ -170,95 +125,84 @@ export function CheckoutForm() {
     setUserEmail(info.email)
   }
 
-  const handleApplyDefaultName = async () => {
-    const info = await ensureUserInfo()
-    if (!info?.name) {
-      alert('등록된 기본 이름이 없습니다.')
-      return
-    }
-    setRecipientName(info.name)
+  /** 선택한 배송지·회원정보·직접 입력에 따라 수령인 및 주소 5개 필드를 일괄 반영합니다. */
+  const applyDeliveryFields = (fields: {
+    name?: string | null
+    phone?: string | null
+    postalCode?: string | null
+    roadAddress?: string | null
+    detailAddress?: string | null
+  }) => {
+    setRecipientName(fields.name ?? '')
+    setPhone((fields.phone ?? '').replace(/[^0-9]/g, '').slice(0, 11))
+    setPostalCode(fields.postalCode ?? '')
+    setRoadAddress(fields.roadAddress ?? '')
+    setDetailAddress(fields.detailAddress ?? '')
   }
 
-  const handleApplyDefaultPhone = async () => {
-    const info = await ensureUserInfo()
-    if (!info?.phone) {
-      alert('등록된 기본 전화번호가 없습니다.')
-      return
-    }
-    setPhone(info.phone)
+  const handleSelectSavedAddress = (addr: SavedAddress) => {
+    setSelectedAddressTab(addr.addressId)
+    setAddressMenuOpen(false)
+    // 기본 배송지는 수령인·연락처까지 모두 채우고, 일반 배송지는 주소 정보만 채웁니다.
+    applyDeliveryFields({
+      name: addr.isDefault ? addr.recipientName : '',
+      phone: addr.isDefault ? addr.recipientPhone : '',
+      postalCode: addr.postalCode,
+      roadAddress: addr.roadAddress,
+      detailAddress: addr.detailAddress,
+    })
   }
 
-  const handleApplyDefaultAddress = async () => {
+  const handleSelectMemberInfo = async () => {
     const info = await ensureUserInfo()
-    if (!info || (!info.postalCode && !info.roadAddress && !info.detailAddress)) {
-      alert('등록된 기본 배송지가 없습니다.')
-      return
+    setSelectedAddressTab('member')
+    setAddressMenuOpen(false)
+    if (info) {
+      applyDeliveryFields(info)
     }
-    if (info.postalCode) setPostalCode(info.postalCode)
-    if (info.roadAddress) setRoadAddress(info.roadAddress)
-    if (info.detailAddress) setDetailAddress(info.detailAddress)
   }
+
+  const handleSelectCustomInput = () => {
+    setSelectedAddressTab('custom')
+    setAddressMenuOpen(false)
+    applyDeliveryFields({})
+  }
+
+  const selectedAddressObj =
+    typeof selectedAddressTab === 'number'
+      ? savedAddresses.find((a) => a.addressId === selectedAddressTab)
+      : undefined
 
   const subtotal = selectedItems.reduce((total, item) => total + item.unitPrice * item.quantity, 0)
   const shipping = selectedItems.reduce((total, item) => total + item.shippingFee, 0)
   const totalAmount = subtotal + shipping
-  // 주문을 처리하는 동안 장바구니 갱신이 결제 위젯의 금액을 다시 쓰지 않도록 고정합니다.
-  const previewAmount = payment.previousAmount ?? totalAmount
-  const widgetReady = readyWidget?.widgets === widgets && readyWidget.amount === previewAmount &&
-    readyWidget.revision === previewRevision
-  const canPay = widgetReady && selectionError === undefined
-  const flowMessage = 'message' in payment ? payment.message : undefined
-  const checkoutMessage = message || (
-    widgetReady && !widgetError && flowMessage === selectionError ? undefined : flowMessage
-  )
 
   useEffect(() => {
-    if (reviewingAmount && widgetReady && selectionError) {
-      void paymentFlow.cancelReview(selectionError)
-    }
-  }, [paymentFlow, reviewingAmount, selectionError, widgetReady])
-
-  useEffect(() => {
-    if (!widgets || previewAmount <= 0) return
+    if (!widgets || totalAmount <= 0) return
     let active = true
-    let rendering: Pick<ReturnType<typeof renderPaymentWidgets>, 'dispose'> | undefined
-    let selection: ReturnType<typeof trackPaymentSelection> | undefined
-    let prepared: typeof readyWidget
 
-    setWidgetError('')
-    setSelectionError(null)
-    void setCheckoutWidgetAmount(widgets, previewAmount, () => active).then(async () => {
-      if (!active) return
-      const mounted = renderPaymentWidgets(widgets, {
-        payment: '#toss-payment-method',
-        agreement: '#toss-agreement',
-      })
-      rendering = mounted
-      await mounted.ready
-      if (!active) return
-      const paymentWidget = mounted.getPaymentWidget()
-      if (!paymentWidget) throw new Error(paymentSelectionError)
-      selection = trackPaymentSelection(paymentWidget, (error) => {
-        if (active) setSelectionError(error)
-      })
-      prepared = { widgets, amount: previewAmount, revision: previewRevision, checkPaymentMethod: selection.check }
-      readyWidgetRef.current = prepared
-      setReadyWidget(prepared)
-      void selection.check()
-    }).catch(() => {
-      if (!active) return
-      setReadyWidget(undefined)
-      setWidgetError('결제수단을 준비하지 못했습니다. 결제수단을 다시 불러와 주세요.')
-      void rendering?.dispose().catch(() => {})
+    // 위젯에 결제 금액 설정
+    void widgets.setAmount({ currency: 'KRW', value: totalAmount })
+
+    const rendering = renderPaymentWidgets(widgets, {
+      payment: '#toss-payment-method',
+      agreement: '#toss-agreement',
     })
+
+    rendering.ready.then(
+      () => {
+        if (active) setWidgetReady(true)
+      },
+      () => {
+        if (active) setWidgetReady(false)
+      },
+    )
 
     return () => {
       active = false
-      if (readyWidgetRef.current === prepared) readyWidgetRef.current = undefined
-      selection?.dispose()
-      void rendering?.dispose().catch(() => {})
+      void rendering.dispose().catch(() => {})
     }
-  }, [widgets, previewAmount, previewRevision])
+  }, [widgets, totalAmount])
 
   // 우편번호 및 도로명 주소 검색 모달 열기/닫기
   const closeAddressSearch = () => {
@@ -296,6 +240,7 @@ export function CheckoutForm() {
             setPostcodeMessage('도로명 주소가 포함된 검색 결과를 선택해 주세요.')
             return
           }
+          setSelectedAddressTab('custom')
           setPostalCode(zonecode)
           setRoadAddress(selectedRoadAddress)
           setDetailAddress('')
@@ -312,8 +257,9 @@ export function CheckoutForm() {
 
   const submitOrder = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!selectedItems.length || payment.phase !== 'idle' || !widgets || !canPay ||
-        !readyWidget || readyWidgetRef.current !== readyWidget) return
+    if (!selectedItems.length || isSubmitting) return
+
+    setIsSubmitting(true)
     setMessage('')
 
     const cleanRecipientName = recipientName.trim()
@@ -324,55 +270,48 @@ export function CheckoutForm() {
 
     if (!cleanEmail) {
       setMessage('주문자 이메일을 입력해 주세요.')
+      setIsSubmitting(false)
       return
     }
 
     if (!cleanRecipientName) {
       setMessage('받는 분 이름을 입력해 주세요.')
+      setIsSubmitting(false)
       return
     }
 
     if (cleanPhone.length < 10) {
       setMessage('올바른 전화번호를 입력해 주세요. (10~11자리 숫자)')
+      setIsSubmitting(false)
       return
     }
 
     if (!cleanRoadAddress) {
       setMessage('배송지 주소를 검색하여 입력해 주세요.')
+      setIsSubmitting(false)
       return
     }
 
     if (!cleanDetailAddress) {
       setMessage('상세 주소를 입력해 주세요.')
+      setIsSubmitting(false)
       detailAddressInputRef.current?.focus()
       return
     }
 
-    const items = selectedItems.map((item) => ({
-      cartItemId: item.cartItemId,
-      productId: item.productId && !item.manualBuildId && !item.autoBuildId ? Number(item.productId) : undefined,
-      manualBuildId: item.manualBuildId,
-      autoBuildId: item.autoBuildId,
-      customDesignData: item.customDesignData,
-      quantity: item.quantity,
-    }))
-    const firstItemName = selectedItems[0]?.name || '주문 상품'
-    const orderName = selectedItems.length > 1
-      ? `${firstItemName} 외 ${selectedItems.length - 1}건`
-      : firstItemName
-    const prepared = readyWidget
-    const ensureWidgetIsCurrent = () => {
-      if (readyWidgetRef.current !== prepared) throw new Error('결제 위젯이 변경되었습니다.')
-    }
+    let createdOrderNumber: string | null = null
+    try {
+      const items = selectedItems.map((item) => ({
+        cartItemId: item.cartItemId,
+        productId: item.productId && !item.manualBuildId && !item.autoBuildId ? Number(item.productId) : undefined,
+        manualBuildId: item.manualBuildId,
+        autoBuildId: item.autoBuildId,
+        customDesignData: item.customDesignData,
+        quantity: item.quantity,
+      }))
 
-    await paymentFlow.begin({
-      previousAmount: totalAmount,
-      checkPaymentMethod: async () => {
-        if (readyWidgetRef.current !== prepared) return paymentSelectionError
-        const error = await prepared.checkPaymentMethod()
-        return readyWidgetRef.current === prepared ? error : paymentSelectionError
-      },
-      createOrder: () => submitOrderApi({
+      // 1. 백엔드에 PENDING(결제 대기) 상태로 주문서 생성 (배송지 정보 포함)
+      const result = await submitOrderApi({
         ordererEmail: cleanEmail,
         ordererName: cleanRecipientName,
         ordererPhone: cleanPhone,
@@ -383,25 +322,47 @@ export function CheckoutForm() {
         detailAddress: cleanDetailAddress,
         deliveryMemo: deliveryMemo.trim(),
         items,
-      }),
-      setAmount: async (amount) => {
-        ensureWidgetIsCurrent()
-        if (amount !== prepared.amount) needsPreviewReset.current = true
-        await setCheckoutWidgetAmount(widgets, amount, () => readyWidgetRef.current === prepared)
-        ensureWidgetIsCurrent()
-      },
-      requestPayment: (orderId) => widgets.requestPayment({
-        orderId,
+      })
+      createdOrderNumber = result.orderNumber
+
+      if (!widgets || !widgetReady) {
+        setMessage('결제 위젯이 아직 준비되지 않았습니다. 잠시 후 다시 시도해 주세요.')
+        if (createdOrderNumber) {
+          void failPaymentApi(createdOrderNumber, '결제 위젯 미준비', 'WIDGET_NOT_READY')
+        }
+        setIsSubmitting(false)
+        return
+      }
+
+      // 2. 토스페이먼츠 결제 요청 (결제 완료 시 successUrl, 실패/취소 시 failUrl로 이동)
+      const firstItemName = selectedItems[0]?.name || '주문 상품'
+      const orderName =
+        selectedItems.length > 1
+          ? `${firstItemName} 외 ${selectedItems.length - 1}건`
+          : firstItemName
+
+      await widgets.requestPayment({
+        orderId: result.orderNumber,
         orderName,
         customerEmail: cleanEmail,
         customerName: cleanRecipientName,
         successUrl: `${window.location.origin}/checkout/success`,
         failUrl: `${window.location.origin}/checkout/fail`,
-      }),
-    })
+      })
+    } catch (err) {
+      if (createdOrderNumber) {
+        const errorCode = typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown}).code ?? '')
+          : undefined
+        void failPaymentApi(createdOrderNumber, paymentErrorMessage(err), errorCode)
+      }
+      setMessage(paymentErrorMessage(err))
+    } finally {
+      setIsSubmitting(false)
+    }
   }
 
-  if (selectedItems.length === 0 && payment.phase === 'idle') {
+  if (selectedItems.length === 0) {
     return (
       <div className="mx-auto max-w-md rounded-2xl border border-zinc-200 bg-white p-10 text-center shadow-sm my-12">
         <div className="mx-auto mb-5 flex size-14 items-center justify-center rounded-full bg-zinc-100 text-zinc-500">
@@ -433,6 +394,105 @@ export function CheckoutForm() {
           <h1 className="mb-12 text-5xl font-medium tracking-[-0.06em]">
             배송 정보를 입력해 주세요
           </h1>
+
+          {/* 배송 정보 선택 드롭다운 (저장된 배송지 / 회원 기본 정보 / 직접 입력) */}
+          <div className="relative mb-7 space-y-2">
+            <label className="block text-sm font-medium text-zinc-800">배송지 선택</label>
+            <button
+              type="button"
+              aria-expanded={addressMenuOpen}
+              onClick={() => setAddressMenuOpen((prev) => !prev)}
+              className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-zinc-300 bg-white px-4 py-2.5 text-left text-sm transition hover:border-zinc-950"
+            >
+              {selectedAddressObj ? (
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="font-semibold text-zinc-950">{selectedAddressObj.addressAlias}</span>
+                  {selectedAddressObj.isDefault && (
+                    <span className="rounded bg-zinc-950 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                      기본
+                    </span>
+                  )}
+                  <span className="text-xs text-zinc-500">
+                    수령인: {selectedAddressObj.recipientName} · {formatPhone(selectedAddressObj.recipientPhone)}
+                  </span>
+                </div>
+              ) : (
+                <span className="truncate font-medium text-zinc-900">
+                  {selectedAddressTab === 'custom' ? '직접 입력 (새로운 배송지)' : '회원 기본 정보'}
+                </span>
+              )}
+              <span className="ml-3 shrink-0 text-xs text-zinc-500">{addressMenuOpen ? '▴' : '▾'}</span>
+            </button>
+
+            {addressMenuOpen && (
+              <div
+                className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-lg"
+                role="listbox"
+                aria-label="배송 정보 목록"
+              >
+                <div className="max-h-72 divide-y divide-zinc-100 overflow-y-auto">
+                  {savedAddresses.map((addr) => {
+                    const active = selectedAddressTab === addr.addressId
+                    return (
+                      <button
+                        key={addr.addressId}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        onClick={() => handleSelectSavedAddress(addr)}
+                        className={`flex w-full cursor-pointer flex-col items-start gap-1 px-4 py-3 text-left transition hover:bg-zinc-50 ${
+                          active ? 'bg-zinc-50' : 'bg-white'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold text-zinc-950">{addr.addressAlias}</span>
+                          {addr.isDefault && (
+                            <span className="rounded bg-zinc-950 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                              기본
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-xs font-medium text-zinc-700">
+                          수령인: {addr.recipientName} · 연락처: {formatPhone(addr.recipientPhone)}
+                        </span>
+                        <span className="text-xs text-zinc-600">
+                          ({addr.postalCode}) {addr.roadAddress}
+                        </span>
+                        <span className="text-xs text-zinc-500">
+                          {addr.detailAddress}
+                        </span>
+                      </button>
+                    )
+                  })}
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={selectedAddressTab === 'member'}
+                    onClick={() => void handleSelectMemberInfo()}
+                    className={`flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left text-sm transition hover:bg-zinc-50 ${
+                      selectedAddressTab === 'member' ? 'bg-zinc-50 font-semibold' : 'font-medium'
+                    }`}
+                  >
+                    <span>회원 기본 정보 불러오기</span>
+                    <span className="text-xs text-zinc-500">가입/회원정보 기준</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={selectedAddressTab === 'custom'}
+                    onClick={handleSelectCustomInput}
+                    className={`flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left text-sm transition hover:bg-zinc-50 ${
+                      selectedAddressTab === 'custom' ? 'bg-zinc-50 font-semibold' : 'font-medium'
+                    }`}
+                  >
+                    <span>직접 입력</span>
+                    <span className="text-xs text-zinc-500">다른 수령인·주소 입력</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="space-y-6">
             <div>
               <div className="mb-2 flex items-center justify-between">
@@ -441,90 +501,94 @@ export function CheckoutForm() {
                 </label>
                 <button
                   type="button"
-                  onClick={handleApplyDefaultEmail}
+                  onClick={() => void handleApplyDefaultEmail()}
                   className="cursor-pointer rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
                 >
                   기본 이메일 불러오기
                 </button>
               </div>
-              <input
-                id="ordererEmail"
-                className="h-14 w-full rounded-md border border-zinc-300 px-4 outline-none transition focus:border-black"
-                value={userEmail}
-                onChange={(e) => setUserEmail(e.target.value)}
-                name="email"
-                placeholder="User@Example.com"
-                required
-                type="email"
-              />
+              <div className="relative">
+                <input
+                  id="ordererEmail"
+                  className="h-14 w-full rounded-md border border-zinc-300 px-4 pr-11 outline-none transition focus:border-black"
+                  value={userEmail}
+                  onChange={(e) => setUserEmail(e.target.value)}
+                  name="email"
+                  placeholder="User@Example.com"
+                  required
+                  type="email"
+                />
+                {userEmail && (
+                  <ClearInputButton
+                    label="이메일 지우기"
+                    onClick={() => setUserEmail('')}
+                  />
+                )}
+              </div>
             </div>
 
             <div>
-              <div className="mb-2 flex items-center justify-between">
-                <label htmlFor="recipientName" className="text-sm font-medium">
-                  수령인 이름
-                </label>
-                <button
-                  type="button"
-                  onClick={handleApplyDefaultName}
-                  className="cursor-pointer rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
-                >
-                  기본 수령인 불러오기
-                </button>
+              <label htmlFor="recipientName" className="mb-2 block text-sm font-medium">
+                수령인 이름
+              </label>
+              <div className="relative">
+                <input
+                  id="recipientName"
+                  className="h-14 w-full rounded-md border border-zinc-300 px-4 pr-11 outline-none transition focus:border-black"
+                  name="recipientName"
+                  value={recipientName}
+                  onChange={(e) => {
+                    setSelectedAddressTab('custom')
+                    setRecipientName(e.target.value)
+                  }}
+                  placeholder="Name"
+                  required
+                />
+                {recipientName && (
+                  <ClearInputButton
+                    label="수령인 지우기"
+                    onClick={() => {
+                      setSelectedAddressTab('custom')
+                      setRecipientName('')
+                    }}
+                  />
+                )}
               </div>
-              <input
-                id="recipientName"
-                className="h-14 w-full rounded-md border border-zinc-300 px-4 outline-none transition focus:border-black"
-                name="recipientName"
-                value={recipientName}
-                onChange={(e) => setRecipientName(e.target.value)}
-                placeholder="Name"
-                required
-              />
             </div>
 
             <div>
-              <div className="mb-2 flex items-center justify-between">
-                <label htmlFor="phone" className="text-sm font-medium">
-                  수령인 전화번호
-                </label>
-                <button
-                  type="button"
-                  onClick={handleApplyDefaultPhone}
-                  className="cursor-pointer rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
-                >
-                  기본 전화번호 불러오기
-                </button>
+              <label htmlFor="phone" className="mb-2 block text-sm font-medium">
+                수령인 전화번호
+              </label>
+              <div className="relative">
+                <input
+                  id="phone"
+                  className="h-14 w-full rounded-md border border-zinc-300 px-4 pr-11 outline-none transition focus:border-black"
+                  inputMode="tel"
+                  name="phone"
+                  required
+                  placeholder="010-0000-0000"
+                  value={formatPhone(phone)}
+                  onChange={(event) => {
+                    setSelectedAddressTab('custom')
+                    setPhone(event.target.value.replace(/[^0-9]/g, '').slice(0, 11))
+                  }}
+                />
+                {phone && (
+                  <ClearInputButton
+                    label="연락처 지우기"
+                    onClick={() => {
+                      setSelectedAddressTab('custom')
+                      setPhone('')
+                    }}
+                  />
+                )}
               </div>
-              <input
-                id="phone"
-                className="h-14 w-full rounded-md border border-zinc-300 px-4 outline-none transition focus:border-black"
-                inputMode="tel"
-                name="phone"
-                required
-                placeholder="010-0000-0000"
-                value={[phone.slice(0, 3), phone.slice(3, 7), phone.slice(7)]
-                  .filter(Boolean)
-                  .join('-')}
-                onChange={(event) =>
-                  setPhone(event.target.value.replace(/[^0-9]/g, '').slice(0, 11))
-                }
-              />
             </div>
 
             {/* 배송지 주소 영역 (우편번호 검색 + 기본 주소 + 상세 주소 + 배송 메모) */}
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="block text-sm font-medium">배송지 주소</span>
-                <button
-                  type="button"
-                  onClick={handleApplyDefaultAddress}
-                  className="cursor-pointer rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
-                >
-                  기본 배송지 불러오기
-                </button>
-              </div>
-
+              <span className="block text-sm font-medium">배송지 주소</span>
               <div className="flex gap-3">
                 <input
                   className="h-14 w-36 rounded-md border border-zinc-300 bg-zinc-50 px-4 text-sm outline-none transition focus:border-black"
@@ -553,23 +617,45 @@ export function CheckoutForm() {
                 onClick={openAddressSearch}
               />
 
-              <input
-                ref={detailAddressInputRef}
-                className="h-14 w-full rounded-md border border-zinc-300 bg-white px-4 text-sm outline-none transition focus:border-black"
-                name="detailAddress"
-                placeholder="상세 주소를 입력해 주세요 (동·호수 등)"
-                value={detailAddress}
-                onChange={(e) => setDetailAddress(e.target.value)}
-                required
-              />
+              <div className="relative">
+                <input
+                  ref={detailAddressInputRef}
+                  className="h-14 w-full rounded-md border border-zinc-300 bg-white px-4 pr-11 text-sm outline-none transition focus:border-black"
+                  name="detailAddress"
+                  placeholder="상세 주소를 입력해 주세요 (동·호수 등)"
+                  value={detailAddress}
+                  onChange={(e) => {
+                    setSelectedAddressTab('custom')
+                    setDetailAddress(e.target.value)
+                  }}
+                  required
+                />
+                {detailAddress && (
+                  <ClearInputButton
+                    label="상세 주소 지우기"
+                    onClick={() => {
+                      setSelectedAddressTab('custom')
+                      setDetailAddress('')
+                    }}
+                  />
+                )}
+              </div>
 
-              <input
-                className="h-14 w-full rounded-md border border-zinc-300 bg-white px-4 text-sm outline-none transition focus:border-black"
-                name="deliveryMemo"
-                placeholder="배송 요청사항을 입력해 주세요 (선택)"
-                value={deliveryMemo}
-                onChange={(e) => setDeliveryMemo(e.target.value)}
-              />
+              <div className="relative">
+                <input
+                  className="h-14 w-full rounded-md border border-zinc-300 bg-white px-4 pr-11 text-sm outline-none transition focus:border-black"
+                  name="deliveryMemo"
+                  placeholder="배송 요청사항을 입력해 주세요 (선택)"
+                  value={deliveryMemo}
+                  onChange={(e) => setDeliveryMemo(e.target.value)}
+                />
+                {deliveryMemo && (
+                  <ClearInputButton
+                    label="배송 요청사항 지우기"
+                    onClick={() => setDeliveryMemo('')}
+                  />
+                )}
+              </div>
             </div>
           </div>
 
@@ -579,18 +665,7 @@ export function CheckoutForm() {
             {tossWidgetsState.status === 'error' && (
               <p className="mb-4 text-sm text-red-600">{tossWidgetsState.message}</p>
             )}
-            {(widgetError || (widgetReady && selectionError)) && (
-              <div className="mb-4 text-sm" role="alert">
-                <p className="text-red-600">{widgetError || selectionError}</p>
-                {(widgetError || selectionError === paymentSelectionError) && (
-                  <button type="button" className="mt-2 underline" disabled={payment.phase !== 'idle'}
-                    onClick={() => setPreviewRevision((revision) => revision + 1)}>
-                    결제수단 다시 불러오기
-                  </button>
-                )}
-              </div>
-            )}
-            {tossWidgetsState.status !== 'error' && !widgetError && !widgetReady && (cartLoading || totalAmount > 0) && (
+            {tossWidgetsState.status !== 'error' && !widgetReady && (cartLoading || totalAmount > 0) && (
               <div aria-busy="true" aria-label="결제 수단을 불러오는 중입니다" className="mb-4 space-y-4 py-1" role="status">
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                   {[0, 1, 2, 3].map((idx) => (
@@ -669,28 +744,14 @@ export function CheckoutForm() {
               <dd className="font-semibold">{formatPrice(totalAmount)}</dd>
             </div>
           </dl>
-          {checkoutMessage && (
+          {message && (
             <p className="mt-5 text-sm text-red-600" role="alert">
-              {checkoutMessage}
+              {message}
             </p>
-          )}
-          {payment.phase === 'unknownOrder' && payment.startedAt !== undefined && (
-            <p className="mt-2 text-sm text-zinc-600">
-              주문 요청 시각 {new Date(payment.startedAt).toLocaleString('ko-KR')}
-            </p>
-          )}
-          {payment.phase === 'cleanupFailed' && (
-            <button type="button" className="mt-3 text-sm underline" onClick={() => void paymentFlow.retryCancellation()}>
-              주문 취소 다시 시도
-            </button>
-          )}
-          {(payment.phase === 'cleanupFailed' || payment.phase === 'unknownOrder'
-            || payment.phase === 'unknownPayment' || payment.phase === 'handedOff') && (
-            <Link href="/mypage/orders" className="mt-3 block text-sm underline">주문 내역 확인</Link>
           )}
           <button
             className="cursor-pointer mt-7 h-14 w-full rounded-md bg-black text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-30"
-            disabled={!selectedItems.length || payment.phase !== 'idle' || !canPay}
+            disabled={!selectedItems.length || isSubmitting || !widgetReady}
             type="submit"
           >
             {payment.phase === 'creating' || payment.phase === 'settingAmount' || payment.phase === 'handedOff'
@@ -699,41 +760,6 @@ export function CheckoutForm() {
           </button>
         </aside>
       </form>
-
-      <dialog
-        ref={amountDialog}
-        aria-labelledby="checkout-amount-title"
-        aria-describedby="checkout-amount-description"
-        className="m-auto w-[min(92%,440px)] rounded-xl border border-neutral-200 bg-white p-5 text-neutral-900 shadow-xl backdrop:bg-black/50 sm:p-7"
-        onCancel={(event) => {
-          event.preventDefault()
-          void paymentFlow.cancelReview()
-        }}
-        onClose={() => void paymentFlow.cancelReview()}
-      >
-        <h2 id="checkout-amount-title" className="text-xl font-semibold tracking-tight">결제 금액 변경 안내</h2>
-        <p id="checkout-amount-description" className="mt-3 text-sm text-neutral-600">
-          주문 금액이 변경되었습니다. 변경된 금액을 확인해 주세요.
-        </p>
-        {payment.phase === 'review' && (
-          <dl className="my-5 grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-3 border-y border-neutral-200 py-4 text-sm">
-            <dt className="text-neutral-600">기존 결제 금액</dt>
-            <dd className="text-right">{formatPrice(payment.previousAmount)}</dd>
-            <dt className="font-semibold">변경된 최종 결제 금액</dt>
-            <dd className="text-right font-semibold">{formatPrice(payment.finalAmount)}</dd>
-          </dl>
-        )}
-        <div className="mt-6 grid grid-cols-2 gap-2">
-          <button type="button" onClick={() => void paymentFlow.cancelReview()} disabled={!reviewingAmount}
-            className="rounded-md border border-neutral-300 px-3 py-3 font-semibold disabled:opacity-50">
-            결제 취소
-          </button>
-          <button type="button" onClick={() => void paymentFlow.proceed()} disabled={!reviewingAmount || !canPay}
-            className="rounded-md bg-neutral-900 px-3 py-3 font-semibold text-white disabled:opacity-50">
-            결제 진행
-          </button>
-        </div>
-      </dialog>
 
       {/* 카카오 다음 우편번호 검색 팝업 다이얼로그 */}
       <dialog

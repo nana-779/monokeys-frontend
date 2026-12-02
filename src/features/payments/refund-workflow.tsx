@@ -15,10 +15,10 @@ export const labels = {
   REJECTED: '거절', WITHDRAWN: '철회', AWAITING_RETURN: '보류 · 회수 대기',
 }
 export const reasons = { CHANGE_OF_MIND: '단순 변심', DEFECT: '상품 불량', WRONG_ITEM: '오배송' }
-// <반품 가능한 수량과 주문 당시 개당 환불액을 화면에 전달합니다.>
+// 반품 가능한 수량과 주문 당시 개당 환불액을 화면에 전달
 type ReturnItem = { orderItemId: number; name: string; quantity: number; unitRefund: number; assemblyFee: number | null }
 export type Workflow = {
-  options: ReturnItem[]
+  options?: ReturnItem[] | null
   selected: ReturnItem[]
   id: number | null
   orderNumber: string
@@ -45,20 +45,27 @@ export function RefundWorkflow({ orderNumber, compact = false, shipping = false 
   const [orderItems, setOrderItems] = useState<MyOrder['items']>([])
   const [method, setMethod] = useState('확인 중')
   const showForm = !compact && !!row?.availableType
+
   useEffect(() => {
     if (!showForm) return
+
     const controller = new AbortController()
     const { signal } = controller
+
     readMyOrder(orderNumber, signal).then(order => {
       if (!signal.aborted) setOrderItems(order.items)
     }).catch(() => { if (!signal.aborted) setOrderItems([]) })
+
     readOrderRefundPreview(orderNumber, signal).then(preview => {
       if (!signal.aborted) setMethod(formatRefundMethod(preview))
     }).catch(() => { if (!signal.aborted) setMethod('정보 없음') })
+
     return () => controller.abort()
   }, [showForm, orderNumber])
+
   const path = '/api/payments/orders/' + encodeURIComponent(orderNumber) + '/refund/request'
   const page = '/checkout/refund/' + encodeURIComponent(orderNumber)
+
   useEffect(() => {
     const controller = new AbortController()
     apiRequest<{data: Workflow}>(path, { signal: controller.signal }).then(({data}) => {
@@ -66,6 +73,7 @@ export function RefundWorkflow({ orderNumber, compact = false, shipping = false 
     }).catch((e) => { if (!controller.signal.aborted) setError(e.message) })
     return () => controller.abort()
   }, [path, refresh])
+
   useEffect(() => {
     if (!submittedType) return
     const timer = window.setTimeout(() => router.replace('/mypage/orders'), 1500)
@@ -89,24 +97,31 @@ export function RefundWorkflow({ orderNumber, compact = false, shipping = false 
       setBusy(false)
     }
   }
+
   const button = compact ? 'inline-flex h-9 w-24 max-w-full items-center justify-center whitespace-nowrap rounded-md border border-neutral-300 px-2 text-xs font-semibold disabled:opacity-50' : 'rounded-md border px-3 py-2 text-sm disabled:opacity-50'
   const cancellation = row?.availableType === 'CANCELLATION'
   const reasonTooShort = cancellation && reason.trim().length < 5
-  // <선택한 수량으로 예상 환불액을 계산하고 조립 상품의 단순 변심 신청을 제한합니다.>
-  const chosen = (row?.options ?? []).filter(item => quantities[item.orderItemId] > 0)
+
+  // 선택한 수량으로 예상 환불액을 계산하고 조립 상품의 단순 변심 신청을 제한
+  const options = Array.isArray(row?.options) ? row.options : []
+  const chosen = options.filter(item => quantities[item.orderItemId] > 0)
   const includesAssembly = chosen.some(item => item.assemblyFee !== null)
   const estimate = chosen.reduce((sum, item) => sum + item.unitRefund * quantities[item.orderItemId], 0)
   const title = row?.availableType === 'RETURN' ? '반품/환불 신청' : '주문 취소 요청'
+
   if (submittedType) return (
     <div role="status" className="space-y-2 text-center">
       <p className="font-semibold">{submittedType === 'RETURN' ? '반품 신청이 접수되었습니다!' : '취소요청이 완료되었습니다!'}</p>
       <p className="text-sm text-neutral-600">주문내역으로 이동합니다.</p>
     </div>
   )
+
   if (busy || (!row && !error)) {
     return compact ? <Skeleton className="h-9 w-24 rounded-md" /> : <RefundPageSkeleton />
   }
+
   const detail = '/mypage/orders/' + encodeURIComponent(orderNumber)
+
   return <div className={compact ? 'grid w-full min-w-0 justify-items-center gap-2 break-words text-sm' : 'space-y-5 text-sm text-zinc-900'}>
     {error && <p role="alert">{error}</p>}
     {row?.status && <p role="status">{row.type === 'CANCELLATION' && row.status === 'COMPLETED'
@@ -118,10 +133,15 @@ export function RefundWorkflow({ orderNumber, compact = false, shipping = false 
       onClick={() => void send(path + '/' + row.id + '/withdraw')}>{row.type === 'RETURN' ? '반품 철회' : '취소 철회'}</button>}
     {compact && shipping && row && !row.availableType && !row.status &&
       <Link href={detail} className={button}>반품/환불 신청</Link>}
-    {row?.availableType && (compact ? <Link href={page} className={button}>{title}</Link> :
+    {row?.availableType && (compact ? <Link href={page} className={button}>{title}</Link> : options.length === 0 ? (
+      <div role="status" className="space-y-3">
+        <p>{Array.isArray(row.options) ? '현재 신청할 수 있는 상품이 없습니다.' : '신청 가능한 상품 목록을 불러오지 못했습니다.'}</p>
+        <button type="button" className={button} onClick={() => { setError(''); setRow(null); setRefresh(n => n + 1) }}>다시 조회</button>
+      </div>
+    ) :
       <form className="grid items-start gap-6 lg:grid-cols-[minmax(0,722fr)_minmax(0,450fr)]" onSubmit={(e) => {
         e.preventDefault()
-        if (reasonTooShort) return
+        if (reasonTooShort || !chosen.length) return
         const fields = new FormData(e.currentTarget)
         void send(path, { type: row.availableType, reason: reason.trim(), returnReason: fields.get('returnReason'),
           items: chosen.map(item => ({ orderItemId: item.orderItemId, quantity: quantities[item.orderItemId] })) })
@@ -131,10 +151,10 @@ export function RefundWorkflow({ orderNumber, compact = false, shipping = false 
           <fieldset className="py-4">
             <legend className="sr-only">상품과 수량 선택</legend>
             <label className="inline-flex items-center gap-2 text-xs text-zinc-600"><input type="checkbox" className="accent-black"
-              checked={row.options.length > 0 && row.options.every(item => quantities[item.orderItemId] === item.quantity)}
+              checked={options.length > 0 && options.every(item => quantities[item.orderItemId] === item.quantity)}
               onChange={e => setQuantities(e.target.checked
-                ? Object.fromEntries(row.options.map(item => [item.orderItemId, item.quantity])) : {})} />전체 선택</label>
-            {row.options.map(item => (
+                ? Object.fromEntries(options.map(item => [item.orderItemId, item.quantity])) : {})} />전체 선택</label>
+            {options.map(item => (
               <div key={item.orderItemId} className="flex items-center gap-3 py-3">
                 <label className="flex min-w-0 flex-1 items-center gap-3">
                   <input type="checkbox" className="accent-black" checked={!!quantities[item.orderItemId]}
@@ -143,7 +163,7 @@ export function RefundWorkflow({ orderNumber, compact = false, shipping = false 
                     alt={item.name} className="h-14 w-16 shrink-0 rounded object-cover" />
                   <span className="min-w-0 space-y-1">
                     <strong className="block break-words">{item.name}</strong>
-                    <span className="block text-xs text-zinc-600">개당 환불액 {item.unitRefund.toLocaleString()}원 · 신청 가능 {item.quantity}개</span>
+                    <span className="block text-xs text-zinc-600">총 환불액(부품별 환불 불가능) {item.unitRefund.toLocaleString()}원 · 신청 가능 {item.quantity}개</span>
                     <span className="block break-all text-xs text-zinc-500">주문번호 {orderNumber}</span>
                     {!cancellation && item.assemblyFee !== null && <span className="block text-xs">완제품 반품 · 불량/오배송만 가능 · 대당 조립대행비 {item.assemblyFee.toLocaleString()}원도 환불</span>}
                   </span>
@@ -167,7 +187,7 @@ export function RefundWorkflow({ orderNumber, compact = false, shipping = false 
             <label className="block font-semibold">상세 사유
               <textarea name="reason" required maxLength={140} value={reason} onChange={e => setReason(e.target.value)}
                 minLength={cancellation ? 5 : undefined}
-                placeholder={cancellation ? '취소 사유를 5자 이상 입력해 주세요. 판매자가 확인 후 승인합니다.' : '반품 사유를 입력해 주세요.'}
+                placeholder={cancellation ? '취소 사유를 5자 이상 입력해 주세요. 판매자가 확인 후 승인합니다.' : '반품 사유를 입력해 주세요. 판매자가 확인 후 승인합니다.'}
                 className="mt-2 block min-h-[92px] w-full rounded-md border border-zinc-200 p-3 text-sm font-normal" />
             </label>
           </div>
@@ -189,8 +209,8 @@ export function RefundWorkflow({ orderNumber, compact = false, shipping = false 
         </aside>
       </form>)}
     {!compact && row && !row.status && !row.availableType && <p>현재 신청할 수 없습니다. 반품은 수령 확인 후 신청해 주세요.</p>}
-    {!compact && <Link className="mr-5 inline-block text-zinc-600 hover:text-black" href="/mypage/orders">← 주문 내역으로 돌아가기</Link>}
-    {(!compact || row?.status === 'COMPLETED') && <Link href={page + '?view=history'} className="underline">환불 내역</Link>}
+    {!compact && <Link className="mr-5 inline-block text-zinc-600 hover:text-black hover:underline" href="/mypage/orders">← 주문 내역으로 돌아가기</Link>}
+    {(!compact || row?.status === 'COMPLETED') && <Link href={page + '?view=history'} className="hover:underline underline-offset-2 decoration-2">환불 내역</Link>}
   </div>
 }
 

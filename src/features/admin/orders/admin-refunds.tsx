@@ -45,11 +45,12 @@ export function AdminRefunds() {
       const pending = row.status === 'PENDING_APPROVAL'
       const held = row.status === 'AWAITING_RETURN'
       const returning = row.type === 'RETURN'
+      
+      // 관리자가 승인 전에 선택된 품목별 수량과 환불액을 확인할 수 있도록 접수 내역을 표시합니다.
       return <article key={row.id} className="flex flex-col gap-4 py-5 text-sm lg:flex-row lg:items-center lg:justify-between">
         <div className="min-w-0 space-y-1.5 break-words">
         <h3 className="font-semibold">{row.orderNumber} · {returning ? '반품' : '취소'} · {row.status && labels[row.status]}</h3>
         <p className="text-xs tabular-nums text-zinc-500">{row.requestedAt?.replace('T', ' ').slice(0,16)} · {row.amount.toLocaleString('ko-KR')}원</p>
-        {/* <관리자가 승인 전에 품목별 반품 수량과 환불액을 확인합니다.> */}
         {!!row.selected?.length && <ul>{row.selected.map(item => <li key={item.orderItemId}>
           {item.name} · {item.quantity}개 · {(item.unitRefund * item.quantity).toLocaleString('ko-KR')}원
         </li>)}</ul>}

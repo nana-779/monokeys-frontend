@@ -10,6 +10,7 @@ export default async function OrderRefundPage({
   searchParams: Promise<{ view?: string | string[] }>
 }) {
   const [{ orderNumber }, { view }] = await Promise.all([params, searchParams])
+  // 같은 주문번호에서 신청서를 열거나 환불 내역만 조회할 수 있도록 화면을 구분합니다.
   const historyOnly = view === 'history'
 
   return (

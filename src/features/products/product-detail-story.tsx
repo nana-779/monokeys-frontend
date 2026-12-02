@@ -178,6 +178,7 @@ function getCategoryStory(product: StoreProduct): {
   };
 }
 
+// 배송 안내 영역에서 구매자가 단순 변심과 불량·오배송의 반품 기한을 확인할 수 있습니다.
 export function ProductDetailStory({
   product,
   galleryImages,

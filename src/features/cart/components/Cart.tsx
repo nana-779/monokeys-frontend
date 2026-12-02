@@ -67,12 +67,6 @@ export function Cart({ open, onClose }: CartProps) {
 
   const isAllSelected = items.length > 0 && selectedLineCount === items.length;
 
-  // 서랍 제목 개수: 헤더와 같게 상품 종류(줄) 수가 아니라 담긴 수량의 합계
-  const totalQuantity = useMemo(
-    () => products.reduce((sum, p) => sum + p.quantity, 0),
-    [products],
-  );
-
   return (
     <div
       id="Cart-Root"
@@ -101,7 +95,7 @@ export function Cart({ open, onClose }: CartProps) {
           }`}
         >
           <div id="Cart-Header">
-            <h2 id="Cart-Header-Name">Your cart {cartLoading ? "" : `(${totalQuantity})`}</h2>
+            <h2 id="Cart-Header-Name">Your cart</h2>
             <button id="Cart-Close-Button" type="button" onClick={onClose}>
               <svg id="Cart-Close-Icon" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M5 5L10 10M10 10L15 15M10 10L15 5M10 10L15 5M10 10L5 15" strokeWidth="1.25" strokeLinecap="round" stroke="#09090B" />
@@ -183,7 +177,7 @@ export function Cart({ open, onClose }: CartProps) {
                 router.push("/checkout");
               }}
             >
-              {selectedLineCount > 0 ? "CHECKOUT" : "상품을 선택해 주세요"}
+              {selectedLineCount > 0 ? `CHECKOUT (${selectedLineCount})` : "상품을 선택해 주세요"}
             </button>
           </div>
         </aside>

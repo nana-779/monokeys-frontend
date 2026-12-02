@@ -64,6 +64,8 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
 
   // 수량
   const [quantity, setQuantity] = useState(1);
+  // 장바구니 담기 요청 중인지 (연타 방지·"담는 중..." 표시용)
+  const [adding, setAdding] = useState(false);
 
   // 품절 상태
   const isSoldOut = isProductSoldOut(product);
@@ -81,24 +83,30 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
     setQuantity((prev) => prev + 1);
   };
 
-  // 장바구니 담기
-  const handleAddToCart = () => {
+  // 장바구니 담기: 요청 중에는 다시 누를 수 없고, 끝나면(성공·실패 모두) 버튼을 원래대로 되돌림
+  const handleAddToCart = async () => {
+    if (adding) return;
     if (isSoldOut) {
       alert("현재 품절되어 장바구니에 담을 수 없습니다.");
       return;
     }
 
-    addItem({
-      productId: String(product.id),
-      slug: product.slug,
-      name: product.name,
-      image: currentImage?.url ?? undefined,
-      unitPrice,
-      shippingFee: product.shippingFee,
-      quantity,
-      stockQuantity: product.stockQuantity,
-      totalStockQuantity: product.stockQuantity,
-    });
+    setAdding(true);
+    try {
+      await addItem({
+        productId: String(product.id),
+        slug: product.slug,
+        name: product.name,
+        image: currentImage?.url ?? undefined,
+        unitPrice,
+        shippingFee: product.shippingFee,
+        quantity,
+        stockQuantity: product.stockQuantity,
+        totalStockQuantity: product.stockQuantity,
+      });
+    } finally {
+      setAdding(false);
+    }
   };
 
   return (
@@ -255,15 +263,19 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
             <button
               className={`h-14 flex-1 rounded-md px-6 text-sm font-semibold tracking-wide transition ${isSoldOut
                   ? "cursor-not-allowed bg-zinc-200 text-zinc-400"
-                  : "bg-zinc-950 text-white hover:bg-zinc-800 active:scale-[0.99]"
+                  : adding
+                    ? "cursor-wait bg-zinc-700 text-white"
+                    : "bg-zinc-950 text-white hover:bg-zinc-800 active:scale-[0.99]"
                 }`}
-              disabled={isSoldOut}
+              disabled={isSoldOut || adding}
               onClick={handleAddToCart}
               type="button"
             >
               {isSoldOut
                 ? "품절"
-                : `장바구니 담기 — ${formatPrice(unitPrice * quantity)}`}
+                : adding
+                  ? "담는 중..."
+                  : `장바구니 담기 — ${formatPrice(unitPrice * quantity)}`}
             </button>
           </div>
 

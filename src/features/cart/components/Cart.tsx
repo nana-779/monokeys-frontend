@@ -6,6 +6,7 @@ import type { ProductType } from "../interface/Product";
 import { useRouter } from "next/navigation";
 import { formatPrice } from "@/lib/store-shared";
 import { Skeleton } from "@/components/common/skeleton";
+import { BUILD_PART_TYPE_LABELS, CustomBuildThumbnail } from "@/components/common/custom-build-thumbnail";
 
 type CartProps = {
   open: boolean;
@@ -21,12 +22,7 @@ type ParsedCustomDesign = {
   printImageUrl?: string;
 };
 
-const PART_TYPE_LABELS: Record<string, string> = {
-  HOUSING: "하우징",
-  PCB: "기판",
-  SWITCH: "스위치",
-  KEYCAP: "키캡",
-};
+const PART_TYPE_LABELS = BUILD_PART_TYPE_LABELS;
 
 function parseCustomDesignDetails(raw?: string): ParsedCustomDesign | null {
   if (!raw) return null;
@@ -283,7 +279,15 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
           type="checkbox"
         />
       </label>
-      {product.thumbnailUrl ? (
+      {isBuild ? (
+        <CustomBuildThumbnail
+          id="Cart-Item-Img"
+          parts={partDetails}
+          fallbackUrl={product.thumbnailUrl}
+          alt={product.name || "커스텀 키보드"}
+          className={`rounded-sm border border-zinc-200 transition-opacity ${checked ? "" : "opacity-55"}`}
+        />
+      ) : product.thumbnailUrl ? (
         <img
           id="Cart-Item-Img"
           className={`rounded-sm border border-zinc-200 object-cover transition-opacity ${checked ? "" : "opacity-55"}`}

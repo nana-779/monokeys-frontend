@@ -1,4 +1,5 @@
 import { BuildParts } from '@/features/orders/build-parts'
+import { CustomBuildThumbnail } from '@/components/common/custom-build-thumbnail'
 import { ProductImage } from '@/components/common/product-image'
 import { formatPrice } from '@/lib/store-shared'
 import type { MyOrder } from './my-orders-api'
@@ -26,7 +27,16 @@ export function OrderItems({ items, alignedWithOrderNumber = false }: { items: M
     <ul className="space-y-3">
       {items.map((item) => (
         <li key={item.orderItemId} className={`flex min-w-0 items-center ${alignedWithOrderNumber ? 'gap-8' : 'gap-3'}`}>
-          <ProductImage src={item.thumbnailUrl} alt={item.productName} className="size-16 shrink-0 rounded-sm object-cover" />
+          {item.parts?.length ? (
+            <CustomBuildThumbnail
+              parts={item.parts}
+              fallbackUrl={item.thumbnailUrl}
+              alt={item.productName}
+              className="size-16 shrink-0 rounded-sm border border-zinc-200"
+            />
+          ) : (
+            <ProductImage src={item.thumbnailUrl} alt={item.productName} className="size-16 shrink-0 rounded-sm object-cover" />
+          )}
           <div className="min-w-0 break-words">
             <p className="text-sm font-semibold">{item.productName}</p>
             <p className="mt-1 text-xs text-neutral-600">{formatPrice(item.unitPrice)} · {item.quantity}개</p>

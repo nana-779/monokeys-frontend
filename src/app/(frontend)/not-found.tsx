@@ -9,12 +9,12 @@ import Link from 'next/link'
 export default function NotFound() {
   return (
     <main className="mx-auto flex min-h-[50vh] max-w-2xl flex-col items-center justify-center px-8 py-16 text-center">
-      <h1 className="text-3xl font-semibold tracking-tight">Page Not Found</h1>
+      <h1 className="text-3xl font-semibold tracking-tight">페이지를 찾을 수 없습니다</h1>
       <p className="mt-4 text-zinc-600">
-        The page you&apos;re looking for doesn&apos;t exist or has been moved.
+        요청하신 페이지를 찾을 수 없습니다.
       </p>
       <Link className="mt-6 font-medium text-blue-600 underline-offset-4 hover:underline" href="/">
-        &larr; Back to Home
+        &larr; 홈으로 돌아가기
       </Link>
     </main>
   )

@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { ProductReviewSection } from "@/features/reviews/product-review-section";
 import type { StoreMedia, StoreProduct } from "@/lib/store-shared";
 
 interface FeatureHighlight {
@@ -246,6 +247,7 @@ export function ProductDetailStory({
             : []),
           { id: "detail-specs", label: "03. 스펙 & 호환성" },
           { id: "detail-shipping", label: "04. 배송 및 교환 안내" },
+          { id: "detail-reviews", label: "05. 실구매자 리뷰" },
         ].map((tab) => (
           <button
             aria-current={activeSectionId === tab.id ? "location" : undefined}
@@ -318,7 +320,7 @@ export function ProductDetailStory({
                 </h2>
               </div>
               <span className="text-xs text-zinc-400">
-                {extraImages.length} Cut View
+                총 {extraImages.length} 컷
               </span>
             </div>
 
@@ -431,18 +433,9 @@ export function ProductDetailStory({
           </div>
         </section>
 
-        {/* 리뷰 오픈 예정 안내 (팀원 연동 후 오픈) */}
-        <section className="mt-16 rounded-2xl border border-dashed border-zinc-300 bg-zinc-50/40 px-8 py-10 text-center">
-          <p className="text-xs font-semibold tracking-[0.2em] text-zinc-400">
-            CUSTOMER REVIEWS
-          </p>
-          <h3 className="mt-2 text-lg font-medium text-zinc-800">
-            실구매자 리뷰
-          </h3>
-          <p className="mt-1.5 text-sm text-zinc-500">
-            회원 및 주문 내역 시스템 통합 연동 완료 후 실제 구매 인증 리뷰 작성
-            및 조회가 지원될 예정입니다.
-          </p>
+        {/* 05. 실구매자 리뷰 */}
+        <section className="mt-24 scroll-mt-40" id="detail-reviews">
+          <ProductReviewSection productId={product.id} />
         </section>
       </div>
     </div>

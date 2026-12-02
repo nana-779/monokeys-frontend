@@ -92,7 +92,7 @@ export function Cart({ open, onClose }: CartProps) {
           }`}
         >
           <div id="Cart-Header">
-            <h2 id="Cart-Header-Name">Your cart {cartLoading ? "" : `(${products.length})`}</h2>
+            <h2 id="Cart-Header-Name">장바구니 {cartLoading ? "" : `(${products.length})`}</h2>
             <button id="Cart-Close-Button" type="button" onClick={onClose}>
               <svg id="Cart-Close-Icon" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M5 5L10 10M10 10L15 15M10 10L15 5M10 10L15 5M10 10L5 15" strokeWidth="1.25" strokeLinecap="round" stroke="#09090B" />
@@ -155,7 +155,7 @@ export function Cart({ open, onClose }: CartProps) {
           <div id="Cart-Footer">
             <div id="Total-Const-Fraim">
               <p id="Subtotal">
-                {products.length > 0 ? `Subtotal (${selectedLineCount}건)` : "Subtotal"}
+                {products.length > 0 ? `주문 금액 (${selectedLineCount}건)` : "주문 금액"}
               </p>
               <p id="Total-Cost">{formatPrice(selectedCost)}</p>
             </div>
@@ -174,7 +174,7 @@ export function Cart({ open, onClose }: CartProps) {
                 router.push("/checkout");
               }}
             >
-              {selectedLineCount > 0 ? `CHECKOUT (${selectedLineCount})` : "상품을 선택해 주세요"}
+              {selectedLineCount > 0 ? `주문하기 (${selectedLineCount})` : "상품을 선택해 주세요"}
             </button>
           </div>
         </aside>
@@ -301,7 +301,7 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
           className={`rounded-sm border border-zinc-200 transition-opacity ${checked ? "" : "opacity-55"}`}
           style={{ display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: "#f4f4f5", fontSize: "11px", color: "#a1a1aa" }}
         >
-          NO IMG
+          이미지 없음
         </div>
       )}
       <div id="Cart-Item-Distance" className={`transition-opacity ${checked ? "" : "opacity-55"}`}>

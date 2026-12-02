@@ -1,13 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-
-export const BUILD_PART_TYPE_LABELS: Record<string, string> = {
-  HOUSING: '하우징',
-  PCB: '기판',
-  SWITCH: '스위치',
-  KEYCAP: '키캡',
-}
+import { BUILD_PART_TYPE_LABELS } from '@/lib/build-parts'
 
 export type CustomBuildThumbnailPart = {
   productId?: number

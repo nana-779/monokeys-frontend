@@ -1,4 +1,4 @@
-import { BUILD_PART_TYPE_LABELS } from '@/components/common/custom-build-thumbnail'
+import { BUILD_PART_TYPE_LABELS } from '@/lib/build-parts'
 
 export type BuildPart = {
   productId: number

@@ -15,7 +15,8 @@ import { paymentErrorMessage } from '@/features/payments/payment-request'
 import { loadPostcode, postcodeError } from '@/features/user/postcode'
 import { ProductCartContext } from '@/features/cart/components/CartContext'
 import { Skeleton } from '@/components/common/skeleton'
-import { BUILD_PART_TYPE_LABELS, CustomBuildThumbnail } from '@/components/common/custom-build-thumbnail'
+import { CustomBuildThumbnail } from '@/components/common/custom-build-thumbnail'
+import { BUILD_PART_TYPE_LABELS } from '@/lib/build-parts'
 import Link from 'next/link'
 
 const PART_TYPE_LABELS = BUILD_PART_TYPE_LABELS

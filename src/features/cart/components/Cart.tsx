@@ -6,7 +6,8 @@ import type { ProductType } from "../interface/Product";
 import { useRouter } from "next/navigation";
 import { formatPrice } from "@/lib/store-shared";
 import { Skeleton } from "@/components/common/skeleton";
-import { BUILD_PART_TYPE_LABELS, CustomBuildThumbnail } from "@/components/common/custom-build-thumbnail";
+import { CustomBuildThumbnail } from "@/components/common/custom-build-thumbnail";
+import { BUILD_PART_TYPE_LABELS } from "@/lib/build-parts";
 
 type CartProps = {
   open: boolean;

@@ -111,11 +111,11 @@ export function Cart({ open, onClose }: CartProps) {
             ) : (
               <>
                 <div className="mb-2.5 flex w-full items-center justify-between border-b border-zinc-200 pb-2.5">
-                  <label className="inline-flex cursor-pointer select-none items-center gap-2 text-xs font-medium text-zinc-700">
+                  <label className="inline-flex select-none items-center gap-2 text-xs font-medium text-zinc-700">
                     <input
                       aria-label="장바구니 상품 전체 선택"
                       checked={isAllSelected}
-                      className="h-4 w-4 cursor-pointer rounded border-zinc-300 accent-zinc-950"
+                      className="h-4 w-4 rounded border-zinc-300 accent-zinc-950"
                       onChange={(event) => selectAllItems(event.target.checked)}
                       type="checkbox"
                     />
@@ -269,13 +269,13 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
   return (
     <li id="In-Item" className={cardHighlightClass}>
       <label
-        className="flex shrink-0 cursor-pointer items-center pt-0.5"
+        className="flex shrink-0 items-center pt-0.5"
         style={{ order: -1 }}
       >
         <input
           aria-label={`${product.name || "상품"} 선택`}
           checked={checked}
-          className="h-4 w-4 cursor-pointer rounded border-zinc-300 accent-zinc-950"
+          className="h-4 w-4 rounded border-zinc-300 accent-zinc-950"
           onChange={onToggleSelect}
           type="checkbox"
         />

@@ -474,7 +474,7 @@ export function CheckoutForm() {
               type="button"
               aria-expanded={addressMenuOpen}
               onClick={() => setAddressMenuOpen((prev) => !prev)}
-              className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-zinc-300 bg-white px-4 py-2.5 text-left text-sm transition hover:border-zinc-950"
+              className="flex min-h-14 w-full items-center justify-between gap-2 rounded-md border border-zinc-300 bg-white px-4 py-2.5 text-left text-sm transition hover:border-zinc-950"
             >
               {selectedAddressObj ? (
                 <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
@@ -512,7 +512,7 @@ export function CheckoutForm() {
                         role="option"
                         aria-selected={active}
                         onClick={() => handleSelectSavedAddress(addr)}
-                        className={`flex w-full cursor-pointer flex-col items-start gap-1 px-4 py-3 text-left transition hover:bg-zinc-50 ${
+                        className={`flex w-full flex-col items-start gap-1 px-4 py-3 text-left transition hover:bg-zinc-50 ${
                           active ? 'bg-zinc-50' : 'bg-white'
                         }`}
                       >
@@ -541,7 +541,7 @@ export function CheckoutForm() {
                     role="option"
                     aria-selected={selectedAddressTab === 'member'}
                     onClick={() => void handleSelectMemberInfo()}
-                    className={`flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left text-sm transition hover:bg-zinc-50 ${
+                    className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm transition hover:bg-zinc-50 ${
                       selectedAddressTab === 'member' ? 'bg-zinc-50 font-semibold' : 'font-medium'
                     }`}
                   >
@@ -553,7 +553,7 @@ export function CheckoutForm() {
                     role="option"
                     aria-selected={selectedAddressTab === 'custom'}
                     onClick={handleSelectCustomInput}
-                    className={`flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left text-sm transition hover:bg-zinc-50 ${
+                    className={`flex w-full items-center justify-between px-4 py-3 text-left text-sm transition hover:bg-zinc-50 ${
                       selectedAddressTab === 'custom' ? 'bg-zinc-50 font-semibold' : 'font-medium'
                     }`}
                   >
@@ -574,7 +574,7 @@ export function CheckoutForm() {
                 <button
                   type="button"
                   onClick={() => void handleApplyDefaultEmail()}
-                  className="cursor-pointer rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
+                  className="rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
                 >
                   기본 이메일 불러오기
                 </button>
@@ -673,7 +673,7 @@ export function CheckoutForm() {
                 <button
                   type="button"
                   onClick={openAddressSearch}
-                  className="cursor-pointer h-14 shrink-0 rounded-md border border-zinc-300 bg-white px-5 text-sm font-medium transition hover:border-black hover:bg-zinc-50"
+                  className="h-14 shrink-0 rounded-md border border-zinc-300 bg-white px-5 text-sm font-medium transition hover:border-black hover:bg-zinc-50"
                 >
                   우편번호 검색
                 </button>
@@ -741,7 +741,7 @@ export function CheckoutForm() {
               <div className="mb-4 text-sm" role="alert">
                 <p className="text-red-600">{widgetError || selectionError}</p>
                 {(widgetError || selectionError === paymentSelectionError) && (
-                  <button type="button" className="mt-2 cursor-pointer underline" disabled={payment.phase !== 'idle'}
+                  <button type="button" className="mt-2 underline" disabled={payment.phase !== 'idle'}
                     onClick={() => setPreviewRevision((revision) => revision + 1)}>
                     결제수단 다시 불러오기
                   </button>
@@ -771,7 +771,7 @@ export function CheckoutForm() {
               <button
                 type="button"
                 onClick={openCart}
-                className="cursor-pointer text-xs font-medium text-zinc-500 underline underline-offset-4 transition hover:text-zinc-950"
+                className="text-xs font-medium text-zinc-500 underline underline-offset-4 transition hover:text-zinc-950"
               >
                 장바구니 수정
               </button>
@@ -838,7 +838,7 @@ export function CheckoutForm() {
             </p>
           )}
           {payment.phase === 'cleanupFailed' && (
-            <button type="button" className="mt-3 cursor-pointer text-sm underline" onClick={() => void paymentFlow.retryCancellation()}>
+            <button type="button" className="mt-3 text-sm underline" onClick={() => void paymentFlow.retryCancellation()}>
               주문 취소 다시 시도
             </button>
           )}
@@ -847,7 +847,7 @@ export function CheckoutForm() {
             <Link href="/mypage/orders" className="mt-3 block text-sm underline">주문 내역 확인</Link>
           )}
           <button
-            className="cursor-pointer mt-7 h-14 w-full rounded-md bg-black text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-30"
+            className="mt-7 h-14 w-full rounded-md bg-black text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-30"
             disabled={!selectedItems.length || payment.phase !== 'idle' || !canPay}
             type="submit"
           >
@@ -883,11 +883,11 @@ export function CheckoutForm() {
         )}
         <div className="mt-6 grid grid-cols-2 gap-2">
           <button type="button" onClick={() => void paymentFlow.cancelReview()} disabled={!reviewingAmount}
-            className="cursor-pointer rounded-md border border-neutral-300 px-3 py-3 font-semibold disabled:opacity-50">
+            className="rounded-md border border-neutral-300 px-3 py-3 font-semibold disabled:opacity-50">
             결제 취소
           </button>
           <button type="button" onClick={() => void paymentFlow.proceed()} disabled={!reviewingAmount || !canPay}
-            className="cursor-pointer rounded-md bg-neutral-900 px-3 py-3 font-semibold text-white disabled:opacity-50">
+            className="rounded-md bg-neutral-900 px-3 py-3 font-semibold text-white disabled:opacity-50">
             결제 진행
           </button>
         </div>
@@ -904,7 +904,7 @@ export function CheckoutForm() {
           <button
             type="button"
             onClick={closeAddressSearch}
-            className="cursor-pointer text-2xl leading-none text-zinc-400 hover:text-black"
+            className="text-2xl leading-none text-zinc-400 hover:text-black"
             aria-label="닫기"
           >
             &times;
@@ -980,7 +980,7 @@ function CheckoutOrderItem({ item }: { item: (typeof useCart extends () => { sel
             <div className="pt-1">
               <button
                 type="button"
-                className="cursor-pointer inline-flex items-center gap-1 text-xs font-medium text-zinc-600 transition hover:text-zinc-950"
+                className="inline-flex items-center gap-1 text-xs font-medium text-zinc-600 transition hover:text-zinc-950"
                 onClick={() => setDetailsOpen((prev) => !prev)}
               >
                 <span>{detailsOpen ? '구성품 접기' : `구성품 보기 (${partDetails.length || 4}종)`}</span>

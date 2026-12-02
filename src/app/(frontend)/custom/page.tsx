@@ -861,7 +861,7 @@ export default function CustomBuilderPage() {
                     {/* 공임비 및 총액 계산 영역 */}
                     <div className="mt-8 rounded-xl border border-zinc-200 bg-zinc-100/60 p-6">
                       <div className="flex items-center justify-between border-b border-zinc-200 pb-4">
-                        <label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-zinc-800">
+                        <label className="flex items-center gap-3 text-sm font-medium text-zinc-800">
                           <input
                             checked={includeAssembly}
                             className="h-4 w-4 rounded border-zinc-300 text-zinc-950 focus:ring-zinc-950"
@@ -1092,7 +1092,7 @@ export default function CustomBuilderPage() {
 
                   {/* 공임비 옵션 */}
                   <div className="border-t border-zinc-200 pt-4">
-                    <label className="flex cursor-pointer items-center justify-between text-xs font-medium text-zinc-700">
+                    <label className="flex items-center justify-between text-xs font-medium text-zinc-700">
                       <span className="flex items-center gap-2">
                         <input
                           checked={includeAssembly}

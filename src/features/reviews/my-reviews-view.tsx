@@ -98,7 +98,7 @@ export function MyReviewsView() {
         <button
           type="button"
           onClick={() => setTab('writable')}
-          className={`cursor-pointer rounded-md px-4 py-2 text-sm font-semibold transition ${
+          className={`rounded-md px-4 py-2 text-sm font-semibold transition ${
             tab === 'writable'
               ? 'bg-zinc-950 text-white'
               : 'border border-zinc-200 bg-white text-zinc-600 hover:text-zinc-950'
@@ -109,7 +109,7 @@ export function MyReviewsView() {
         <button
           type="button"
           onClick={() => setTab('written')}
-          className={`cursor-pointer rounded-md px-4 py-2 text-sm font-semibold transition ${
+          className={`rounded-md px-4 py-2 text-sm font-semibold transition ${
             tab === 'written'
               ? 'bg-zinc-950 text-white'
               : 'border border-zinc-200 bg-white text-zinc-600 hover:text-zinc-950'
@@ -130,7 +130,7 @@ export function MyReviewsView() {
             <button
               type="button"
               onClick={() => setRefreshTick((v) => v + 1)}
-              className="mt-2 cursor-pointer font-semibold underline"
+              className="mt-2 font-semibold underline"
             >
               다시 조회
             </button>
@@ -207,7 +207,7 @@ export function MyReviewsView() {
                       customKeycap: item.customKeycap,
                     })
                   }
-                  className="h-9 cursor-pointer rounded-md bg-zinc-950 px-4 text-xs font-semibold text-white transition hover:bg-zinc-800"
+                  className="h-9 rounded-md bg-zinc-950 px-4 text-xs font-semibold text-white transition hover:bg-zinc-800"
                 >
                   리뷰 작성
                 </button>
@@ -276,7 +276,7 @@ export function MyReviewsView() {
                       <button
                         type="button"
                         onClick={() => setEditorTarget({ mode: 'edit', review })}
-                        className="h-8 cursor-pointer rounded-md border border-zinc-300 px-3 font-semibold text-zinc-800 transition hover:bg-zinc-50"
+                        className="h-8 rounded-md border border-zinc-300 px-3 font-semibold text-zinc-800 transition hover:bg-zinc-50"
                       >
                         수정
                       </button>
@@ -289,7 +289,7 @@ export function MyReviewsView() {
                       type="button"
                       disabled={deletingId === review.reviewId}
                       onClick={() => handleDelete(review)}
-                      className="h-8 cursor-pointer rounded-md border border-red-200 px-3 font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
+                      className="h-8 rounded-md border border-red-200 px-3 font-semibold text-red-600 transition hover:bg-red-50 disabled:opacity-50"
                     >
                       삭제
                     </button>
@@ -332,7 +332,7 @@ export function MyReviewsView() {
                 type="button"
                 disabled={writtenPage === 0}
                 onClick={() => setWrittenPage((p) => Math.max(0, p - 1))}
-                className="h-9 cursor-pointer rounded-md border border-zinc-300 px-3 text-xs font-medium disabled:opacity-40"
+                className="h-9 rounded-md border border-zinc-300 px-3 text-xs font-medium disabled:opacity-40"
               >
                 이전
               </button>
@@ -343,7 +343,7 @@ export function MyReviewsView() {
                 type="button"
                 disabled={writtenPage + 1 >= writtenTotalPages}
                 onClick={() => setWrittenPage((p) => p + 1)}
-                className="h-9 cursor-pointer rounded-md border border-zinc-300 px-3 text-xs font-medium disabled:opacity-40"
+                className="h-9 rounded-md border border-zinc-300 px-3 text-xs font-medium disabled:opacity-40"
               >
                 다음
               </button>

@@ -298,7 +298,7 @@ export function SiteHeader({
     }
   }
 
-  const button_interaction = "cursor-pointer origin-center transition-transform duration-300 hover:scale-[1.08]"
+  const button_interaction = "origin-center transition-transform duration-300 hover:scale-[1.08]"
 
   return (
     <>

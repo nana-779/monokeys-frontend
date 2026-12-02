@@ -102,7 +102,7 @@ export function ProductReviewSection({
               setState({ status: 'loading' })
               setRefreshTick((v) => v + 1)
             }}
-            className="mt-3 cursor-pointer font-semibold text-zinc-900 underline underline-offset-4"
+            className="mt-3 font-semibold text-zinc-900 underline underline-offset-4"
           >
             다시 불러오기
           </button>
@@ -151,7 +151,7 @@ export function ProductReviewSection({
 
           {/* 필터 및 정렬 */}
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-zinc-700">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-zinc-700">
               <input
                 type="checkbox"
                 checked={photoOnly}
@@ -173,7 +173,7 @@ export function ProductReviewSection({
                     setSort(option.value)
                     setPage(0)
                   }}
-                  className={`cursor-pointer rounded-md px-3 py-1.5 text-xs font-semibold transition ${
+                  className={`rounded-md px-3 py-1.5 text-xs font-semibold transition ${
                     sort === option.value
                       ? 'bg-zinc-950 text-white'
                       : 'border border-zinc-200 bg-white text-zinc-600 hover:text-zinc-950'
@@ -232,7 +232,7 @@ export function ProductReviewSection({
                             <button
                               type="button"
                               onClick={() => setEditingReview(review)}
-                              className="cursor-pointer font-semibold text-zinc-700 underline underline-offset-4 hover:text-zinc-950"
+                              className="font-semibold text-zinc-700 underline underline-offset-4 hover:text-zinc-950"
                             >
                               수정
                             </button>
@@ -245,7 +245,7 @@ export function ProductReviewSection({
                             type="button"
                             disabled={deletingId === review.reviewId}
                             onClick={() => handleDelete(review)}
-                            className="cursor-pointer font-semibold text-red-600 underline underline-offset-4 hover:text-red-700 disabled:opacity-50"
+                            className="font-semibold text-red-600 underline underline-offset-4 hover:text-red-700 disabled:opacity-50"
                           >
                             삭제
                           </button>
@@ -292,7 +292,7 @@ export function ProductReviewSection({
                 type="button"
                 disabled={page === 0}
                 onClick={() => setPage((p) => Math.max(0, p - 1))}
-                className="h-9 cursor-pointer rounded-md border border-zinc-300 px-3 text-xs font-medium text-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
+                className="h-9 rounded-md border border-zinc-300 px-3 text-xs font-medium text-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 이전
               </button>
@@ -303,7 +303,7 @@ export function ProductReviewSection({
                 type="button"
                 disabled={page + 1 >= state.data.totalPages}
                 onClick={() => setPage((p) => p + 1)}
-                className="h-9 cursor-pointer rounded-md border border-zinc-300 px-3 text-xs font-medium text-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
+                className="h-9 rounded-md border border-zinc-300 px-3 text-xs font-medium text-zinc-700 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 다음
               </button>

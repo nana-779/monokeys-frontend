@@ -537,7 +537,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
                           필수 / 선택
                         </span>
                       </div>
-                      <label className="flex cursor-pointer items-center gap-3 border-b border-zinc-200 pb-4 text-sm">
+                      <label className="flex items-center gap-3 border-b border-zinc-200 pb-4 text-sm">
                         <input
                           checked={
                             agreements.service &&
@@ -557,7 +557,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
                         전체 동의하기
                       </label>
                       <div className="space-y-4 py-5 text-sm">
-                        <label className="flex cursor-pointer items-center gap-3">
+                        <label className="flex items-center gap-3">
                           <input
                             checked={agreements.service}
                             className="size-4 accent-zinc-950"
@@ -572,7 +572,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
                           />
                           (필수) 서비스 이용약관 동의
                         </label>
-                        <label className="flex cursor-pointer items-center gap-3">
+                        <label className="flex items-center gap-3">
                           <input
                             checked={agreements.privacy}
                             className="size-4 accent-zinc-950"
@@ -587,7 +587,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
                           />
                           (필수) 개인정보 수집·이용 동의
                         </label>
-                        <label className="flex cursor-pointer items-center gap-3">
+                        <label className="flex items-center gap-3">
                           <input
                             checked={agreements.marketing}
                             className="size-4 accent-zinc-950"

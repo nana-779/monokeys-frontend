@@ -4,6 +4,8 @@ import { useEffect, useRef, useState } from 'react'
 
 export const MIN_REVIEW_CONTENT_LENGTH = 10
 export const MAX_REVIEW_CONTENT_LENGTH = 1000
+export const REVIEW_DELETE_CONFIRM_MESSAGE =
+  '리뷰를 삭제하시겠습니까?\n삭제 후엔 다시 리뷰를 남길 수 없습니다.'
 
 const MIN_MEANINGFUL_CHARS = 5
 const EXCESSIVE_NEWLINES_RE = /[ \t]*\n(?:[ \t]*\n){2,}/g

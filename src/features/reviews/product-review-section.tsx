@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react'
 import { useWithdrawalSession } from '@/features/user/withdrawal-session'
 import { deleteReview, getProductReviews } from './api'
-import { ExpandableReviewContent } from './review-content'
+import { ExpandableReviewContent, REVIEW_DELETE_CONFIRM_MESSAGE } from './review-content'
 import { ReviewEditorModal } from './review-editor-modal'
 import { ReviewImageLightbox, StarRatingDisplay, formatReviewDate, formatReviewDeadline } from './review-stars'
 import type { ProductReviewList, ReviewItem, ReviewSortOption } from './types'
@@ -57,7 +57,7 @@ export function ProductReviewSection({
   }, [productId, sort, photoOnly, page, refreshTick, session?.user.id, session?.sessionVersion])
 
   async function handleDelete(review: ReviewItem) {
-    if (!window.confirm('리뷰를 삭제하시겠습니까? 삭제한 리뷰의 주문 상품은 다시 리뷰를 작성할 수 없습니다.')) {
+    if (!window.confirm(REVIEW_DELETE_CONFIRM_MESSAGE)) {
       return
     }
     setDeletingId(review.reviewId)
@@ -82,7 +82,7 @@ export function ProductReviewSection({
           </h2>
         </div>
         <p className="text-xs text-zinc-500">
-          구매 확정 완료 주문만 마이페이지 주문 상세 및 나의 리뷰에서 작성할 수 있습니다.
+          구매 확정 후 마이페이지에서 리뷰를 남길 수 있습니다.
         </p>
       </div>
 
@@ -238,7 +238,7 @@ export function ProductReviewSection({
                             </button>
                           ) : (
                             <span className="text-[11px] text-zinc-400">
-                              {review.edited ? '수정 완료' : '수정 기한 만료'}
+                              {review.edited ? '수정 완료 (1/1회)' : '수정 기한 만료'}
                             </span>
                           )}
                           <button
@@ -277,7 +277,7 @@ export function ProductReviewSection({
 
                   {review.mine && review.canEdit && (
                     <p className="text-[11px] text-zinc-400">
-                      {formatReviewDeadline(review.editDeadline)}까지 내용/사진 1회 수정 가능
+                      {formatReviewDeadline(review.editDeadline)}까지 1회 수정 가능 (별점 제외)
                     </p>
                   )}
                 </li>

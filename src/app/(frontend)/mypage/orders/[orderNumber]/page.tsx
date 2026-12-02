@@ -7,6 +7,7 @@ import { confirmMyDelivery, confirmMyOrder, readMyOrder, type MyOrder, type MyOr
 import { OrderItems, OrderStatus } from '@/features/orders/order-summary'
 import { OrderDetailSkeleton } from '@/features/orders/order-skeletons'
 import { deleteReview, getOrderReviewStatuses } from '@/features/reviews/api'
+import { REVIEW_DELETE_CONFIRM_MESSAGE } from '@/features/reviews/review-content'
 import { ReviewEditorModal, type ReviewEditorTarget } from '@/features/reviews/review-editor-modal'
 import { StarRatingDisplay } from '@/features/reviews/review-stars'
 import type { OrderItemReviewStatus, OrderReviewStatus, ReviewItem } from '@/features/reviews/types'
@@ -157,7 +158,7 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
   }
 
   async function removeItemReview(review: ReviewItem) {
-    if (!window.confirm('리뷰를 삭제하시겠습니까? 삭제한 리뷰의 주문 상품은 다시 작성할 수 없습니다.')) {
+    if (!window.confirm(REVIEW_DELETE_CONFIRM_MESSAGE)) {
       return
     }
     setDeletingReviewId(review.reviewId)
@@ -296,13 +297,13 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
           )
         }
         if (itemStatus.status === 'DELETED') {
-          return <span className="text-xs text-zinc-400">삭제한 리뷰 (재작성 불가)</span>
+          return <span className="text-xs text-zinc-400">리뷰 삭제됨 (재작성 불가)</span>
         }
         if (itemStatus.status === 'NOT_ELIGIBLE_BUILD') {
           return <span className="text-xs text-zinc-400">커스텀 빌드 (리뷰 제외)</span>
         }
         if (itemStatus.status === 'BLOCKED_BY_REFUND') {
-          return <span className="text-xs text-zinc-400">환불 처리 이력 (리뷰 불가)</span>
+          return <span className="text-xs text-zinc-400">환불 이력 (리뷰 불가)</span>
         }
         return null
       }

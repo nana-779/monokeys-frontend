@@ -213,8 +213,8 @@ export function ReviewEditorModal({
             </div>
             <p className="mt-1 text-xs text-zinc-500">
               {isEdit
-                ? `최초 1회만 수정할 수 있습니다. (${formatReviewDeadline(target.review.editDeadline)}까지 가능)`
-                : '작성 후 24시간 이내에 내용과 사진만 최대 1회 수정할 수 있습니다.'}
+                ? `내용과 사진만 1회 수정 가능합니다. (${formatReviewDeadline(target.review.editDeadline)}까지)`
+                : '등록 후 24시간 내 1회만 수정할 수 있습니다.'}
             </p>
           </div>
         </div>
@@ -224,7 +224,7 @@ export function ReviewEditorModal({
             <div className="flex items-center justify-between">
               <label className="text-xs font-semibold tracking-wide text-zinc-700">별점 평가</label>
               {isEdit && (
-                <span className="text-xs font-medium text-zinc-500">수정 시 별점은 변경할 수 없습니다</span>
+                <span className="text-xs font-medium text-zinc-500">별점은 수정 불가</span>
               )}
             </div>
             <div className="mt-2">
@@ -251,7 +251,7 @@ export function ReviewEditorModal({
               required
             />
             <p className="mt-1 text-[11px] text-zinc-400">
-              공백·기호 제외 {MIN_REVIEW_CONTENT_LENGTH}자 이상 ~ {MAX_REVIEW_CONTENT_LENGTH}자 이하 작성 가능 (반복 문자·과도한 빈 줄 제한)
+              최소 {MIN_REVIEW_CONTENT_LENGTH}자 ~ 최대 {MAX_REVIEW_CONTENT_LENGTH}자 (반복·빈 줄 도배 제한)
             </p>
           </div>
 

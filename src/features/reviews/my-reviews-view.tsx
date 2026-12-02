@@ -6,7 +6,7 @@ import { ProductImage } from '@/components/common/product-image'
 import { formatPrice } from '@/lib/store-shared'
 import { ApiRequestError } from '@/lib/api-client'
 import { deleteReview, getMyReviews, getWritableReviews } from './api'
-import { ExpandableReviewContent } from './review-content'
+import { ExpandableReviewContent, REVIEW_DELETE_CONFIRM_MESSAGE } from './review-content'
 import { ReviewEditorModal, type ReviewEditorTarget } from './review-editor-modal'
 import { ReviewImageLightbox, StarRatingDisplay, formatReviewDate, formatReviewDeadline } from './review-stars'
 import type { ReviewItem, WritableReviewItem } from './types'
@@ -75,7 +75,7 @@ export function MyReviewsView() {
   }, [])
 
   async function handleDelete(review: ReviewItem) {
-    if (!window.confirm('리뷰를 삭제하시겠습니까? 삭제한 리뷰의 주문 상품은 다시 작성할 수 없습니다.')) {
+    if (!window.confirm(REVIEW_DELETE_CONFIRM_MESSAGE)) {
       return
     }
     setDeletingId(review.reviewId)
@@ -148,7 +148,7 @@ export function MyReviewsView() {
           <div className="rounded-xl border border-dashed border-zinc-300 bg-zinc-50/50 p-10 text-center text-sm text-zinc-500">
             현재 작성 가능한 리뷰가 없습니다.
             <p className="mt-1 text-xs">
-              단품 및 커스텀 키캡 주문을 <strong>수령 확인 후 구매 확정</strong>하면 리뷰를 작성할 수 있습니다.
+              단품·커스텀 키캡을 <strong>구매 확정</strong>하면 리뷰를 남길 수 있습니다.
             </p>
           </div>
         ) : (
@@ -315,7 +315,7 @@ export function MyReviewsView() {
 
                 {review.canEdit && (
                   <p className="text-[11px] text-zinc-400">
-                    {formatReviewDeadline(review.editDeadline)}까지 내용과 사진만 1회 수정 가능 (별점 수정 불가)
+                    {formatReviewDeadline(review.editDeadline)}까지 1회 수정 가능 (별점 제외)
                   </p>
                 )}
               </li>

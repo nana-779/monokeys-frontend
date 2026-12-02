@@ -3,6 +3,7 @@
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { getCurrentUser } from '@/features/auth/api'
+import { AddressBookSection } from '@/features/user/address-book-section'
 import { PasswordForm } from '@/features/user/password-form'
 import { ProfileForm } from '@/features/user/profile-form'
 import { ProfilePageSkeleton } from '@/features/user/account-skeletons'
@@ -24,6 +25,7 @@ export default function ProfilePage() {
         // 다른 계정으로 바뀌거나 다시 로그인하면 입력 중이던 값이 남지 않도록 영역 전체를 새로 그립니다.
         <div key={`${session.user.id}-${session.sessionVersion}`} className="grid gap-6">
           <ProfileForm session={session} />
+          <AddressBookSection />
           <PasswordForm onChanged={() => {
             setPasswordChanged(true)
             // 화면을 로그아웃 상태로 바꾸고 로그인 창을 엽니다.

@@ -3,6 +3,7 @@
 import { useContext, useEffect, useRef, useState, type FormEvent } from 'react'
 import { useCart } from '@/features/cart/cart-provider'
 import { getCurrentUser } from '@/features/auth/api'
+import { getMyAddresses, type SavedAddress } from '@/features/user/api'
 import { formatPrice } from '@/lib/store-shared'
 import { ApiRequestError } from '@/lib/api-client'
 import { APPROVAL_PENDING_ORDER_KEY, cancelPendingOrderApi, submitOrderApi } from './api'
@@ -14,17 +15,20 @@ import {
 import { paymentErrorMessage } from '@/features/payments/payment-request'
 import { loadPostcode, postcodeError } from '@/features/user/postcode'
 import { ProductCartContext } from '@/features/cart/components/CartContext'
+import { ClearInputButton } from '@/components/common/clear-input-button'
 import { Skeleton } from '@/components/common/skeleton'
+import { CustomBuildThumbnail } from '@/components/common/custom-build-thumbnail'
+import { BUILD_PART_TYPE_LABELS } from '@/lib/build-parts'
 import Link from 'next/link'
 
-const PART_TYPE_LABELS: Record<string, string> = {
-  HOUSING: '하우징',
-  PCB: '기판',
-  SWITCH: '스위치',
-  KEYCAP: '키캡',
-}
+const PART_TYPE_LABELS = BUILD_PART_TYPE_LABELS
 
 const PENDING_ORDER_KEY = 'monokeys.checkout.pending-order'
+
+function formatPhone(digits: string) {
+  const only = digits.replace(/[^0-9]/g, '').slice(0, 11)
+  return [only.slice(0, 3), only.slice(3, 7), only.slice(7, 11)].filter(Boolean).join('-')
+}
 
 export function CheckoutForm() {
   const { selectedItems, cartLoading, openCart } = useCart()
@@ -63,6 +67,9 @@ export function CheckoutForm() {
   const [roadAddress, setRoadAddress] = useState('')
   const [detailAddress, setDetailAddress] = useState('')
   const [deliveryMemo, setDeliveryMemo] = useState('')
+  const [savedAddresses, setSavedAddresses] = useState<SavedAddress[]>([])
+  const [selectedAddressTab, setSelectedAddressTab] = useState<'member' | 'custom' | number>('custom')
+  const [addressMenuOpen, setAddressMenuOpen] = useState(false)
   const [postcodeMessage, setPostcodeMessage] = useState('')
 
   // 주문 페이지 진입 시 최신 수량/재고 동기화
@@ -119,9 +126,14 @@ export function CheckoutForm() {
     else if (!reviewingAmount && dialog.open) dialog.close()
   }, [reviewingAmount])
 
-  // DB에 저장된 회원 정보(이름, 전화번호, 기본 배송지)를 기본값으로 불러옵니다.
+  // DB에 저장된 회원 이메일과 배송지 목록을 불러옵니다. (초기 기본값은 '직접 입력' 상태를 유지합니다.)
   useEffect(() => {
-    getCurrentUser().then(({ user }) => {
+    let active = true
+    void Promise.allSettled([getCurrentUser(), getMyAddresses()]).then(([userResult, addressesResult]) => {
+      if (!active) return
+      const user = userResult.status === 'fulfilled' ? userResult.value.user : null
+      const addresses = addressesResult.status === 'fulfilled' ? addressesResult.value : []
+
       if (user) {
         defaultUserInfoRef.current = {
           email: user.email || null,
@@ -131,14 +143,14 @@ export function CheckoutForm() {
           roadAddress: user.roadAddress || null,
           detailAddress: user.detailAddress || null,
         }
+        if (user.email) setUserEmail(user.email)
       }
-      if (user?.email) setUserEmail(user.email)
-      if (user?.name) setRecipientName(user.name)
-      if (user?.phone) setPhone(user.phone)
-      if (user?.postalCode) setPostalCode(user.postalCode)
-      if (user?.roadAddress) setRoadAddress(user.roadAddress)
-      if (user?.detailAddress) setDetailAddress(user.detailAddress)
+
+      setSavedAddresses(addresses)
     })
+    return () => {
+      active = false
+    }
   }, [])
 
   const ensureUserInfo = async () => {
@@ -170,34 +182,53 @@ export function CheckoutForm() {
     setUserEmail(info.email)
   }
 
-  const handleApplyDefaultName = async () => {
-    const info = await ensureUserInfo()
-    if (!info?.name) {
-      alert('등록된 기본 이름이 없습니다.')
-      return
-    }
-    setRecipientName(info.name)
+  /** 선택한 배송지·회원정보·직접 입력에 따라 수령인 및 주소 5개 필드를 일괄 반영합니다. */
+  const applyDeliveryFields = (fields: {
+    name?: string | null
+    phone?: string | null
+    postalCode?: string | null
+    roadAddress?: string | null
+    detailAddress?: string | null
+  }) => {
+    setRecipientName(fields.name ?? '')
+    setPhone((fields.phone ?? '').replace(/[^0-9]/g, '').slice(0, 11))
+    setPostalCode(fields.postalCode ?? '')
+    setRoadAddress(fields.roadAddress ?? '')
+    setDetailAddress(fields.detailAddress ?? '')
   }
 
-  const handleApplyDefaultPhone = async () => {
-    const info = await ensureUserInfo()
-    if (!info?.phone) {
-      alert('등록된 기본 전화번호가 없습니다.')
-      return
-    }
-    setPhone(info.phone)
+  const handleSelectSavedAddress = (addr: SavedAddress) => {
+    setSelectedAddressTab(addr.addressId)
+    setAddressMenuOpen(false)
+    // 기본 배송지는 수령인·연락처까지 모두 채우고, 일반 배송지는 주소 정보만 채웁니다.
+    applyDeliveryFields({
+      name: addr.isDefault ? addr.recipientName : '',
+      phone: addr.isDefault ? addr.recipientPhone : '',
+      postalCode: addr.postalCode,
+      roadAddress: addr.roadAddress,
+      detailAddress: addr.detailAddress,
+    })
   }
 
-  const handleApplyDefaultAddress = async () => {
+  const handleSelectMemberInfo = async () => {
     const info = await ensureUserInfo()
-    if (!info || (!info.postalCode && !info.roadAddress && !info.detailAddress)) {
-      alert('등록된 기본 배송지가 없습니다.')
-      return
+    setSelectedAddressTab('member')
+    setAddressMenuOpen(false)
+    if (info) {
+      applyDeliveryFields(info)
     }
-    if (info.postalCode) setPostalCode(info.postalCode)
-    if (info.roadAddress) setRoadAddress(info.roadAddress)
-    if (info.detailAddress) setDetailAddress(info.detailAddress)
   }
+
+  const handleSelectCustomInput = () => {
+    setSelectedAddressTab('custom')
+    setAddressMenuOpen(false)
+    applyDeliveryFields({})
+  }
+
+  const selectedAddressObj =
+    typeof selectedAddressTab === 'number'
+      ? savedAddresses.find((a) => a.addressId === selectedAddressTab)
+      : undefined
 
   const subtotal = selectedItems.reduce((total, item) => total + item.unitPrice * item.quantity, 0)
   const shipping = selectedItems.reduce((total, item) => total + item.shippingFee, 0)
@@ -296,6 +327,7 @@ export function CheckoutForm() {
             setPostcodeMessage('도로명 주소가 포함된 검색 결과를 선택해 주세요.')
             return
           }
+          setSelectedAddressTab('custom')
           setPostalCode(zonecode)
           setRoadAddress(selectedRoadAddress)
           setDetailAddress('')
@@ -314,6 +346,7 @@ export function CheckoutForm() {
     event.preventDefault()
     if (!selectedItems.length || payment.phase !== 'idle' || !widgets || !canPay ||
         !readyWidget || readyWidgetRef.current !== readyWidget) return
+
     setMessage('')
 
     const cleanRecipientName = recipientName.trim()
@@ -431,100 +464,203 @@ export function CheckoutForm() {
         <div>
           <p className="mb-4 text-xs font-semibold tracking-[0.2em] text-zinc-500">CHECKOUT</p>
           <h1 className="mb-12 text-5xl font-medium tracking-[-0.06em]">
-            Where should we send it?
+            배송 정보를 입력해 주세요
           </h1>
+
+          {/* 배송 정보 선택 드롭다운 (저장된 배송지 / 회원 기본 정보 / 직접 입력) */}
+          <div className="relative mb-7 space-y-2">
+            <label className="block text-sm font-medium text-zinc-800">배송지 선택</label>
+            <button
+              type="button"
+              aria-expanded={addressMenuOpen}
+              onClick={() => setAddressMenuOpen((prev) => !prev)}
+              className="flex min-h-14 w-full cursor-pointer items-center justify-between gap-2 rounded-md border border-zinc-300 bg-white px-4 py-2.5 text-left text-sm transition hover:border-zinc-950"
+            >
+              {selectedAddressObj ? (
+                <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <span className="font-semibold text-zinc-950">{selectedAddressObj.addressAlias}</span>
+                  {selectedAddressObj.isDefault && (
+                    <span className="rounded bg-zinc-950 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                      기본
+                    </span>
+                  )}
+                  <span className="text-xs text-zinc-500">
+                    수령인: {selectedAddressObj.recipientName} · {formatPhone(selectedAddressObj.recipientPhone)}
+                  </span>
+                </div>
+              ) : (
+                <span className="truncate font-medium text-zinc-900">
+                  {selectedAddressTab === 'custom' ? '직접 입력 (새로운 배송지)' : '회원 기본 정보'}
+                </span>
+              )}
+              <span className="ml-3 shrink-0 text-xs text-zinc-500">{addressMenuOpen ? '▴' : '▾'}</span>
+            </button>
+
+            {addressMenuOpen && (
+              <div
+                className="absolute z-20 mt-1 w-full overflow-hidden rounded-lg border border-zinc-200 bg-white shadow-lg"
+                role="listbox"
+                aria-label="배송 정보 목록"
+              >
+                <div className="max-h-72 divide-y divide-zinc-100 overflow-y-auto">
+                  {savedAddresses.map((addr) => {
+                    const active = selectedAddressTab === addr.addressId
+                    return (
+                      <button
+                        key={addr.addressId}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        onClick={() => handleSelectSavedAddress(addr)}
+                        className={`flex w-full cursor-pointer flex-col items-start gap-1 px-4 py-3 text-left transition hover:bg-zinc-50 ${
+                          active ? 'bg-zinc-50' : 'bg-white'
+                        }`}
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="text-sm font-semibold text-zinc-950">{addr.addressAlias}</span>
+                          {addr.isDefault && (
+                            <span className="rounded bg-zinc-950 px-1.5 py-0.5 text-[10px] font-semibold text-white">
+                              기본
+                            </span>
+                          )}
+                        </div>
+                        <span className="text-xs font-medium text-zinc-700">
+                          수령인: {addr.recipientName} · 연락처: {formatPhone(addr.recipientPhone)}
+                        </span>
+                        <span className="text-xs text-zinc-600">
+                          ({addr.postalCode}) {addr.roadAddress}
+                        </span>
+                        <span className="text-xs text-zinc-500">
+                          {addr.detailAddress}
+                        </span>
+                      </button>
+                    )
+                  })}
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={selectedAddressTab === 'member'}
+                    onClick={() => void handleSelectMemberInfo()}
+                    className={`flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left text-sm transition hover:bg-zinc-50 ${
+                      selectedAddressTab === 'member' ? 'bg-zinc-50 font-semibold' : 'font-medium'
+                    }`}
+                  >
+                    <span>회원 기본 정보 불러오기</span>
+                    <span className="text-xs text-zinc-500">가입/회원정보 기준</span>
+                  </button>
+                  <button
+                    type="button"
+                    role="option"
+                    aria-selected={selectedAddressTab === 'custom'}
+                    onClick={handleSelectCustomInput}
+                    className={`flex w-full cursor-pointer items-center justify-between px-4 py-3 text-left text-sm transition hover:bg-zinc-50 ${
+                      selectedAddressTab === 'custom' ? 'bg-zinc-50 font-semibold' : 'font-medium'
+                    }`}
+                  >
+                    <span>직접 입력</span>
+                    <span className="text-xs text-zinc-500">다른 수령인·주소 입력</span>
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+
           <div className="space-y-6">
             <div>
               <div className="mb-2 flex items-center justify-between">
                 <label htmlFor="ordererEmail" className="text-sm font-medium">
-                  Orderer Email
+                  주문자 이메일
                 </label>
                 <button
                   type="button"
-                  onClick={handleApplyDefaultEmail}
+                  onClick={() => void handleApplyDefaultEmail()}
                   className="cursor-pointer rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
                 >
                   기본 이메일 불러오기
                 </button>
               </div>
-              <input
-                id="ordererEmail"
-                className="h-14 w-full rounded-md border border-zinc-300 px-4 outline-none transition focus:border-black"
-                value={userEmail}
-                onChange={(e) => setUserEmail(e.target.value)}
-                name="email"
-                placeholder="User@Example.com"
-                required
-                type="email"
-              />
+              <div className="relative">
+                <input
+                  id="ordererEmail"
+                  className="h-14 w-full rounded-md border border-zinc-300 px-4 pr-11 outline-none transition focus:border-black"
+                  value={userEmail}
+                  onChange={(e) => setUserEmail(e.target.value)}
+                  name="email"
+                  placeholder="User@Example.com"
+                  required
+                  type="email"
+                />
+                {userEmail && (
+                  <ClearInputButton
+                    label="이메일 지우기"
+                    onClick={() => setUserEmail('')}
+                  />
+                )}
+              </div>
             </div>
 
             <div>
-              <div className="mb-2 flex items-center justify-between">
-                <label htmlFor="recipientName" className="text-sm font-medium">
-                  Recipient name
-                </label>
-                <button
-                  type="button"
-                  onClick={handleApplyDefaultName}
-                  className="cursor-pointer rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
-                >
-                  기본 수령인 불러오기
-                </button>
+              <label htmlFor="recipientName" className="mb-2 block text-sm font-medium">
+                수령인 이름
+              </label>
+              <div className="relative">
+                <input
+                  id="recipientName"
+                  className="h-14 w-full rounded-md border border-zinc-300 px-4 pr-11 outline-none transition focus:border-black"
+                  name="recipientName"
+                  value={recipientName}
+                  onChange={(e) => {
+                    setSelectedAddressTab('custom')
+                    setRecipientName(e.target.value)
+                  }}
+                  placeholder="Name"
+                  required
+                />
+                {recipientName && (
+                  <ClearInputButton
+                    label="수령인 지우기"
+                    onClick={() => {
+                      setSelectedAddressTab('custom')
+                      setRecipientName('')
+                    }}
+                  />
+                )}
               </div>
-              <input
-                id="recipientName"
-                className="h-14 w-full rounded-md border border-zinc-300 px-4 outline-none transition focus:border-black"
-                name="recipientName"
-                value={recipientName}
-                onChange={(e) => setRecipientName(e.target.value)}
-                placeholder="Name"
-                required
-              />
             </div>
 
             <div>
-              <div className="mb-2 flex items-center justify-between">
-                <label htmlFor="phone" className="text-sm font-medium">
-                  Phone number
-                </label>
-                <button
-                  type="button"
-                  onClick={handleApplyDefaultPhone}
-                  className="cursor-pointer rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
-                >
-                  기본 전화번호 불러오기
-                </button>
+              <label htmlFor="phone" className="mb-2 block text-sm font-medium">
+                수령인 전화번호
+              </label>
+              <div className="relative">
+                <input
+                  id="phone"
+                  className="h-14 w-full rounded-md border border-zinc-300 px-4 pr-11 outline-none transition focus:border-black"
+                  inputMode="tel"
+                  name="phone"
+                  required
+                  placeholder="010-0000-0000"
+                  value={formatPhone(phone)}
+                  onChange={(event) => {
+                    setSelectedAddressTab('custom')
+                    setPhone(event.target.value.replace(/[^0-9]/g, '').slice(0, 11))
+                  }}
+                />
+                {phone && (
+                  <ClearInputButton
+                    label="연락처 지우기"
+                    onClick={() => {
+                      setSelectedAddressTab('custom')
+                      setPhone('')
+                    }}
+                  />
+                )}
               </div>
-              <input
-                id="phone"
-                className="h-14 w-full rounded-md border border-zinc-300 px-4 outline-none transition focus:border-black"
-                inputMode="tel"
-                name="phone"
-                required
-                placeholder="010-0000-0000"
-                value={[phone.slice(0, 3), phone.slice(3, 7), phone.slice(7)]
-                  .filter(Boolean)
-                  .join('-')}
-                onChange={(event) =>
-                  setPhone(event.target.value.replace(/[^0-9]/g, '').slice(0, 11))
-                }
-              />
             </div>
 
             {/* 배송지 주소 영역 (우편번호 검색 + 기본 주소 + 상세 주소 + 배송 메모) */}
             <div className="space-y-3">
-              <div className="flex items-center justify-between">
-                <span className="block text-sm font-medium">Shipping address</span>
-                <button
-                  type="button"
-                  onClick={handleApplyDefaultAddress}
-                  className="cursor-pointer rounded-md border border-zinc-200 bg-zinc-50 px-2.5 py-1 text-xs font-medium text-zinc-600 transition hover:border-zinc-950 hover:bg-white hover:text-zinc-950"
-                >
-                  기본 배송지 불러오기
-                </button>
-              </div>
-
+              <span className="block text-sm font-medium">배송지 주소</span>
               <div className="flex gap-3">
                 <input
                   className="h-14 w-36 rounded-md border border-zinc-300 bg-zinc-50 px-4 text-sm outline-none transition focus:border-black"
@@ -553,23 +689,45 @@ export function CheckoutForm() {
                 onClick={openAddressSearch}
               />
 
-              <input
-                ref={detailAddressInputRef}
-                className="h-14 w-full rounded-md border border-zinc-300 bg-white px-4 text-sm outline-none transition focus:border-black"
-                name="detailAddress"
-                placeholder="상세 주소를 입력해 주세요 (동·호수 등)"
-                value={detailAddress}
-                onChange={(e) => setDetailAddress(e.target.value)}
-                required
-              />
+              <div className="relative">
+                <input
+                  ref={detailAddressInputRef}
+                  className="h-14 w-full rounded-md border border-zinc-300 bg-white px-4 pr-11 text-sm outline-none transition focus:border-black"
+                  name="detailAddress"
+                  placeholder="상세 주소를 입력해 주세요 (동·호수 등)"
+                  value={detailAddress}
+                  onChange={(e) => {
+                    setSelectedAddressTab('custom')
+                    setDetailAddress(e.target.value)
+                  }}
+                  required
+                />
+                {detailAddress && (
+                  <ClearInputButton
+                    label="상세 주소 지우기"
+                    onClick={() => {
+                      setSelectedAddressTab('custom')
+                      setDetailAddress('')
+                    }}
+                  />
+                )}
+              </div>
 
-              <input
-                className="h-14 w-full rounded-md border border-zinc-300 bg-white px-4 text-sm outline-none transition focus:border-black"
-                name="deliveryMemo"
-                placeholder="배송 요청사항을 입력해 주세요 (선택)"
-                value={deliveryMemo}
-                onChange={(e) => setDeliveryMemo(e.target.value)}
-              />
+              <div className="relative">
+                <input
+                  className="h-14 w-full rounded-md border border-zinc-300 bg-white px-4 pr-11 text-sm outline-none transition focus:border-black"
+                  name="deliveryMemo"
+                  placeholder="배송 요청사항을 입력해 주세요 (선택)"
+                  value={deliveryMemo}
+                  onChange={(e) => setDeliveryMemo(e.target.value)}
+                />
+                {deliveryMemo && (
+                  <ClearInputButton
+                    label="배송 요청사항 지우기"
+                    onClick={() => setDeliveryMemo('')}
+                  />
+                )}
+              </div>
             </div>
           </div>
 
@@ -583,7 +741,7 @@ export function CheckoutForm() {
               <div className="mb-4 text-sm" role="alert">
                 <p className="text-red-600">{widgetError || selectionError}</p>
                 {(widgetError || selectionError === paymentSelectionError) && (
-                  <button type="button" className="mt-2 underline" disabled={payment.phase !== 'idle'}
+                  <button type="button" className="mt-2 cursor-pointer underline" disabled={payment.phase !== 'idle'}
                     onClick={() => setPreviewRevision((revision) => revision + 1)}>
                     결제수단 다시 불러오기
                   </button>
@@ -608,7 +766,7 @@ export function CheckoutForm() {
 
         <aside className="h-fit rounded-xl bg-zinc-100 p-7 lg:sticky lg:top-28">
           <div className="flex items-baseline justify-between gap-2">
-            <h2 className="text-xl font-medium tracking-[-0.03em]">Order summary</h2>
+            <h2 className="text-xl font-medium tracking-[-0.03em]">주문 요약</h2>
             {selectedItems.length > 0 && (
               <button
                 type="button"
@@ -657,15 +815,15 @@ export function CheckoutForm() {
           </div>
           <dl className="space-y-3 text-sm">
             <div className="flex justify-between">
-              <dt className="text-zinc-500">Subtotal</dt>
+              <dt className="text-zinc-500">상품 금액</dt>
               <dd>{formatPrice(subtotal)}</dd>
             </div>
             <div className="flex justify-between">
-              <dt className="text-zinc-500">Shipping</dt>
+              <dt className="text-zinc-500">배송비</dt>
               <dd>{formatPrice(shipping)}</dd>
             </div>
             <div className="flex justify-between border-t border-zinc-300 pt-4 text-lg">
-              <dt>Total</dt>
+              <dt>총 결제 금액</dt>
               <dd className="font-semibold">{formatPrice(totalAmount)}</dd>
             </div>
           </dl>
@@ -680,7 +838,7 @@ export function CheckoutForm() {
             </p>
           )}
           {payment.phase === 'cleanupFailed' && (
-            <button type="button" className="mt-3 text-sm underline" onClick={() => void paymentFlow.retryCancellation()}>
+            <button type="button" className="mt-3 cursor-pointer text-sm underline" onClick={() => void paymentFlow.retryCancellation()}>
               주문 취소 다시 시도
             </button>
           )}
@@ -694,7 +852,7 @@ export function CheckoutForm() {
             type="submit"
           >
             {payment.phase === 'creating' || payment.phase === 'settingAmount' || payment.phase === 'handedOff'
-              ? 'PROCESSING...'
+              ? '결제 준비 중...'
               : payment.phase === 'cancelling' ? '주문 취소 확인 중…' : `${formatPrice(totalAmount)} 결제하기`}
           </button>
         </aside>
@@ -725,11 +883,11 @@ export function CheckoutForm() {
         )}
         <div className="mt-6 grid grid-cols-2 gap-2">
           <button type="button" onClick={() => void paymentFlow.cancelReview()} disabled={!reviewingAmount}
-            className="rounded-md border border-neutral-300 px-3 py-3 font-semibold disabled:opacity-50">
+            className="cursor-pointer rounded-md border border-neutral-300 px-3 py-3 font-semibold disabled:opacity-50">
             결제 취소
           </button>
           <button type="button" onClick={() => void paymentFlow.proceed()} disabled={!reviewingAmount || !canPay}
-            className="rounded-md bg-neutral-900 px-3 py-3 font-semibold text-white disabled:opacity-50">
+            className="cursor-pointer rounded-md bg-neutral-900 px-3 py-3 font-semibold text-white disabled:opacity-50">
             결제 진행
           </button>
         </div>
@@ -769,7 +927,14 @@ function CheckoutOrderItem({ item }: { item: (typeof useCart extends () => { sel
     <div className="py-4 text-sm">
       <div className="flex items-start gap-4">
         {/* 1. 상품 썸네일 이미지 */}
-        {item.image ? (
+        {isBuild ? (
+          <CustomBuildThumbnail
+            parts={partDetails}
+            fallbackUrl={item.image}
+            alt={item.name}
+            className="size-16 shrink-0 rounded-md border border-zinc-200"
+          />
+        ) : item.image ? (
           <img
             src={item.image}
             alt={item.name}
@@ -777,7 +942,7 @@ function CheckoutOrderItem({ item }: { item: (typeof useCart extends () => { sel
           />
         ) : (
           <div className="flex size-16 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-zinc-100 text-[10px] text-zinc-400">
-            NO IMG
+            이미지 없음
           </div>
         )}
         {/* 2. 상품 정보 및 배지 */}

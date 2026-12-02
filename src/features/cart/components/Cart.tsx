@@ -6,6 +6,8 @@ import type { ProductType } from "../interface/Product";
 import { useRouter } from "next/navigation";
 import { formatPrice } from "@/lib/store-shared";
 import { Skeleton } from "@/components/common/skeleton";
+import { CustomBuildThumbnail } from "@/components/common/custom-build-thumbnail";
+import { BUILD_PART_TYPE_LABELS } from "@/lib/build-parts";
 
 type CartProps = {
   open: boolean;
@@ -21,12 +23,7 @@ type ParsedCustomDesign = {
   printImageUrl?: string;
 };
 
-const PART_TYPE_LABELS: Record<string, string> = {
-  HOUSING: "하우징",
-  PCB: "기판",
-  SWITCH: "스위치",
-  KEYCAP: "키캡",
-};
+const PART_TYPE_LABELS = BUILD_PART_TYPE_LABELS;
 
 function parseCustomDesignDetails(raw?: string): ParsedCustomDesign | null {
   if (!raw) return null;
@@ -95,7 +92,7 @@ export function Cart({ open, onClose }: CartProps) {
           }`}
         >
           <div id="Cart-Header">
-            <h2 id="Cart-Header-Name">Your cart</h2>
+            <h2 id="Cart-Header-Name">장바구니</h2>
             <button id="Cart-Close-Button" type="button" onClick={onClose}>
               <svg id="Cart-Close-Icon" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M5 5L10 10M10 10L15 15M10 10L15 5M10 10L15 5M10 10L5 15" strokeWidth="1.25" strokeLinecap="round" stroke="#09090B" />
@@ -158,7 +155,7 @@ export function Cart({ open, onClose }: CartProps) {
           <div id="Cart-Footer">
             <div id="Total-Const-Fraim">
               <p id="Subtotal">
-                Subtotal
+                주문 금액
               </p>
               <p id="Total-Cost">{formatPrice(selectedCost)}</p>
             </div>
@@ -177,7 +174,7 @@ export function Cart({ open, onClose }: CartProps) {
                 router.push("/checkout");
               }}
             >
-              {selectedLineCount > 0 ? `CHECKOUT (${selectedLineCount})` : "상품을 선택해 주세요"}
+              {selectedLineCount > 0 ? `주문하기 (${selectedLineCount})` : "상품을 선택해 주세요"}
             </button>
           </div>
         </aside>
@@ -283,7 +280,15 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
           type="checkbox"
         />
       </label>
-      {product.thumbnailUrl ? (
+      {isBuild ? (
+        <CustomBuildThumbnail
+          id="Cart-Item-Img"
+          parts={partDetails}
+          fallbackUrl={product.thumbnailUrl}
+          alt={product.name || "커스텀 키보드"}
+          className={`rounded-sm border border-zinc-200 transition-opacity ${checked ? "" : "opacity-55"}`}
+        />
+      ) : product.thumbnailUrl ? (
         <img
           id="Cart-Item-Img"
           className={`rounded-sm border border-zinc-200 object-cover transition-opacity ${checked ? "" : "opacity-55"}`}
@@ -296,7 +301,7 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
           className={`rounded-sm border border-zinc-200 transition-opacity ${checked ? "" : "opacity-55"}`}
           style={{ display: "flex", alignItems: "center", justifyContent: "center", backgroundColor: "#f4f4f5", fontSize: "11px", color: "#a1a1aa" }}
         >
-          NO IMG
+          이미지 없음
         </div>
       )}
       <div id="Cart-Item-Distance" className={`transition-opacity ${checked ? "" : "opacity-55"}`}>

@@ -4,6 +4,7 @@ export interface CartBuildPart {
     name: string;
     unitPrice: number;
     stockQuantity?: number;
+    thumbnailUrl?: string | null;
 }
 
 export interface ProductType {

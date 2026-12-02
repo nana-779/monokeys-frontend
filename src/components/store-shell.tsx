@@ -280,11 +280,11 @@ export function StoreShell({ children }: { children: ReactNode }) {
             <h2 className="text-2xl font-medium tracking-[-0.04em]">
               {authUser
                 ? authUser.role === "admin"
-                  ? "Admin account"
-                  : "My page"
+                  ? "관리자 계정"
+                  : "마이 페이지"
                 : authMode === "register"
                   ? "회원가입"
-                  : "Login"}
+                  : "로그인"}
             </h2>
             <button
               aria-label="Close account panel"
@@ -311,13 +311,13 @@ export function StoreShell({ children }: { children: ReactNode }) {
                 ) : (
                   <>
                     <p className="text-xs font-semibold tracking-[0.16em] text-zinc-400">
-                      SIGNED IN AS
+                      로그인된 계정
                     </p>
                     <p className="mt-4 break-all text-2xl font-medium tracking-[-0.04em]">
                       {authUser.email}
                     </p>
                     <div className="mt-8 flex items-center justify-between border-y border-zinc-200 py-4 text-sm">
-                      <span className="text-zinc-500">Role</span>
+                      <span className="text-zinc-500">권한</span>
                       <strong className="uppercase tracking-[0.1em]">
                         {authUser.role}
                       </strong>
@@ -357,7 +357,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
                 onClick={logout}
                 type="button"
               >
-                {authPending ? "SIGNING OUT…" : "LOGOUT"}
+                {authPending ? "로그아웃 중…" : "로그아웃"}
               </button>
             </>
           ) : (

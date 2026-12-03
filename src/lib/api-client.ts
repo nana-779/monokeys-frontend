@@ -183,6 +183,76 @@ function readRetryAfter(headers: Headers): number | undefined {
   return Number.isSafeInteger(seconds) ? Math.max(0, seconds) : undefined;
 }
 
+// 백엔드 오류 응답을 파싱해 일관된 ApiRequestError를 생성합니다.
+async function parseErrorResponse(response: Response): Promise<ApiRequestError> {
+  let detail = "";
+  let fieldErrors: Record<string, string> | undefined;
+  let code: string | undefined;
+  try {
+    const body = (await response.json()) as ApiErrorBody;
+    detail = body.message || body.error || "";
+    // 이메일 인증 오류의 분류값은 공통 응답 data 안에 들어 있습니다.
+    if (typeof body.data?.code === "string") code = body.data.code;
+    // 가입 폼이 입력란별 오류를 표시할 수 있도록 문자열 메시지만 전달합니다.
+    if (
+      body.fieldErrors &&
+      typeof body.fieldErrors === "object" &&
+      !Array.isArray(body.fieldErrors)
+    ) {
+      fieldErrors = Object.fromEntries(
+        Object.entries(body.fieldErrors).filter(
+          ([, message]) => typeof message === "string",
+        ),
+      );
+    }
+  } catch {
+    // 서버가 비어 있거나 JSON이 아닌 오류 응답을 보낼 수 있습니다.
+  }
+  return new ApiRequestError(
+    detail || `API request failed (${response.status})`,
+    response.status,
+    fieldErrors,
+    code,
+    readRetryAfter(response.headers),
+  );
+}
+
+export type PublicRequestOptions = {
+  revalidate?: number;
+  tags?: string[];
+  cache?: RequestCache;
+  signal?: AbortSignal;
+};
+
+// 인증 쿠키·CSRF가 불필요한 공개 GET 조회용 헬퍼입니다.
+// 서버에서는 Next.js Data Cache(next.revalidate/tags)를 활용하고, 브라우저에서는 최신 데이터를 조회합니다.
+export async function publicRequest<T>(
+  path: string,
+  options: PublicRequestOptions = {},
+): Promise<T> {
+  const isServer = typeof window === "undefined";
+  const disableCache = options.cache === "no-store" || options.revalidate === 0;
+  const fetchInit: RequestInit & { next?: { revalidate?: number; tags?: string[] } } = {
+    signal: options.signal,
+    headers: { Accept: "application/json" },
+    ...(!isServer || disableCache
+      ? { cache: options.cache ?? "no-store" }
+      : {
+          next: {
+            revalidate: options.revalidate ?? 30,
+            ...(options.tags?.length ? { tags: options.tags } : {}),
+          },
+        }),
+  };
+
+  const response = await fetchWithTimeout(path, fetchInit);
+  if (!response.ok) {
+    throw await parseErrorResponse(response);
+  }
+  if (response.status === 204) return undefined as T;
+  return (await response.json()) as T;
+}
+
 // 모든 API 요청에 JSON 헤더와 세션 쿠키를 공통 적용합니다.
 export async function apiRequest<T>(
   path: string,
@@ -224,36 +294,7 @@ export async function apiRequest<T>(
   }
 
   if (!response.ok) {
-    let detail = "";
-    let fieldErrors: Record<string, string> | undefined;
-    let code: string | undefined;
-    try {
-      const body = (await response.json()) as ApiErrorBody;
-      detail = body.message || body.error || "";
-      // 이메일 인증 오류의 분류값은 공통 응답 data 안에 들어 있습니다.
-      if (typeof body.data?.code === "string") code = body.data.code;
-      // 가입 폼이 입력란별 오류를 표시할 수 있도록 문자열 메시지만 전달합니다.
-      if (
-        body.fieldErrors &&
-        typeof body.fieldErrors === "object" &&
-        !Array.isArray(body.fieldErrors)
-      ) {
-        fieldErrors = Object.fromEntries(
-          Object.entries(body.fieldErrors).filter(
-            ([, message]) => typeof message === "string",
-          ),
-        );
-      }
-    } catch {
-      // 서버가 비어 있거나 JSON이 아닌 오류 응답을 보낼 수 있습니다.
-    }
-    throw new ApiRequestError(
-      detail || `API request failed (${response.status})`,
-      response.status,
-      fieldErrors,
-      code,
-      readRetryAfter(response.headers),
-    );
+    throw await parseErrorResponse(response);
   }
 
   // 가입은 약속된 201 응답을 받은 경우에만 완료하며, 상태를 지정하지 않은 기존 호출은 그대로 처리합니다.

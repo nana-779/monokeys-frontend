@@ -6,8 +6,6 @@ import { ProductDetailView } from '@/features/products/product-detail-view'
 import { ApiRequestError } from '@/lib/api-client'
 import type { StoreProduct } from '@/lib/store-shared'
 
-export const dynamic = 'force-dynamic'
-
 export default async function ProductDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
 

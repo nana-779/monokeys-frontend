@@ -65,7 +65,7 @@ export async function getCartApi(): Promise<ProductType[]> {
 }
 
 // 2. 장바구니에 상품 담기 (POST /api/cart)
-export async function addCartItemApi(target: AddCartTarget, quantity: number): Promise<boolean> {
+export async function addCartItemApi(target: AddCartTarget, quantity: number, session?: AbortSignal): Promise<boolean> {
   try {
     const body = typeof target === 'number' 
       ? { productId: target, quantity } 
@@ -73,9 +73,12 @@ export async function addCartItemApi(target: AddCartTarget, quantity: number): P
     await apiRequest('/api/cart', {
       method: 'POST',
       body: JSON.stringify(body), // { productId, quantity, customDesignData }
+      signal: session && AbortSignal.any([session, AbortSignal.timeout(12_000)]),
     });
     return true;
   } catch (error) {
+    // 이전 회원의 요청 취소는 현재 회원의 장바구니 오류로 표시하지 않는다.
+    if (session?.aborted) return false
     if (error instanceof ApiRequestError) {
       if (error.status === 401) {
         requestLoginPrompt('장바구니를 이용하려면 로그인이 필요합니다.')
@@ -84,7 +87,10 @@ export async function addCartItemApi(target: AddCartTarget, quantity: number): P
       }
       return false
     }
-    alert('장바구니에 담지 못했습니다.')
+    // 수량을 누적하는 요청이므로 응답이 유실되면 다시 담기 전에 장바구니를 확인하도록 안내한다.
+    alert(session
+      ? '장바구니 담기 응답을 확인하지 못했습니다. 다시 시도하기 전에 장바구니를 확인해 주세요.'
+      : '장바구니에 담지 못했습니다.')
     return false
   }
 }

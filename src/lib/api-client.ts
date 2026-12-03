@@ -145,28 +145,68 @@ export async function csrfFetch(url: string, init: RequestInit = {}): Promise<Re
 }
 
 // 진행 중인 재발급 요청입니다. 여러 요청이 동시에 401을 받아도 재발급은 한 번만 보냅니다.
-let refreshPromise: Promise<boolean> | null = null;
+const AUTH_COOKIE_LOCK = "monokeys:auth-cookies";
+export const AUTH_SESSION_STORAGE_KEY = "monokeys:auth-session";
+let localSessionRevision = "";
+let localCookieQueue: Promise<unknown> = Promise.resolve();
+let pendingRefresh: { revision: string; promise: Promise<boolean> } | null = null;
 
-// Refresh Token 쿠키로 새 Access Token을 발급받습니다. 성공하면 true를 반환합니다.
-function refreshAccessToken(): Promise<boolean> {
-  if (!refreshPromise) {
-    // 재발급도 POST라서 CSRF 헤더가 필요합니다.
-    const sendRefresh = async () =>
-      fetchWithTimeout("/api/auth/refresh", {
-        method: "POST",
-        credentials: "include",
-        headers: await csrfHeaders("POST"),
-      });
-    refreshPromise = sendRefresh()
-      // CSRF 토큰 문제로 막히면 토큰을 새로 받아 한 번만 다시 보냅니다.
-      .then(async (res) => ((await isCsrfError(res)) && (await renewCsrfToken()) ? sendRefresh() : res))
-      .then((res) => res.ok)
-      .catch(() => false)
-      .finally(() => {
-        refreshPromise = null;
-      });
+function readSessionRevision() {
+  if (!window.navigator?.locks) return localSessionRevision;
+  try {
+    return window.localStorage.getItem(AUTH_SESSION_STORAGE_KEY) ?? localSessionRevision;
+  } catch {
+    return localSessionRevision;
   }
-  return refreshPromise;
+}
+
+function writeSessionRevision(revision: string) {
+  localSessionRevision = revision;
+  if (!window.navigator?.locks) return;
+  try {
+    // 브라우저 탭 간 순서만 공유한다. 토큰이나 회원 정보는 저장하지 않는다.
+    window.localStorage.setItem(AUTH_SESSION_STORAGE_KEY, revision);
+  } catch {}
+}
+
+function withAuthCookieLock<T>(operation: () => Promise<T>): Promise<T> {
+  const locks = window.navigator?.locks;
+  if (locks) return locks.request(AUTH_COOKIE_LOCK, operation);
+  const next = localCookieQueue.then(operation);
+  localCookieQueue = next.catch(() => {});
+  return next;
+}
+
+function assertSessionRevision(revision: string | undefined) {
+  if (revision !== undefined && revision !== readSessionRevision()) {
+    throw new DOMException("로그인 세션이 변경되었습니다.", "AbortError");
+  }
+}
+
+// Refresh Token 쿠키로 새 Access Token을 발급받고 필요하면 CSRF 토큰만 갱신해 한 번 재시도한다.
+async function sendAccessTokenRefresh(): Promise<boolean> {
+  const send = async () => fetchWithTimeout("/api/auth/refresh", {
+    method: "POST",
+    credentials: "include",
+    headers: await csrfHeaders("POST"),
+  });
+  try {
+    const response = await send();
+    return (await isCsrfError(response)) && (await renewCsrfToken()) ? (await send()).ok : response.ok;
+  } catch {
+    return false;
+  }
+}
+
+function refreshAccessToken(revision: string): Promise<boolean> {
+  if (pendingRefresh?.revision === revision) return pendingRefresh.promise;
+  const promise = withAuthCookieLock(async () => (
+    revision === readSessionRevision() ? sendAccessTokenRefresh() : false
+  )).finally(() => {
+    if (pendingRefresh?.promise === promise) pendingRefresh = null;
+  });
+  pendingRefresh = { revision, promise };
+  return promise;
 }
 
 // 브라우저에서 보낸 요청이고 재발급 제외 경로가 아닐 때만 재발급을 시도합니다.
@@ -189,22 +229,80 @@ export async function apiRequest<T>(
   init: RequestInit = {},
   expectedStatus?: number,
 ): Promise<T> {
+  const browser = typeof window !== "undefined";
+  if (!browser) return sendApiRequest(path, init, expectedStatus);
+
+  const pathname = path.split("?")[0];
+  const method = (init.method ?? "GET").toUpperCase();
+  const login = pathname === "/api/auth/login" && method === "POST";
+  const changesCookies = login
+    || (pathname === "/api/auth/logout" && method === "POST")
+    || (pathname === "/api/users/me" && method === "DELETE")
+    || (pathname === "/api/users/me/password" && method === "PATCH");
+  const revision = readSessionRevision();
+
+  if (changesCookies) {
+    return withAuthCookieLock(async () => {
+      init.signal?.throwIfAborted();
+      if (!login) assertSessionRevision(revision);
+      // 기존 재발급의 쿠키 처리가 끝난 뒤 새 인증 응답을 받는다.
+      const transition = `${Date.now()}-${Math.random()}`;
+      writeSessionRevision(`changing:${transition}`);
+      try {
+        return await sendApiRequest(path, init, expectedStatus, undefined, true);
+      } finally {
+        if (readSessionRevision() === `changing:${transition}`) writeSessionRevision(transition);
+      }
+    });
+  }
+
+  if (pathname === "/api/auth/me" && method === "GET") {
+    return withAuthCookieLock(() => {
+      const current = readSessionRevision();
+      // 인증 전환 중 탭이 닫혔다면 잠금을 넘겨받은 다음 남은 전환 표시를 정리한다.
+      if (current.startsWith("changing:")) writeSessionRevision(current.slice("changing:".length));
+      return sendApiRequest(path, init, expectedStatus, readSessionRevision(), true);
+    });
+  }
+  const sessionBound = canRefresh(path)
+    && !pathname.startsWith("/api/products")
+    && !pathname.startsWith("/api/categories");
+  return sendApiRequest(path, init, expectedStatus, sessionBound ? revision : undefined);
+}
+
+async function sendApiRequest<T>(
+  path: string,
+  init: RequestInit,
+  expectedStatus: number | undefined,
+  revision?: string,
+  hasCookieLock = false,
+): Promise<T> {
   // 같은 요청을 재발급 후 한 번 더 보낼 수 있도록 요청 부분을 함수로 분리합니다.
   // POST·PUT·PATCH·DELETE에는 CSRF 토큰 헤더를 붙입니다.
-  const send = async () =>
-    fetchWithTimeout(path, {
+  const send = async () => {
+    init.signal?.throwIfAborted();
+    const csrf = await csrfHeaders(init.method);
+    // CSRF 토큰을 받는 동안 화면이나 회원 세션이 바뀌었으면 원래 요청을 보내지 않는다.
+    init.signal?.throwIfAborted();
+    assertSessionRevision(revision);
+    if (revision?.startsWith("changing:") && !hasCookieLock) {
+      throw new DOMException("로그인 세션이 변경 중입니다.", "AbortError");
+    }
+    return fetchWithTimeout(path, {
       cache: "no-store",
       ...init,
       credentials: "include",
       headers: {
         Accept: "application/json",
         ...(init.body ? { "Content-Type": "application/json" } : {}),
-        ...(await csrfHeaders(init.method)),
+        ...csrf,
         ...init.headers,
       },
     });
+  };
 
   let response = await send();
+  assertSessionRevision(revision);
 
   // 본문이 없거나 문자열일 때만 다시 보낼 수 있습니다. (스트림 등은 첫 전송에서 소진됨)
   const canResend = init.body == null || typeof init.body === "string";
@@ -212,16 +310,26 @@ export async function apiRequest<T>(
   // CSRF 토큰이 없거나 서버 쿠키와 달라 403(CSRF_TOKEN_INVALID)이면 토큰을 새로 받아 한 번만 다시 보냅니다.
   // (새로고침 없이 오래 머문 경우, 쿠키가 지워진 경우 등) 다시 보내도 실패하면 아래에서 기존과 같이 오류를 던집니다.
   // 401 재발급보다 먼저 확인합니다. 서버는 CSRF 검사를 로그인 검사보다 먼저 하기 때문입니다.
-  if (canResend && (await isCsrfError(response)) && (await renewCsrfToken())) {
-    response = await send();
+  if (canResend && (await isCsrfError(response))) {
+    init.signal?.throwIfAborted();
+    const retry = async () => {
+      assertSessionRevision(revision);
+      return (await renewCsrfToken()) ? send() : response;
+    };
+    response = revision !== undefined && !hasCookieLock ? await withAuthCookieLock(retry) : await retry();
   }
 
   // Access Token 만료로 401이면 재발급 후 원래 요청을 한 번만 다시 보냅니다.
   // 재발급에 실패하면 다시 보내지 않고, 아래에서 기존과 같이 401 오류를 던집니다.
+  init.signal?.throwIfAborted();
+  assertSessionRevision(revision);
   if (response.status === 401 && canRefresh(path) && canResend) {
-    const refreshed = await refreshAccessToken();
-    if (refreshed) response = await send();
+    const refreshed = hasCookieLock
+      ? await sendAccessTokenRefresh()
+      : await refreshAccessToken(revision ?? readSessionRevision());
+    if (refreshed) response = hasCookieLock ? await send() : await withAuthCookieLock(send);
   }
+  assertSessionRevision(revision);
 
   if (!response.ok) {
     let detail = "";
@@ -247,6 +355,7 @@ export async function apiRequest<T>(
     } catch {
       // 서버가 비어 있거나 JSON이 아닌 오류 응답을 보낼 수 있습니다.
     }
+    assertSessionRevision(revision);
     throw new ApiRequestError(
       detail || `API request failed (${response.status})`,
       response.status,
@@ -264,5 +373,7 @@ export async function apiRequest<T>(
     );
   }
   if (response.status === 204) return undefined as T;
-  return (await response.json()) as T;
+  const data = (await response.json()) as T;
+  assertSessionRevision(revision);
+  return data;
 }

@@ -24,7 +24,8 @@ import {
 } from "@/features/auth/login-prompt";
 import { useCart } from "@/features/cart/cart-provider";
 import { AuthCheckingContext, WithdrawalSessionContext } from "@/features/user/withdrawal-session";
-import { ApiRequestError } from "@/lib/api-client";
+import { WishlistProvider } from "@/features/wishlist/wishlist-provider";
+import { ApiRequestError, AUTH_SESSION_STORAGE_KEY } from "@/lib/api-client";
 import { ProductCartContext } from "@/features/cart/components/CartContext";
 import { ProductType } from "@/features/cart/interface/Product";
 
@@ -61,23 +62,38 @@ export function StoreShell({ children }: { children: ReactNode }) {
   });
   const [navVisible, setNavVisible] = useState(true);
 
-  // 화면이 처음 열릴 때(새로고침 포함) 쿠키로 로그인 상태를 복구한다
+  // 현재 쿠키로 회원을 확인하고 다른 탭에서 인증이 바뀌면 이전 화면 상태를 비운다.
   useEffect(() => {
-    let ignore = false;
-    getCurrentUser()
-      .then(({ user }) => {
-        if (!ignore) { setAuthUser(user); setSessionVersion(v => v + 1); }
-      })
-      .catch(() => {
-        if (!ignore) setAuthUser(null);
-      })
-      .finally(() => {
-        if (!ignore) setAuthChecking(false);
-      });
-    return () => {
-      ignore = true;
+    let revision = 0;
+    const checkSession = async (syncCart = false) => {
+      const current = ++revision;
+      try {
+        const { user } = await getCurrentUser();
+        if (current !== revision) return;
+        setAuthUser(user);
+        setSessionVersion(v => v + 1);
+        if (syncCart && user) void refreshCart();
+      } catch {
+        if (current === revision) setAuthUser(null);
+      } finally {
+        if (current === revision) setAuthChecking(false);
+      }
     };
-  }, []);
+    const onSessionChange = (event: StorageEvent) => {
+      if (event.key !== AUTH_SESSION_STORAGE_KEY || !event.newValue?.startsWith("changing:")) return;
+      setAuthChecking(true);
+      setAuthUser(null);
+      setProducts([]);
+      closeCart();
+      void checkSession(true);
+    };
+    window.addEventListener("storage", onSessionChange);
+    void checkSession();
+    return () => {
+      revision++;
+      window.removeEventListener("storage", onSessionChange);
+    };
+  }, [closeCart, refreshCart, setProducts]);
 
   useEffect(() => {
     setNavVisible(true);
@@ -259,7 +275,8 @@ export function StoreShell({ children }: { children: ReactNode }) {
       <main className="min-h-screen pt-[123px] md:pt-[150px]">
         <AuthCheckingContext.Provider value={authChecking}>
           <WithdrawalSessionContext.Provider value={withdrawalSessionValue}>
-            {children}
+            {/* 메인, 상품 화면, 마이페이지가 같은 회원 세션의 찜 상태를 공유한다. */}
+            <WishlistProvider>{children}</WishlistProvider>
           </WithdrawalSessionContext.Provider>
         </AuthCheckingContext.Provider>
       </main>

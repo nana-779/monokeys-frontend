@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { CloseIcon, MinusIcon, PlusIcon } from "@/components/icons";
@@ -82,6 +82,10 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
 
   // 수량
   const [quantity, setQuantity] = useState(1);
+  // 장바구니 담기 요청 중인지 ("담는 중..." 표시·버튼 잠금용)
+  const [adding, setAdding] = useState(false);
+  // 연타 차단용: state는 다음 화면 갱신 때 바뀌어 아주 빠른 두 번째 클릭을 못 막으므로, 즉시 바뀌는 ref로 막음
+  const addingRef = useRef(false);
 
   // 품절 상태
   const isSoldOut = isProductSoldOut(product);
@@ -99,24 +103,32 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
     setQuantity((prev) => prev + 1);
   };
 
-  // 장바구니 담기
-  const handleAddToCart = () => {
+  // 장바구니 담기: 요청 중에는 다시 누를 수 없고, 끝나면(성공·실패 모두) 버튼을 원래대로 되돌림
+  const handleAddToCart = async () => {
+    if (addingRef.current) return;
     if (isSoldOut) {
       alert("현재 품절되어 장바구니에 담을 수 없습니다.");
       return;
     }
 
-    addItem({
-      productId: String(product.id),
-      slug: product.slug,
-      name: product.name,
-      image: currentImage?.url ?? undefined,
-      unitPrice,
-      shippingFee: product.shippingFee,
-      quantity,
-      stockQuantity: product.stockQuantity,
-      totalStockQuantity: product.stockQuantity,
-    });
+    addingRef.current = true;
+    setAdding(true);
+    try {
+      await addItem({
+        productId: String(product.id),
+        slug: product.slug,
+        name: product.name,
+        image: currentImage?.url ?? undefined,
+        unitPrice,
+        shippingFee: product.shippingFee,
+        quantity,
+        stockQuantity: product.stockQuantity,
+        totalStockQuantity: product.stockQuantity,
+      });
+    } finally {
+      addingRef.current = false;
+      setAdding(false);
+    }
   };
 
   return (
@@ -295,15 +307,19 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
             <button
               className={`h-14 flex-1 rounded-md px-6 text-sm font-semibold tracking-wide transition ${isSoldOut
                   ? "cursor-not-allowed bg-zinc-200 text-zinc-400"
-                  : "bg-zinc-950 text-white hover:bg-zinc-800 active:scale-[0.99]"
+                  : adding
+                    ? "cursor-wait bg-zinc-700 text-white"
+                    : "bg-zinc-950 text-white hover:bg-zinc-800 active:scale-[0.99]"
                 }`}
-              disabled={isSoldOut}
+              disabled={isSoldOut || adding}
               onClick={handleAddToCart}
               type="button"
             >
               {isSoldOut
                 ? "품절된 상품입니다"
-                : `장바구니 담기 — ${formatPrice(unitPrice * quantity)}`}
+                : adding
+                  ? "담는 중..."
+                  : `장바구니 담기 — ${formatPrice(unitPrice * quantity)}`}
             </button>
           </div>
 

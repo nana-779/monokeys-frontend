@@ -1253,7 +1253,7 @@ export function CustomKeycapEditorView({ product }: CustomKeycapEditorViewProps)
   }
 
   const toolTabClass = (active: boolean) =>
-  `relative rounded-t-[4px] py-2 text-[13px] transition focus-visible:bg-zinc-100 focus-visible:outline-none ${
+  `relative rounded-t-[4px] pt-2.5 pb-1.5 text-[13px] transition focus-visible:bg-zinc-100 focus-visible:outline-none ${
     active
       ? 'font-bold text-[#18181B]'
       : 'font-medium text-[#52525B] hover:text-[#18181B]'

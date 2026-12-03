@@ -1252,6 +1252,13 @@ export function CustomKeycapEditorView({ product }: CustomKeycapEditorViewProps)
     }
   }
 
+  const toolTabClass = (active: boolean) =>
+  `relative pb-3 pt-1 text-[13px] transition focus-visible:-outline-offset-2 ${
+    active
+      ? 'font-bold text-[#18181B]'
+      : 'font-medium text-[#52525B] hover:text-[#18181B]'
+  }` 
+
   return (
     <div className="space-y-12">
       <div className="space-y-5">
@@ -1503,11 +1510,7 @@ export function CustomKeycapEditorView({ product }: CustomKeycapEditorViewProps)
               <div className="flex flex-col">
                 <div className="grid grid-cols-3 border-b border-[#E4E4E7]">
                   <button
-                    className={`relative pb-3 pt-1 text-[13px] transition ${
-                      activeTool === 'image'
-                        ? 'font-bold text-[#18181B]'
-                        : 'font-medium text-[#52525B] hover:text-[#18181B]'
-                    }`}
+                    className={toolTabClass(activeTool === 'image')}
                     onClick={() => {
                       setActiveTool('image')
                       setSelection({ kind: 'image' })
@@ -1520,11 +1523,7 @@ export function CustomKeycapEditorView({ product }: CustomKeycapEditorViewProps)
                     )}
                   </button>
                   <button
-                    className={`relative pb-3 pt-1 text-[13px] transition ${
-                      activeTool === 'text'
-                        ? 'font-bold text-[#18181B]'
-                        : 'font-medium text-[#52525B] hover:text-[#18181B]'
-                    }`}
+                    className={toolTabClass(activeTool === 'text')}
                     onClick={() => {
                       setActiveTool('text')
                       if (activeTextLayer) setSelection({ kind: 'text', id: activeTextLayer.id })
@@ -1537,11 +1536,7 @@ export function CustomKeycapEditorView({ product }: CustomKeycapEditorViewProps)
                     )}
                   </button>
                   <button
-                    className={`relative pb-3 pt-1 text-[13px] transition ${
-                      activeTool === 'background'
-                        ? 'font-bold text-[#18181B]'
-                        : 'font-medium text-[#52525B] hover:text-[#18181B]'
-                    }`}
+                    className={toolTabClass(activeTool === 'background')}
                     onClick={() => setActiveTool('background')}
                     type="button"
                   >

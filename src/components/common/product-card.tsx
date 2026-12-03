@@ -14,7 +14,7 @@ export function ProductCard({
 
   return (
     <Link
-      className={`group flex aspect-[4/5] flex-col overflow-hidden bg-zinc-100 transition ${isSoldOut ? 'opacity-80' : ''}`}
+      className={`group flex aspect-[4/5] flex-col overflow-hidden rounded-xl bg-zinc-100 transition ${isSoldOut ? 'opacity-80' : ''}`}
       href={`/products/${product.id}`}
     >
       <div className="relative min-h-0 flex-1 overflow-hidden">
@@ -28,13 +28,13 @@ export function ProductCard({
             src={image.url}
           />
         ) : (
-          <div className="absolute inset-0 grid place-items-center text-xs tracking-[0.16em] text-zinc-400">
+          <div className="absolute inset-0 grid place-items-center text-xs tracking-[0.14em] text-zinc-400">
             이미지 준비 중
           </div>
         )}
         {isSoldOut && (
-          <span className="absolute right-3 top-3 rounded bg-zinc-950 px-2 py-0.5 text-[10px] font-semibold tracking-wider text-white">
-            SOLD OUT
+          <span className="absolute right-3 top-3 rounded bg-zinc-950 px-2.5 py-0.5 text-[10px] font-semibold tracking-wider text-white">
+            품절
           </span>
         )}
       </div>
@@ -43,7 +43,10 @@ export function ProductCard({
           <h3 className="truncate text-sm font-medium tracking-[-0.025em]" title={product.name}>
             {product.name}
           </h3>
-          <p className="mt-1 text-[11px] text-zinc-400">{product.brand}</p>
+          <p className="mt-1 truncate text-[11px] text-zinc-500">
+            {product.brand}
+            {product.subCategoryName ? ` · ${product.subCategoryName}` : ''}
+          </p>
         </div>
         <span className="shrink-0 text-sm font-medium">{formatPrice(product.basePrice)}</span>
       </div>

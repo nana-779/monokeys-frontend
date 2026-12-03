@@ -6,6 +6,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { checkSignupEmail, signUpCustomer } from '@/features/user/api'
 import { loadPostcode, postcodeError } from '@/features/user/postcode'
 import { useSignupEmailVerification } from '@/features/user/use-signup-email-verification'
+import { useAuthChecking, useWithdrawalSession } from '@/features/user/withdrawal-session'
 import { ApiRequestError } from '@/lib/api-client'
 
 // =============================================================================
@@ -86,9 +87,29 @@ function formatCountdown(seconds: number) {
 }
 
 // =============================================================================
-// 회원가입 페이지 메인 컴포넌트
+// 로그인 사용자 접근 차단
+// 로그인한 상태로 주소를 직접 입력해 들어오면 메인 페이지로 보냅니다.
 // =============================================================================
 export default function SignupPage() {
+  const router = useRouter()
+  const session = useWithdrawalSession() // 로그인 상태면 사용자 정보, 아니면 null
+  const authChecking = useAuthChecking() // 새로고침 직후 로그인 상태를 확인하는 중이면 true
+
+  useEffect(() => {
+    // replace: 방문 기록에서 /signup을 메인으로 바꿔, 뒤로 가기로 회원가입 페이지에 돌아오지 않게 합니다.
+    if (session) router.replace('/')
+  }, [session, router])
+
+  // 확인이 끝나기 전이나 이동하는 동안에는 가입 폼이 잠깐 보였다 사라지지 않도록 아무것도 그리지 않습니다.
+  if (authChecking || session) return null
+
+  return <SignupForm />
+}
+
+// =============================================================================
+// 회원가입 페이지 메인 컴포넌트
+// =============================================================================
+function SignupForm() {
   const router = useRouter()
 
   // ---------------------------------------------------------------------------

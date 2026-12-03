@@ -6,6 +6,8 @@ import { CloseIcon, MinusIcon, PlusIcon } from "@/components/icons";
 import { useCart } from "@/features/cart/cart-provider";
 import { CustomKeycapEditorView } from "@/features/products/custom-keycap-editor-view";
 import { ProductDetailStory } from "@/features/products/product-detail-story";
+import { WishlistButton } from "@/features/wishlist/wishlist-button";
+import { getWishlistProductId } from "@/features/wishlist/wishlist-store";
 import {
   formatPrice,
   isProductSoldOut,
@@ -27,6 +29,7 @@ export function ProductDetailView({ product }: ProductDetailViewProps) {
 
 function StandardProductDetailView({ product }: ProductDetailViewProps) {
   const { addItem } = useCart();
+  const wishlistProductId = getWishlistProductId(product);
 
   // 갤러리 이미지 세트 (images 우선, 비어 있을 경우 galleryImages fallback)
   const rawImages = product.images.length
@@ -214,9 +217,12 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
             {product.brand} / {product.category.replace("-", " ")}
             {product.subCategoryName ? ` · ${product.subCategoryName}` : ""}
           </p>
-          <h1 className="mt-5 text-5xl font-medium leading-none tracking-[-0.06em]">
-            {product.name}
-          </h1>
+          <div className="mt-5 flex items-center gap-2">
+            {wishlistProductId !== null && <WishlistButton productId={wishlistProductId} productName={product.name} />}
+            <h1 className="min-w-0 break-words text-5xl font-medium leading-none tracking-[-0.06em]">
+              {product.name}
+            </h1>
+          </div>
 
           <div className="mt-6 flex items-baseline gap-3">
             <p className="text-2xl font-medium">{formatPrice(unitPrice)}</p>

@@ -6,11 +6,10 @@ import { getCurrentUser } from '@/features/auth/api'
 import { MyPageMenuSkeleton } from '@/features/user/account-skeletons'
 import { useAuthChecking, useWithdrawalSession } from '@/features/user/withdrawal-session'
 
-// 메뉴용 페이지가 없는 항목은 주소를 비워 두고 같은 크기의 비활성 박스로 표시합니다.
-const accountMenus: Array<{ label: string; href?: string }> = [
+const accountMenus = [
   { label: '회원 정보 수정', href: '/mypage/profile' },
   { label: '주문 내역', href: '/mypage/orders' },
-  { label: '위시리스트' },
+  { label: '위시리스트', href: '/mypage/wishlist' },
   { label: '나의 리뷰', href: '/mypage/reviews' },
   { label: '회원 탈퇴', href: '/user/delete-account' },
 ]
@@ -36,14 +35,10 @@ export default function MyPage() {
           </p>
           <nav aria-label="마이페이지 메뉴" className="grid gap-4">
             {/* 각 링크를 같은 크기의 독립된 박스로 표시하고, 밑줄은 글자에 마우스를 올리거나 키보드로 링크에 접근할 때 표시합니다. */}
-            {accountMenus.map(({ href, label }) => href ? (
+            {accountMenus.map(({ href, label }) => (
               <Link key={label} href={href} className={`group ${menuItemClass}`}>
                 <span className="underline-offset-4 hover:underline group-focus-visible:underline">{label}</span>
               </Link>
-            ) : (
-              <button key={label} type="button" disabled className={`${menuItemClass} cursor-not-allowed text-zinc-500`}>
-                {label}
-              </button>
             ))}
           </nav>
         </>

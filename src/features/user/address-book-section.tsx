@@ -18,11 +18,11 @@ const cardClass = 'space-y-5 rounded-xl border border-zinc-200 bg-white p-6 shad
 const inputClass =
   'mt-2 h-12 w-full rounded-md border border-zinc-300 bg-white px-4 text-sm outline-none transition placeholder:text-zinc-400 focus:border-zinc-950 focus:ring-2 focus:ring-zinc-950/5'
 const primaryButton =
-  'h-11 cursor-pointer rounded-md bg-zinc-950 px-4 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50'
+  'h-11 rounded-md bg-zinc-950 px-4 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50'
 const outlineButton =
-  'h-12 shrink-0 cursor-pointer rounded-md border border-zinc-300 px-4 text-sm font-medium transition hover:border-zinc-950 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60'
+  'h-12 shrink-0 rounded-md border border-zinc-300 px-4 text-sm font-medium transition hover:border-zinc-950 hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-60'
 const smallButton =
-  'cursor-pointer rounded-md border border-zinc-300 px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-950 hover:text-zinc-950 disabled:cursor-not-allowed disabled:opacity-40'
+  'rounded-md border border-zinc-300 px-2.5 py-1.5 text-xs font-medium text-zinc-700 transition hover:border-zinc-950 hover:text-zinc-950 disabled:cursor-not-allowed disabled:opacity-40'
 const dialogClass =
   'm-auto w-[min(92%,480px)] rounded-xl border border-zinc-200 bg-white p-6 shadow-xl backdrop:bg-black/50'
 
@@ -328,7 +328,7 @@ export function AddressBookSection() {
           </div>
           {formMode === 'closed' && addresses.length < 10 && (
             <button
-              className="h-10 cursor-pointer rounded-md border border-zinc-950 px-3.5 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-950 hover:text-white"
+              className="h-10 rounded-md border border-zinc-950 px-3.5 text-xs font-semibold text-zinc-950 transition hover:bg-zinc-950 hover:text-white"
               onClick={openCreateForm}
               type="button"
             >
@@ -359,7 +359,7 @@ export function AddressBookSection() {
                 {formMode === 'create' ? '새 배송지 추가' : '배송지 수정'}
               </h3>
               <button
-                className="cursor-pointer text-xs text-zinc-500 underline underline-offset-4 hover:text-zinc-950"
+                className="text-xs text-zinc-500 underline underline-offset-4 hover:text-zinc-950"
                 onClick={cancelForm}
                 type="button"
               >
@@ -390,7 +390,7 @@ export function AddressBookSection() {
               <div className="flex items-center justify-between gap-2">
                 <span className="text-xs font-medium text-zinc-600">수령인 정보</span>
                 <button
-                  className="cursor-pointer rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:border-zinc-950 hover:text-zinc-950"
+                  className="rounded-md border border-zinc-300 bg-white px-2.5 py-1 text-xs font-medium text-zinc-700 transition hover:border-zinc-950 hover:text-zinc-950"
                   onClick={() => void applyMyContact()}
                   type="button"
                 >
@@ -484,10 +484,10 @@ export function AddressBookSection() {
             </fieldset>
 
             {(!isEditing || !editingTarget?.isDefault) && (
-              <label className="inline-flex cursor-pointer items-center gap-2 text-sm text-zinc-700">
+              <label className="inline-flex items-center gap-2 text-sm text-zinc-700">
                 <input
                   checked={draft.isDefault}
-                  className="h-4 w-4 cursor-pointer rounded border-zinc-300 accent-zinc-950"
+                  className="h-4 w-4 rounded border-zinc-300 accent-zinc-950"
                   disabled={addresses.length === 0}
                   onChange={(e) => setDraft((prev) => ({ ...prev, isDefault: e.target.checked }))}
                   type="checkbox"

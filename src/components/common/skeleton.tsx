@@ -64,8 +64,8 @@ export function HomePageSkeleton() {
         <div className="mx-auto w-[min(80%,1440px)] max-lg:w-[92%]">
           <Skeleton className="mb-3 h-3 w-40 rounded" />
           <Skeleton className="mb-12 h-10 w-60 rounded" tone="strong" />
-          <div className="grid grid-cols-3 gap-5 max-md:grid-cols-1">
-            {[0, 1, 2].map((idx) => (
+          <div className="grid grid-cols-4 gap-5 max-lg:grid-cols-2 max-sm:grid-cols-1">
+            {[0, 1, 2, 3].map((idx) => (
               <div
                 className="flex aspect-4/5 flex-col justify-between rounded-xl bg-white p-7 shadow-[0_16px_40px_rgba(0,0,0,0.035)]"
                 key={idx}

@@ -832,13 +832,20 @@ export default function CustomBuilderPage() {
                           key={label}
                         >
                           <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-zinc-100">
-                            <Image
-                              alt={item.name}
-                              className="object-cover"
-                              fill
-                              sizes="80px"
-                              src={item.thumbnailUrl}
-                            />
+                            {item.thumbnailUrl ? (
+                                <Image
+                                  alt={item.name}
+                                  className="object-cover transition duration-300 group-hover:scale-105"
+                                  fill
+                                  sizes="(max-width: 768px) 100vw, 30vw"
+                                  src={item.thumbnailUrl}
+                                />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center text-xs text-zinc-400">
+                                  이미지 없음
+                                </div>
+                              )
+                            }
                           </div>
                           <div className="min-w-0 flex-1">
                             <span className="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">
@@ -861,7 +868,7 @@ export default function CustomBuilderPage() {
                     {/* 공임비 및 총액 계산 영역 */}
                     <div className="mt-8 rounded-xl border border-zinc-200 bg-zinc-100/60 p-6">
                       <div className="flex items-center justify-between border-b border-zinc-200 pb-4">
-                        <label className="flex cursor-pointer items-center gap-3 text-sm font-medium text-zinc-800">
+                        <label className="flex items-center gap-3 text-sm font-medium text-zinc-800">
                           <input
                             checked={includeAssembly}
                             className="h-4 w-4 rounded border-zinc-300 text-zinc-950 focus:ring-zinc-950"
@@ -1012,13 +1019,19 @@ export default function CustomBuilderPage() {
                         type="button"
                       >
                         <div className="relative aspect-video w-full overflow-hidden bg-zinc-100">
-                          <Image
-                            alt={item.name}
-                            className="object-cover transition duration-300 group-hover:scale-105"
-                            fill
-                            sizes="(max-width: 768px) 100vw, 30vw"
-                            src={item.thumbnailUrl}
-                          />
+                          {item.thumbnailUrl ? (
+                            <Image
+                              alt={item.name}
+                              className="object-cover transition duration-300 group-hover:scale-105"
+                              fill
+                              sizes="(max-width: 768px) 100vw, 30vw"
+                              src={item.thumbnailUrl}
+                            />
+                          ) : (
+                            <div className="flex h-full w-full items-center justify-center text-xs text-zinc-400">
+                              이미지 없음
+                            </div>
+                          )}
                           {isSelected && (
                             <div className="absolute inset-0 flex items-center justify-center bg-zinc-950/40">
                               <span className="rounded-full bg-white px-3 py-1 text-xs font-bold text-zinc-950">
@@ -1092,7 +1105,7 @@ export default function CustomBuilderPage() {
 
                   {/* 공임비 옵션 */}
                   <div className="border-t border-zinc-200 pt-4">
-                    <label className="flex cursor-pointer items-center justify-between text-xs font-medium text-zinc-700">
+                    <label className="flex items-center justify-between text-xs font-medium text-zinc-700">
                       <span className="flex items-center gap-2">
                         <input
                           checked={includeAssembly}

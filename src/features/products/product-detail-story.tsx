@@ -1,10 +1,16 @@
 "use client";
 
 import Image from "next/image";
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import {
+  formatLayoutLabel,
+  getProductCompatibilityGuide,
+  getProductDetailSpecs,
+  isBareboneProduct,
+  isSolderPcbProduct,
+} from "@/features/products/product-specs";
 import { ProductReviewSection } from "@/features/reviews/product-review-section";
-import type { StoreMedia, StoreProduct } from "@/lib/store-shared";
+import type { StoreProduct } from "@/lib/store-shared";
 
 interface FeatureHighlight {
   badge: string;
@@ -57,9 +63,9 @@ function getCategoryStory(product: StoreProduct): {
 
   if (product.category === "pcb") {
     const isWireless = Boolean(product.isWireless) || sub.includes("무선");
-    const isSolder =
-      product.categoryId === "pcb-solder" || sub.includes("솔더링");
-    const isBarebone = Boolean(product.categoryId?.startsWith("kb-"));
+    const isSolder = isSolderPcbProduct(product);
+    const isBarebone = isBareboneProduct(product);
+    const layoutText = formatLayoutLabel(product) || "표준 배열";
 
     return {
       eyebrow: isBarebone ? "BAREBONE KIT" : "PCB ENGINEERING",
@@ -83,24 +89,28 @@ function getCategoryStory(product: StoreProduct): {
             : "납땜 없는 핫스왑 소켓",
           detail: isSolder
             ? "원하는 위치에 스위치를 직접 납땜하여 유격 없는 완벽한 일체감과 다양한 스플릿 배열 커스텀이 가능합니다."
-            : "카일/게이트론 정품 핫스왑 소켓이 사전 실장되어 납땜 없이 스위치를 손쉽게 꽂고 교체할 수 있습니다.",
+            : "정품 핫스왑 소켓이 사전 실장되어 납땜 없이 스위치를 손쉽게 꽂고 교체할 수 있습니다.",
         },
         {
           badge: "03 · COMPATIBILITY",
-          title: `${product.supportPins?.join("/") || "3/5"}핀 스위치 호환 & QMK/VIA`,
-          detail: `3핀·5핀 체리식 기계식 스위치를 폭넓게 지원하며, ${product.layout ? `${product.layout}% 배열` : "표준"} 하우징과 완벽히 호환됩니다.`,
+          title: isBarebone
+            ? `${product.supportPins?.join("/") || "3/5"}핀 스위치 & 키캡 호환`
+            : `${product.supportPins?.join("/") || "3/5"}핀 스위치 호환 & QMK/VIA`,
+          detail: isBarebone
+            ? `3핀·5핀 체리식 기계식 스위치 및 표준 십자(+) 스템 키캡과 호환되는 ${layoutText} 베어본 키트입니다.`
+            : `3핀·5핀 체리식 기계식 스위치를 폭넓게 지원하며, ${layoutText} 하우징과 완벽히 호환됩니다.`,
         },
       ],
       packageContents: isBarebone
         ? [
             `${product.name} 베어본 본체 (하우징 + PCB + 보강판)`,
             "스테빌라이저 기본 장착",
-            "USB-C 파라코드 케이블 및 스위치/키캡 풀러",
+            "USB-C 케이블 및 스위치/키캡 풀러",
           ]
         : [
             `${product.name} 기판 본체 (사전 검수 완료)`,
             "정전기 방지 실드 패키지",
-            "초기 불량 테스트 체크리스트",
+            "초기 입력 테스트 체크리스트",
           ],
     };
   }
@@ -131,15 +141,15 @@ function getCategoryStory(product: StoreProduct): {
         },
         {
           badge: "03 · PACKAGE",
-          title: "90개입 넉넉한 풀 구성",
+          title: "핀 손상 방지 전용 패키징",
           detail:
-            "65%, 75%, 텐키리스(87키) 키보드 1대를 여유롭게 채우고 스페어 스위치까지 확보할 수 있는 90개입 패키지입니다.",
+            "배송 중 스위치 다리가 휘지 않도록 전용 컨테이너에 안전하게 담아 출고되며, 커스텀 키보드 1대 구성에 맞춰 사용할 수 있습니다.",
         },
       ],
       packageContents: [
-        `${product.name} (90개입 1세트)`,
+        `${product.name} 스위치 패키지`,
         "핀 휨 방지 전용 보관 컨테이너",
-        "체리식(+) 십자 스템 호환",
+        "기본 검수 및 안전 완충 포장",
       ],
     };
   }
@@ -190,6 +200,8 @@ export function ProductDetailStory({
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
   const sectionsRef = useRef<HTMLDivElement>(null);
   const story = getCategoryStory(product);
+  const detailSpecs = getProductDetailSpecs(product);
+  const compatibilityGuide = getProductCompatibilityGuide(product);
   const extraImages =
     galleryImages.length > 1 ? galleryImages.slice(1) : galleryImages;
 
@@ -253,7 +265,7 @@ export function ProductDetailStory({
           <button
             aria-current={activeSectionId === tab.id ? "location" : undefined}
             aria-label={tab.label}
-            className="group relative flex min-h-9 items-center justify-center rounded-full text-xs font-semibold tracking-wider text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 lg:justify-start lg:px-4 lg:py-2 lg:text-left"
+            className="group relative flex min-h-9 items-center justify-center rounded-full text-xs font-semibold tracking-wider text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-950 lg:justify-start lg:px-4 lg:py-2 lg:text-left"
             key={tab.id}
             onClick={() => scrollToSection(tab.id)}
             type="button"
@@ -321,7 +333,7 @@ export function ProductDetailStory({
                 </h2>
               </div>
               <span className="text-xs text-zinc-400">
-                총 {extraImages.length} 컷
+                {extraImages.length}컷 상세 보기
               </span>
             </div>
 
@@ -349,48 +361,99 @@ export function ProductDetailStory({
         )}
 
         {/* 03. 상세 스펙 & 구성품 & 호환성 가이드 */}
-        <section className="mt-24 scroll-mt-40" id="detail-specs">
-          <div className="grid grid-cols-2 gap-8 max-lg:grid-cols-1">
-            <div className="rounded-2xl border border-zinc-200 p-8">
+        <section className="mt-24 scroll-mt-40 space-y-6" id="detail-specs">
+          <div className="flex items-end justify-between border-b border-zinc-200 pb-4">
+            <div>
               <p className="text-xs font-semibold tracking-[0.2em] text-zinc-400">
-                IN THE BOX
+                SPECIFICATIONS &amp; COMPATIBILITY
               </p>
-              <h3 className="mt-2 text-xl font-medium tracking-[-0.03em]">
-                기본 패키지 구성품
-              </h3>
-              <ul className="mt-6 space-y-3 text-sm text-zinc-700">
-                {story.packageContents.map((content) => (
-                  <li className="flex items-center gap-3" key={content}>
-                    <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-[10px] font-bold text-white">
-                      ✓
-                    </span>
-                    <span>{content}</span>
-                  </li>
-                ))}
-              </ul>
+              <h2 className="mt-1.5 text-2xl font-medium tracking-[-0.03em] text-zinc-950">
+                상세 스펙 &amp; 호환성 안내
+              </h2>
             </div>
+          </div>
 
-            <div className="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-zinc-950 p-8 text-white">
+          <div className="grid grid-cols-2 gap-8 max-lg:grid-cols-1">
+            <div className="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-8">
               <div>
                 <p className="text-xs font-semibold tracking-[0.2em] text-zinc-400">
-                  CUSTOM BUILDER GUIDE
+                  PRODUCT SPECS
                 </p>
-                <h3 className="mt-2 text-xl font-medium tracking-[-0.03em]">
-                  다른 부품과의 호환성이 고민되시나요?
+                <h3 className="mt-2 text-xl font-medium tracking-[-0.03em] text-zinc-950">
+                  제품 주요 사양
                 </h3>
-                <p className="mt-3 text-sm leading-6 text-zinc-300">
-                  MONO / STUDIO 커스텀 빌더를 이용하시면 하우징 배열, PCB 핀
-                  규격, 스위치 호환성을 자동으로 검증하여 실패 없는 나만의
-                  키보드를 조합할 수 있습니다.
-                </p>
+                <dl className="mt-6 divide-y divide-zinc-100 border-y border-zinc-200 text-sm">
+                  {detailSpecs.map((spec) => (
+                    <div
+                      className="flex items-center justify-between gap-4 py-3"
+                      key={spec.label}
+                    >
+                      <dt className="shrink-0 text-zinc-500">{spec.label}</dt>
+                      <dd className="text-right font-medium text-zinc-900">
+                        {spec.value}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
               </div>
-              <div className="mt-6">
-                <Link
-                  className="inline-flex items-center gap-2 rounded-full bg-white px-5 py-2.5 text-xs font-semibold tracking-wider text-zinc-950 transition hover:bg-zinc-200"
-                  href="/custom"
-                >
-                  커스텀 키보드 빌더로 호환성 확인하기 →
-                </Link>
+
+              <div className="mt-8 border-t border-zinc-200 pt-6">
+                <p className="text-xs font-semibold tracking-[0.2em] text-zinc-400">
+                  IN THE BOX
+                </p>
+                <h4 className="mt-1.5 text-base font-medium tracking-[-0.02em] text-zinc-950">
+                  기본 패키지 구성품
+                </h4>
+                <ul className="mt-4 space-y-2.5 text-sm text-zinc-700">
+                  {story.packageContents.map((content) => (
+                    <li className="flex items-center gap-3" key={content}>
+                      <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-zinc-950 text-[10px] font-bold text-white">
+                        ✓
+                      </span>
+                      <span>{content}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            </div>
+
+            <div className="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-zinc-50/70 p-8">
+              <div>
+                <p className="text-xs font-semibold tracking-[0.2em] text-zinc-400">
+                  {compatibilityGuide.eyebrow}
+                </p>
+                <h3 className="mt-2 text-xl font-medium tracking-[-0.03em] text-zinc-950">
+                  {compatibilityGuide.title}
+                </h3>
+                <p className="mt-2.5 text-sm leading-6 text-zinc-600">
+                  {compatibilityGuide.summary}
+                </p>
+
+                <ul className="mt-6 space-y-4">
+                  {compatibilityGuide.rules.map((rule) => (
+                    <li
+                      className="rounded-xl border border-zinc-200/90 bg-white p-4"
+                      key={rule.title}
+                    >
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <span className="text-sm font-semibold text-zinc-950">
+                          {rule.title}
+                        </span>
+                        <span className="rounded-full bg-zinc-100 px-2.5 py-0.5 text-xs font-semibold text-zinc-800">
+                          {rule.status}
+                        </span>
+                      </div>
+                      <p className="mt-2 text-xs leading-5 text-zinc-600">
+                        {rule.detail}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <div className="mt-6 rounded-xl border border-zinc-200 bg-white px-4 py-3 text-xs leading-5 text-zinc-600">
+                <span className="font-semibold text-zinc-900">확인 사항: </span>
+                {compatibilityGuide.caution}
               </div>
             </div>
           </div>

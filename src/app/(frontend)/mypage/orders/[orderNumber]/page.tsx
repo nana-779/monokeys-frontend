@@ -254,7 +254,7 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
                   customKeycap: itemStatus.customKeycap,
                 })
               }
-              className="h-8 cursor-pointer rounded-md bg-zinc-950 px-3 text-xs font-semibold text-white transition hover:bg-zinc-800"
+              className="h-8 rounded-md bg-zinc-950 px-3 text-xs font-semibold text-white transition hover:bg-zinc-800"
             >
               리뷰 작성
             </button>
@@ -273,7 +273,7 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
                 <button
                   type="button"
                   onClick={() => setEditorTarget({ mode: 'edit', review })}
-                  className="cursor-pointer rounded border border-zinc-300 px-2.5 py-1 font-semibold text-zinc-800 hover:bg-zinc-50"
+                  className="rounded border border-zinc-300 px-2.5 py-1 font-semibold text-zinc-800 hover:bg-zinc-50"
                 >
                   수정
                 </button>
@@ -286,7 +286,7 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
                 type="button"
                 disabled={deletingReviewId === review.reviewId}
                 onClick={() => removeItemReview(review)}
-                className="cursor-pointer rounded border border-red-200 px-2.5 py-1 font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
+                className="rounded border border-red-200 px-2.5 py-1 font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
               >
                 삭제
               </button>
@@ -376,7 +376,7 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
                   <button
                     type="button"
                     onClick={() => setReviewAttempt((v) => v + 1)}
-                    className="cursor-pointer font-semibold text-zinc-900 underline"
+                    className="font-semibold text-zinc-900 underline"
                   >
                     다시 조회
                   </button>

@@ -10,7 +10,7 @@ import { ApiRequestError } from '@/lib/api-client'
 const inputClass =
   'mt-2 h-12 w-full rounded-md border border-zinc-300 bg-white px-4 text-sm outline-none transition placeholder:text-zinc-400 focus:border-zinc-950 focus:ring-2 focus:ring-zinc-950/5 read-only:bg-zinc-50'
 const primaryButton =
-  'h-12 w-full cursor-pointer rounded-md bg-zinc-950 px-4 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40'
+  'h-12 w-full rounded-md bg-zinc-950 px-4 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-40'
 const cardClass = 'space-y-5 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-9'
 
 // 회원가입·백엔드와 같은 규칙입니다. 전화번호는 하이픈 없이 010으로 시작하는 숫자 11자리만 저장합니다.

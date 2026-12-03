@@ -1,11 +1,16 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { CloseIcon, MinusIcon, PlusIcon } from "@/components/icons";
 import { useCart } from "@/features/cart/cart-provider";
 import { CustomKeycapEditorView } from "@/features/products/custom-keycap-editor-view";
 import { ProductDetailStory } from "@/features/products/product-detail-story";
+import {
+  getCategoryDisplayName,
+  getProductSummarySpecs,
+} from "@/features/products/product-specs";
 import {
   formatPrice,
   isProductSoldOut,
@@ -48,6 +53,19 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
   const safeImageIndex =
     images.length > 0 ? selectedImageIndex % images.length : 0;
   const currentImage = images[safeImageIndex];
+  const categoryName = getCategoryDisplayName(product);
+  const summarySpecs = getProductSummarySpecs(product);
+
+  useEffect(() => {
+    if (!zoomOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        setZoomOpen(false);
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [zoomOpen]);
 
   const handlePrevImage = () => {
     if (images.length <= 1) return;
@@ -115,6 +133,24 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
 
   return (
     <>
+      <nav
+        aria-label="상품 탐색 경로"
+        className="mb-8 flex flex-wrap items-center gap-2 text-xs text-zinc-500"
+      >
+        <Link className="transition hover:text-zinc-950" href="/products">
+          전체 상품
+        </Link>
+        <span aria-hidden="true">/</span>
+        <Link
+          className="transition hover:text-zinc-950"
+          href={`/products?category=${product.category}`}
+        >
+          {categoryName}
+        </Link>
+        <span aria-hidden="true">/</span>
+        <span className="truncate font-medium text-zinc-900">{product.name}</span>
+      </nav>
+
       <div className="grid grid-cols-[1.25fr_.75fr] gap-16 max-lg:grid-cols-1">
         {/* 좌측: 메인 이미지 & 갤러리 썸네일 */}
         <div>
@@ -137,7 +173,7 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
                 />
               </button>
             ) : (
-              <div className="absolute inset-0 grid place-items-center text-xs tracking-[0.16em] text-zinc-400">
+              <div className="absolute inset-0 grid place-items-center text-xs tracking-[0.14em] text-zinc-400">
                 이미지 준비 중
               </div>
             )}
@@ -186,7 +222,7 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
             {/* 품절 배지 */}
             {isSoldOut && (
               <span className="absolute right-4 top-4 rounded bg-zinc-950 px-3 py-1 text-xs font-semibold tracking-wider text-white">
-                SOLD OUT
+                품절
               </span>
             )}
           </div>
@@ -198,6 +234,8 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
                 const isSelected = safeImageIndex === index;
                 return (
                   <button
+                    aria-label={`${product.name} ${index + 1}번 이미지`}
+                    aria-pressed={isSelected}
                     className={`relative aspect-square overflow-hidden rounded-md bg-zinc-100 transition ${isSelected
                         ? "ring-2 ring-zinc-950 ring-offset-2"
                         : "opacity-70 hover:opacity-100"
@@ -222,19 +260,21 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
 
         {/* 우측: 상품 정보 및 주문 컨트롤 */}
         <div className="lg:sticky lg:top-28 lg:self-start">
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-zinc-500">
-            {product.brand} / {product.category.replace("-", " ")}
+          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-zinc-500">
+            {product.brand} · {categoryName}
             {product.subCategoryName ? ` · ${product.subCategoryName}` : ""}
           </p>
-          <h1 className="mt-5 text-5xl font-medium leading-none tracking-[-0.06em]">
+          <h1 className="mt-4 text-5xl font-medium leading-[1.08] tracking-[-0.05em] max-md:text-3xl">
             {product.name}
           </h1>
 
-          <div className="mt-6 flex items-baseline gap-3">
-            <p className="text-2xl font-medium">{formatPrice(unitPrice)}</p>
+          <div className="mt-5 flex items-baseline gap-3">
+            <p className="text-2xl font-semibold tracking-[-0.02em]">
+              {formatPrice(unitPrice)}
+            </p>
           </div>
 
-          <p className="my-8 border-y border-zinc-200 py-6 text-base leading-7 text-zinc-600">
+          <p className="my-7 border-y border-zinc-200 py-6 text-base leading-7 text-zinc-600">
             {product.description}
           </p>
 
@@ -242,7 +282,7 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
           <div className="flex gap-3">
             <div className="flex h-14 items-center rounded-md border border-zinc-200">
               <button
-                aria-label="Decrease quantity"
+                aria-label="수량 감소"
                 className="h-full px-3 text-zinc-600 hover:text-black disabled:opacity-40"
                 disabled={isSoldOut}
                 onClick={handleDecreaseQuantity}
@@ -254,7 +294,7 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
                 {quantity}
               </span>
               <button
-                aria-label="Increase quantity"
+                aria-label="수량 증가"
                 className="h-full px-3 text-zinc-600 hover:text-black disabled:opacity-40"
                 disabled={isSoldOut}
                 onClick={handleIncreaseQuantity}
@@ -276,7 +316,7 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
               type="button"
             >
               {isSoldOut
-                ? "품절"
+                ? "품절된 상품입니다"
                 : adding
                   ? "담는 중..."
                   : `장바구니 담기 — ${formatPrice(unitPrice * quantity)}`}
@@ -285,65 +325,14 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
 
           {/* 제품 사양 및 상세 정보 */}
           <dl className="mt-10 grid grid-cols-2 gap-y-4 border-t border-zinc-200 pt-7 text-sm">
-            <dt className="text-zinc-500">재고</dt>
-            <dd className="text-right font-medium">
-              {isSoldOut
-                ? "품절"
-                : `${product.stockQuantity}개 남음`}
-            </dd>
-
-            <dt className="text-zinc-500">배송비</dt>
-            <dd className="text-right">
-              {product.shippingFee
-                ? formatPrice(product.shippingFee)
-                : "무료배송"}
-            </dd>
-
-            {product.category === "keycaps" ? (
-              <>
-                <dt className="text-zinc-500">Layout</dt>
-                <dd className="text-right font-medium">
-                  풀배열 공용 (모든 배열 호환)
+            {summarySpecs.map((spec) => (
+              <div className="contents" key={spec.label}>
+                <dt className="text-zinc-500">{spec.label}</dt>
+                <dd className="text-right font-medium text-zinc-900">
+                  {spec.value}
                 </dd>
-              </>
-            ) : product.layout ? (
-              <>
-                <dt className="text-zinc-500">배열</dt>
-                <dd className="text-right font-medium">{product.layout}%</dd>
-              </>
-            ) : null}
-
-            {product.pin && (
-              <>
-                <dt className="text-zinc-500">핀 규격</dt>
-                <dd className="text-right font-medium">{product.pin} 핀</dd>
-              </>
-            )}
-
-            {product.supportPins && product.supportPins.length > 0 && (
-              <>
-                <dt className="text-zinc-500">지원 핀</dt>
-                <dd className="text-right font-medium">
-                  {product.supportPins.join(", ")} 핀
-                </dd>
-              </>
-            )}
-
-            {product.switchType && (
-              <>
-                <dt className="text-zinc-500">스위치 타입</dt>
-                <dd className="text-right font-medium uppercase">
-                  {product.switchType}
-                </dd>
-              </>
-            )}
-
-            {product.material && (
-              <>
-                <dt className="text-zinc-500">소재</dt>
-                <dd className="text-right font-medium">{product.material}</dd>
-              </>
-            )}
+              </div>
+            ))}
           </dl>
         </div>
       </div>

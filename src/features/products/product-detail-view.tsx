@@ -1,12 +1,24 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Image from "next/image";
 import Link from "next/link";
 import { CloseIcon, MinusIcon, PlusIcon } from "@/components/icons";
+import { ProductDetailSkeleton } from "@/components/common/skeleton";
 import { useCart } from "@/features/cart/cart-provider";
-import { CustomKeycapEditorView } from "@/features/products/custom-keycap-editor-view";
 import { ProductDetailStory } from "@/features/products/product-detail-story";
+
+// 일반 상품 상세 진입 시 2,100줄대 커스텀 키캡 캔버스 에디터 번들을 분리해 초기 JS 부담을 줄입니다.
+const CustomKeycapEditorView = dynamic(
+  () =>
+    import("@/features/products/custom-keycap-editor-view").then(
+      (mod) => mod.CustomKeycapEditorView,
+    ),
+  {
+    loading: () => <ProductDetailSkeleton embedded />,
+  },
+);
 import {
   getCategoryDisplayName,
   getProductSummarySpecs,

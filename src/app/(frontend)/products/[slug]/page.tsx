@@ -1,10 +1,67 @@
+import { cache } from 'react'
+import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { BackendErrorState } from '@/components/common/backend-error-state'
 import { getProductById } from '@/features/products/api'
 import { ProductDetailView } from '@/features/products/product-detail-view'
 import { ApiRequestError } from '@/lib/api-client'
-import type { StoreProduct } from '@/lib/store-shared'
+import { formatPrice, mediaFrom, type StoreProduct } from '@/lib/store-shared'
+
+// 같은 서버 렌더링 요청에서 generateMetadata와 페이지 본문이 상품 단건 조회를 1회만 공유합니다.
+const loadProductDetail = cache(async (slug: string): Promise<StoreProduct> => {
+  return await getProductById(slug)
+})
+
+function resolveMetadataImage(product: StoreProduct): string | undefined {
+  const firstMedia = product.images.length ? mediaFrom(product.images[0]) : null
+  return firstMedia?.url || product.galleryImages?.[0] || undefined
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string }>
+}): Promise<Metadata> {
+  const { slug } = await params
+  try {
+    const product = await loadProductDetail(slug)
+    const title = `${product.name} | MONO / KEYS`
+    const trimmedDesc = product.description?.trim()
+    const summaryFallback = [
+      product.brand,
+      product.subCategoryName,
+      formatPrice(product.basePrice),
+    ]
+      .filter(Boolean)
+      .join(' · ')
+    const description = trimmedDesc || summaryFallback
+    const imageUrl = resolveMetadataImage(product)
+
+    return {
+      title,
+      description,
+      openGraph: {
+        title,
+        description,
+        images: imageUrl ? [{ url: imageUrl, alt: product.name }] : undefined,
+      },
+      twitter: imageUrl
+        ? {
+            card: 'summary_large_image',
+            title,
+            description,
+            images: [imageUrl],
+          }
+        : undefined,
+    }
+  } catch (err) {
+    if (err instanceof ApiRequestError && err.status === 404) {
+      return { title: '상품을 찾을 수 없습니다 | MONO / KEYS' }
+    }
+    return { title: '상품 상세 | MONO / KEYS' }
+  }
+}
 
 export default async function ProductDetailPage({ params }: { params: Promise<{ slug: string }> }) {
   const { slug } = await params
@@ -13,7 +70,7 @@ export default async function ProductDetailPage({ params }: { params: Promise<{ 
   let backendError: string | null = null
 
   try {
-    product = await getProductById(slug)
+    product = await loadProductDetail(slug)
   } catch (err) {
     if (err instanceof ApiRequestError && err.status === 404) {
       notFound()

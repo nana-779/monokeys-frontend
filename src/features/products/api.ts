@@ -103,6 +103,22 @@ export async function getPaginatedProducts(
 }
 
 /**
+ * 전체 상품 카탈로그를 페이지 단위로 모두 조회합니다. (커스텀 빌더 서버 선로딩 및 재시도 공용)
+ */
+export async function getAllCatalogProducts(pageSize = 100): Promise<StoreProduct[]> {
+  const firstPage = await getPaginatedProducts({ page: 0, size: pageSize })
+  if (firstPage.totalPages <= 1) {
+    return firstPage.content
+  }
+  const restPages = await Promise.all(
+    Array.from({ length: firstPage.totalPages - 1 }, (_, i) =>
+      getPaginatedProducts({ page: i + 1, size: pageSize }),
+    ),
+  )
+  return [firstPage.content, ...restPages.map((pageRes) => pageRes.content)].flat()
+}
+
+/**
  * 상품 목록 조회 (백엔드 API 직접 호출, 목업 fallback 없음)
  */
 export async function getProducts(

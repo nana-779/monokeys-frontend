@@ -7,10 +7,10 @@ const labels: Record<string, string> = {
   PREPARING: '배송 준비 중',
   SHIPPING: '배송 중',
   DELIVERED: '배송 완료',
-  RETURNED: '반송',
+  RETURNED: '반품 완료',
   PENDING: '결제 대기',
   ORDERED: '주문 완료',
-  CANCELLED: '취소',
+  CANCELLED: '취소 완료',
   REFUNDED: '환불 완료',
   CONFIRMED: '구매 확정',
   FAILED: '결제 실패'

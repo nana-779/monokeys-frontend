@@ -11,7 +11,7 @@ const accountMenus: Array<{ label: string; href?: string }> = [
   { label: '회원 정보 수정', href: '/mypage/profile' },
   { label: '주문 내역', href: '/mypage/orders' },
   { label: '위시리스트' },
-  { label: '나의 리뷰' },
+  { label: '나의 리뷰', href: '/mypage/reviews' },
   { label: '회원 탈퇴', href: '/user/delete-account' },
 ]
 

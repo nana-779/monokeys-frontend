@@ -76,7 +76,7 @@ export function ExpandableReviewContent({ content }: { content: string }) {
         <button
           type="button"
           onClick={() => setExpanded((prev) => !prev)}
-          className="mt-1.5 cursor-pointer text-xs font-semibold text-zinc-500 underline underline-offset-4 hover:text-zinc-900"
+          className="mt-1.5 text-xs font-semibold text-zinc-500 underline underline-offset-4 hover:text-zinc-900"
         >
           {expanded ? '접기' : '더보기'}
         </button>

@@ -188,7 +188,7 @@ export function ReviewEditorModal({
           </div>
           <button
             aria-label="리뷰 작성 창 닫기"
-            className="flex size-8 cursor-pointer items-center justify-center rounded-full text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
+            className="flex size-8 items-center justify-center rounded-full text-zinc-500 transition hover:bg-zinc-100 hover:text-zinc-900"
             onClick={handleCancel}
             type="button"
           >
@@ -276,7 +276,7 @@ export function ReviewEditorModal({
                   />
                   <button
                     aria-label={`첨부 이미지 ${idx + 1} 제거`}
-                    className="absolute right-1 top-1 flex size-5 cursor-pointer items-center justify-center rounded-full bg-zinc-950/80 text-white transition hover:bg-zinc-950"
+                    className="absolute right-1 top-1 flex size-5 items-center justify-center rounded-full bg-zinc-950/80 text-white transition hover:bg-zinc-950"
                     onClick={() => handleRemoveImage(url)}
                     type="button"
                   >
@@ -290,7 +290,7 @@ export function ReviewEditorModal({
                   type="button"
                   disabled={uploading || submitting}
                   onClick={() => fileInputRef.current?.click()}
-                  className="flex size-20 cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-zinc-300 bg-zinc-50 text-xs font-medium text-zinc-500 transition hover:border-zinc-900 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="flex size-20 flex-col items-center justify-center rounded-lg border border-dashed border-zinc-300 bg-zinc-50 text-xs font-medium text-zinc-500 transition hover:border-zinc-900 hover:text-zinc-900 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {uploading ? '업로드중' : '+ 사진 추가'}
                 </button>
@@ -318,14 +318,14 @@ export function ReviewEditorModal({
               type="button"
               disabled={submitting}
               onClick={handleCancel}
-              className="h-10 cursor-pointer rounded-md border border-zinc-300 px-4 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50"
+              className="h-10 rounded-md border border-zinc-300 px-4 text-sm font-medium text-zinc-700 transition hover:bg-zinc-50 disabled:opacity-50"
             >
               취소
             </button>
             <button
               type="submit"
               disabled={uploading || submitting}
-              className="h-10 cursor-pointer rounded-md bg-zinc-950 px-5 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
+              className="h-10 rounded-md bg-zinc-950 px-5 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? '저장 중...' : isEdit ? '수정 완료' : '리뷰 등록'}
             </button>

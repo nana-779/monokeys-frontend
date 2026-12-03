@@ -298,7 +298,7 @@ export function SiteHeader({
     }
   }
 
-  const button_interaction = "cursor-pointer origin-center transition-transform duration-300 hover:scale-[1.08]"
+  const button_interaction = "origin-center transition-transform duration-300 hover:scale-[1.08]"
 
   return (
     <>
@@ -351,7 +351,7 @@ export function SiteHeader({
             aria-controls="mobile-category-menu"
             aria-haspopup="dialog"
             aria-label="카테고리 열기"
-            className="absolute bottom-[18px] -left-2 hidden size-11 items-center justify-center rounded-md hover:bg-zinc-100 focus-visible:outline-2 focus-visible:outline-zinc-900 [@media(max-width:770px)]:inline-flex"
+            className="absolute bottom-[18px] -left-2 hidden size-11 items-center justify-center rounded-md hover:bg-zinc-100 [@media(max-width:770px)]:inline-flex"
             onClick={() => categoryDrawer.current?.showModal()}
             type="button"
           >
@@ -407,7 +407,7 @@ export function SiteHeader({
 
       <dialog
         aria-labelledby="mobile-category-title"
-        className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[min(20rem,85vw)] max-w-none overflow-y-auto bg-white text-zinc-950 shadow-xl backdrop:bg-black/50"
+        className="fixed inset-y-0 left-0 m-0 h-dvh max-h-none w-[min(20rem,85vw)] max-w-none overflow-y-auto overscroll-contain bg-white text-zinc-950 shadow-xl backdrop:bg-black/50"
         id="mobile-category-menu"
         onClick={(event) => {
           if (event.target === event.currentTarget) event.currentTarget.close()
@@ -472,7 +472,7 @@ export function SiteHeader({
 
       {searchOpen && (
         <div
-          className="fixed inset-0 z-[70] overflow-y-auto bg-white/95 px-6 pb-16 pt-[min(14vh,120px)] backdrop-blur"
+          className="fixed inset-0 z-[70] overflow-y-auto overscroll-contain bg-white/95 px-6 pb-16 pt-[min(14vh,120px)] backdrop-blur"
           onClick={(e) => {
             if (e.target === e.currentTarget) closeSearchOverlay()
           }}

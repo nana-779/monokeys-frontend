@@ -106,7 +106,7 @@ export function Cart({ open, onClose }: CartProps) {
             </button>
           </div>
 
-          <div id="Cart-Body" className="w-full overflow-y-auto overflow-x-hidden py-3" style={{ padding: "12px 0" }}>
+          <div id="Cart-Body" className="w-full overflow-y-auto overscroll-contain overflow-x-hidden py-3" style={{ padding: "12px 0" }}>
             {cartLoading ? (
               <CartSkeletonList />
             ) : products.length === 0 ? (
@@ -117,11 +117,11 @@ export function Cart({ open, onClose }: CartProps) {
             ) : (
               <>
                 <div className="mb-2.5 flex w-full items-center justify-between border-b border-zinc-200 pb-2.5">
-                  <label className="inline-flex cursor-pointer select-none items-center gap-2 text-xs font-medium text-zinc-700">
+                  <label className="inline-flex select-none items-center gap-2 text-xs font-medium text-zinc-700">
                     <input
                       aria-label="장바구니 상품 전체 선택"
                       checked={isAllSelected}
-                      className="h-4 w-4 cursor-pointer rounded border-zinc-300 accent-zinc-950"
+                      className="h-4 w-4 rounded border-zinc-300 accent-zinc-950"
                       onChange={(event) => selectAllItems(event.target.checked)}
                       type="checkbox"
                     />
@@ -163,13 +163,13 @@ export function Cart({ open, onClose }: CartProps) {
               <p id="Subtotal">
                 주문 금액
               </p>
-              <p id="Total-Cost">{formatPrice(selectedCost)}</p>
+              <p id="Total-Cost" className="tabular-nums">{formatPrice(selectedCost)}</p>
             </div>
             <button
               id="Cart-Payment-Button"
               className={`transition-all duration-150 ${
                 selectedLineCount > 0 
-                  ? "bg-zinc-800 hover:bg-zinc-950 active:scale-[0.99] cursor-pointer" 
+                  ? "bg-zinc-800 hover:bg-zinc-950 active:scale-[0.99]" 
                   : "bg-zinc-300 text-zinc-500 cursor-not-allowed opacity-60 pointer-events-none"
               }`}
               type="button"
@@ -275,13 +275,13 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
   return (
     <li id="In-Item" className={cardHighlightClass}>
       <label
-        className="flex shrink-0 cursor-pointer items-center pt-0.5"
+        className="flex shrink-0 items-center pt-0.5"
         style={{ order: -1 }}
       >
         <input
           aria-label={`${product.name || "상품"} 선택`}
           checked={checked}
-          className="h-4 w-4 cursor-pointer rounded border-zinc-300 accent-zinc-950"
+          className="h-4 w-4 rounded border-zinc-300 accent-zinc-950"
           onChange={onToggleSelect}
           type="checkbox"
         />
@@ -379,7 +379,7 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
                           {part.name}
                         </span>
                       </div>
-                      <span className="shrink-0 font-medium text-zinc-600">{formatPrice(part.unitPrice)}</span>
+                      <span className="shrink-0 font-medium tabular-nums text-zinc-600">{formatPrice(part.unitPrice)}</span>
                     </div>
                   ))
                 ) : (
@@ -442,7 +442,7 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
               </svg>
             </button>
             <div id="Cart-Item-Count-Frame">
-              <p id="Cart-Item-Count">{product.quantity}</p>
+              <p id="Cart-Item-Count" className="tabular-nums">{product.quantity}</p>
             </div>
             <button
               id="Cart-Count-Plus"
@@ -457,7 +457,7 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
               </svg>
             </button>
           </div>
-          <p id="Cart-Explain">{formatPrice(product.price * product.quantity)}</p>
+          <p id="Cart-Explain" className="tabular-nums">{formatPrice(product.price * product.quantity)}</p>
         </div>
       </div>
     </li>

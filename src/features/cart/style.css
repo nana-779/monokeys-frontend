@@ -103,6 +103,7 @@
     padding: 20px 0px;
     overflow-x: hidden;
     overflow-y: auto;
+    overscroll-behavior: contain;
 
     width: 100%;
     height: auto;
@@ -526,6 +527,8 @@
     flex-direction: column;
     align-items: flex-start;
     padding: 20px 0px 0px;
+    /* 주문 금액 줄과 주문하기 버튼 사이 간격: 위쪽 여백(20px)과 같게 맞춰 주문 금액 줄을 가운데 오게 함 */
+    gap: 20px;
 
     width: 100%;
     height: auto;

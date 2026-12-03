@@ -3,6 +3,7 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    scrollbar-gutter: stable;
   }
 
   body {
@@ -12,6 +13,67 @@
   button,
   a {
     -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  summary {
+    user-select: none;
+  }
+
+  button:not(:disabled),
+  select:not(:disabled),
+  [role='button']:not(:disabled),
+  summary,
+  input[type='checkbox']:not(:disabled),
+  input[type='radio']:not(:disabled),
+  input[type='range']:not(:disabled),
+  input[type='color']:not(:disabled),
+  label:has(input[type='checkbox']:not(:disabled)),
+  label:has(input[type='radio']:not(:disabled)) {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  select:disabled,
+  [role='button']:disabled,
+  input[type='checkbox']:disabled,
+  input[type='radio']:disabled,
+  input[type='range']:disabled,
+  input[type='color']:disabled,
+  label:has(input[type='checkbox']:disabled),
+  label:has(input[type='radio']:disabled) {
+    cursor: not-allowed;
+  }
+
+  button:focus-visible,
+  a:focus-visible,
+  select:focus-visible,
+  summary:focus-visible,
+  [role='button']:focus-visible,
+  input[type='checkbox']:focus-visible,
+  input[type='radio']:focus-visible,
+  input[type='range']:focus-visible,
+  input[type='color']:focus-visible {
+    outline: 2px solid #18181b;
+    outline-offset: 2px;
+  }
+
+  ::selection {
+  color: #ffffff;
+  background: #18181b;
+  }
+
+  dialog {
+    overscroll-behavior: contain;
+  }
+
+  img {
+    -webkit-user-drag: none;
+    user-select: none;
+  }
+
+  a:has(img) {
+    -webkit-user-drag: none;
   }
 }
 

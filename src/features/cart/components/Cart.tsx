@@ -64,6 +64,12 @@ export function Cart({ open, onClose }: CartProps) {
 
   const isAllSelected = items.length > 0 && selectedLineCount === items.length;
 
+  // 서랍 제목 개수: 서랍이 열리면 헤더 CART (n)이 가려지므로, 헤더와 같은 기준(담긴 수량 합계)으로 표시
+  const totalQuantity = useMemo(
+    () => products.reduce((sum, p) => sum + p.quantity, 0),
+    [products],
+  );
+
   return (
     <div
       id="Cart-Root"
@@ -92,7 +98,7 @@ export function Cart({ open, onClose }: CartProps) {
           }`}
         >
           <div id="Cart-Header">
-            <h2 id="Cart-Header-Name">장바구니 {cartLoading ? "" : `(${products.length})`}</h2>
+            <h2 id="Cart-Header-Name">장바구니 {cartLoading ? "" : `(${totalQuantity})`}</h2>
             <button id="Cart-Close-Button" type="button" onClick={onClose}>
               <svg id="Cart-Close-Icon" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M5 5L10 10M10 10L15 15M10 10L15 5M10 10L15 5M10 10L5 15" strokeWidth="1.25" strokeLinecap="round" stroke="#09090B" />
@@ -100,7 +106,7 @@ export function Cart({ open, onClose }: CartProps) {
             </button>
           </div>
 
-          <div id="Cart-Body" className="w-full overflow-y-auto overflow-x-hidden py-3" style={{ padding: "12px 0" }}>
+          <div id="Cart-Body" className="w-full overflow-y-auto overscroll-contain overflow-x-hidden py-3" style={{ padding: "12px 0" }}>
             {cartLoading ? (
               <CartSkeletonList />
             ) : products.length === 0 ? (
@@ -111,11 +117,11 @@ export function Cart({ open, onClose }: CartProps) {
             ) : (
               <>
                 <div className="mb-2.5 flex w-full items-center justify-between border-b border-zinc-200 pb-2.5">
-                  <label className="inline-flex cursor-pointer select-none items-center gap-2 text-xs font-medium text-zinc-700">
+                  <label className="inline-flex select-none items-center gap-2 text-xs font-medium text-zinc-700">
                     <input
                       aria-label="장바구니 상품 전체 선택"
                       checked={isAllSelected}
-                      className="h-4 w-4 cursor-pointer rounded border-zinc-300 accent-zinc-950"
+                      className="h-4 w-4 rounded border-zinc-300 accent-zinc-950"
                       onChange={(event) => selectAllItems(event.target.checked)}
                       type="checkbox"
                     />
@@ -155,15 +161,15 @@ export function Cart({ open, onClose }: CartProps) {
           <div id="Cart-Footer">
             <div id="Total-Const-Fraim">
               <p id="Subtotal">
-                {products.length > 0 ? `주문 금액 (${selectedLineCount}건)` : "주문 금액"}
+                주문 금액
               </p>
-              <p id="Total-Cost">{formatPrice(selectedCost)}</p>
+              <p id="Total-Cost" className="tabular-nums">{formatPrice(selectedCost)}</p>
             </div>
             <button
               id="Cart-Payment-Button"
               className={`transition-all duration-150 ${
                 selectedLineCount > 0 
-                  ? "bg-zinc-800 hover:bg-zinc-950 active:scale-[0.99] cursor-pointer" 
+                  ? "bg-zinc-800 hover:bg-zinc-950 active:scale-[0.99]" 
                   : "bg-zinc-300 text-zinc-500 cursor-not-allowed opacity-60 pointer-events-none"
               }`}
               type="button"
@@ -269,13 +275,13 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
   return (
     <li id="In-Item" className={cardHighlightClass}>
       <label
-        className="flex shrink-0 cursor-pointer items-center pt-0.5"
+        className="flex shrink-0 items-center pt-0.5"
         style={{ order: -1 }}
       >
         <input
           aria-label={`${product.name || "상품"} 선택`}
           checked={checked}
-          className="h-4 w-4 cursor-pointer rounded border-zinc-300 accent-zinc-950"
+          className="h-4 w-4 rounded border-zinc-300 accent-zinc-950"
           onChange={onToggleSelect}
           type="checkbox"
         />
@@ -373,7 +379,7 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
                           {part.name}
                         </span>
                       </div>
-                      <span className="shrink-0 font-medium text-zinc-600">{formatPrice(part.unitPrice)}</span>
+                      <span className="shrink-0 font-medium tabular-nums text-zinc-600">{formatPrice(part.unitPrice)}</span>
                     </div>
                   ))
                 ) : (
@@ -436,7 +442,7 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
               </svg>
             </button>
             <div id="Cart-Item-Count-Frame">
-              <p id="Cart-Item-Count">{product.quantity}</p>
+              <p id="Cart-Item-Count" className="tabular-nums">{product.quantity}</p>
             </div>
             <button
               id="Cart-Count-Plus"
@@ -451,7 +457,7 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
               </svg>
             </button>
           </div>
-          <p id="Cart-Explain">{formatPrice(product.price * product.quantity)}</p>
+          <p id="Cart-Explain" className="tabular-nums">{formatPrice(product.price * product.quantity)}</p>
         </div>
       </div>
     </li>

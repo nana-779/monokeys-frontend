@@ -179,6 +179,7 @@ function getCategoryStory(product: StoreProduct): {
   };
 }
 
+// 배송 안내 영역에서 구매자가 단순 변심과 불량·오배송의 반품 기한을 확인할 수 있습니다.
 export function ProductDetailStory({
   product,
   galleryImages,
@@ -252,7 +253,7 @@ export function ProductDetailStory({
           <button
             aria-current={activeSectionId === tab.id ? "location" : undefined}
             aria-label={tab.label}
-            className="group relative flex min-h-9 items-center justify-center rounded-full text-xs font-semibold tracking-wider text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-950 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950 lg:justify-start lg:px-4 lg:py-2 lg:text-left"
+            className="group relative flex min-h-9 items-center justify-center rounded-full text-xs font-semibold tracking-wider text-zinc-600 transition hover:bg-zinc-100 hover:text-zinc-950 lg:justify-start lg:px-4 lg:py-2 lg:text-left"
             key={tab.id}
             onClick={() => scrollToSection(tab.id)}
             type="button"
@@ -416,9 +417,7 @@ export function ProductDetailStory({
               <div>
                 <p className="font-semibold text-zinc-900">교환 및 반품</p>
                 <p className="mt-1.5">
-                  단순 변심에 의한 교환/반품은 상품 수령 후 7일 이내 미개봉
-                  상태에 한해 가능합니다. 납땜(솔더링)이나 조립 흔적이 있는 경우
-                  반품이 제한됩니다.
+                  단순 변심에 의한 교환/반품은 상품 수령 후 7일 이내, 불량/오배송은 30일 이내입니다. 상품의 가치가 훼손된 경우 재판매가 불가능하므로 교환 및 반품이 제한됩니다.
                 </p>
               </div>
               <div>

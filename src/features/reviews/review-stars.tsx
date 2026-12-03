@@ -66,7 +66,7 @@ export function StarRatingInput({
             className={`rounded p-1 transition ${
               disabled
                 ? 'cursor-not-allowed opacity-70'
-                : 'cursor-pointer hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950'
+                : 'hover:scale-105'
             }`}
           >
             <StarIcon
@@ -107,7 +107,7 @@ export function ReviewImageLightbox({
         aria-label="리뷰 사진 확대 닫기"
         type="button"
         onClick={onClose}
-        className="absolute right-6 top-6 flex size-10 cursor-pointer items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
+        className="absolute right-6 top-6 flex size-10 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/25"
       >
         <CloseIcon className="size-5" />
       </button>

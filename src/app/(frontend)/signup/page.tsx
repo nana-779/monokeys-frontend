@@ -707,7 +707,7 @@ export default function SignupPage() {
                 }
               </label>
               <details className="pl-6 text-xs leading-5 text-zinc-600">
-                <summary className="cursor-pointer">{label} 내용 보기</summary>
+                <summary>{label} 내용 보기</summary>
                 <p>{description}</p>
               </details>
             </div>

@@ -832,13 +832,20 @@ export default function CustomBuilderPage() {
                           key={label}
                         >
                           <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-zinc-100">
-                            <Image
-                              alt={item.name}
-                              className="object-cover"
-                              fill
-                              sizes="80px"
-                              src={item.thumbnailUrl}
-                            />
+                            {item.thumbnailUrl ? (
+                                <Image
+                                  alt={item.name}
+                                  className="object-cover transition duration-300 group-hover:scale-105"
+                                  fill
+                                  sizes="(max-width: 768px) 100vw, 30vw"
+                                  src={item.thumbnailUrl}
+                                />
+                              ) : (
+                                <div className="flex h-full w-full items-center justify-center text-xs text-zinc-400">
+                                  이미지 없음
+                                </div>
+                              )
+                            }
                           </div>
                           <div className="min-w-0 flex-1">
                             <span className="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">

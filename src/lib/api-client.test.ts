@@ -203,3 +203,71 @@ test('csrfFetch도 CSRF 토큰 오류(403)이면 토큰을 새로 받아 한 번
     },
   )
 })
+
+test('a 401 from the previous session cannot start a refresh after a new login', async () => {
+  let completeOldRequest!: (response: Response) => void
+  const oldResponse = new Promise<Response>(resolve => { completeOldRequest = resolve })
+  let sent!: () => void
+  const requestSent = new Promise<void>(resolve => { sent = resolve })
+  const calls: string[] = []
+  await withMockedBrowserFetch(async url => {
+    const path = new URL(String(url)).pathname
+    calls.push(path)
+    if (path === '/api/wishlist') { sent(); return oldResponse }
+    if (path === '/api/auth/csrf') return Response.json({ data: { token: 'test-csrf' } })
+    if (path === '/api/auth/login') return Response.json({ success: true, data: {} })
+    assert.fail(`Unexpected request: ${path}`)
+  }, async () => {
+    const old = apiRequest('/api/wishlist')
+    await requestSent
+    await apiRequest('/api/auth/login', { method: 'POST' })
+    completeOldRequest(Response.json({ success: false }, { status: 401 }))
+    await assert.rejects(old, { name: 'AbortError' })
+    assert.equal(calls.includes('/api/auth/refresh'), false)
+  })
+})
+
+test('withdrawal can renew an expired token inside the authentication lock without deadlocking', { timeout: 2000 }, async () => {
+  const calls: string[] = []
+  let withdrawAttempts = 0
+  await withMockedBrowserFetch(async (url, init) => {
+    const path = new URL(String(url)).pathname
+    if (path === '/api/auth/csrf') return Response.json({ data: { token: 'test-csrf' } })
+    calls.push(path)
+    assert.ok(new Headers(init?.headers).has('X-XSRF-TOKEN'))
+    if (path === '/api/auth/refresh') return new Response(null, { status: 204 })
+    assert.equal(path, '/api/users/me')
+    assert.equal(init?.method, 'DELETE')
+    return Response.json({ success: ++withdrawAttempts === 2 }, { status: withdrawAttempts === 1 ? 401 : 200 })
+  }, async () => {
+    await apiRequest('/api/users/me', { method: 'DELETE' }, 200)
+    assert.deepEqual(calls, ['/api/users/me', '/api/auth/refresh', '/api/users/me'])
+  })
+})
+
+test('the same-tab fallback waits for a pending refresh before sending logout', { timeout: 2000 }, async () => {
+  let releaseRefresh!: (response: Response) => void
+  let refreshSent!: () => void
+  const pendingResponse = new Promise<Response>(resolve => { releaseRefresh = resolve })
+  const requestSent = new Promise<void>(resolve => { refreshSent = resolve })
+  const calls: string[] = []
+  await withMockedBrowserFetch(async url => {
+    const path = new URL(String(url)).pathname
+    if (path === '/api/auth/csrf') return Response.json({ data: { token: 'test-csrf' } })
+    calls.push(path)
+    if (path === '/api/wishlist') return Response.json({ success: false }, { status: 401 })
+    if (path === '/api/auth/refresh') { refreshSent(); return pendingResponse }
+    assert.equal(path, '/api/auth/logout')
+    return new Response(null, { status: 204 })
+  }, async () => {
+    const previous = assert.rejects(apiRequest('/api/wishlist'), { name: 'AbortError' })
+    await requestSent
+    const logout = apiRequest('/api/auth/logout', { method: 'POST' })
+    await new Promise<void>(resolve => setImmediate(resolve))
+    assert.deepEqual(calls, ['/api/wishlist', '/api/auth/refresh'])
+    releaseRefresh(new Response(null, { status: 204 }))
+    await logout
+    await previous
+    assert.deepEqual(calls, ['/api/wishlist', '/api/auth/refresh', '/api/auth/logout'])
+  })
+})

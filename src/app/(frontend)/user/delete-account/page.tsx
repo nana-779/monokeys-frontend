@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { deleteCustomerAccount, verifyWithdrawalPassword } from '@/features/user/api'
+import { deleteCustomerAccount, deleteSocialAccount, verifyWithdrawalPassword } from '@/features/user/api'
 import { DeleteAccountSkeleton } from '@/features/user/account-skeletons'
 import { useAuthChecking, useWithdrawalSession, type WithdrawalSession } from '@/features/user/withdrawal-session'
 
@@ -61,6 +61,9 @@ function WithdrawalForm({ onComplete, session }: {
   session: WithdrawalSession | null
 }) {
   const [password, setPassword] = useState('')
+  // 카카오 회원은 비밀번호가 없으므로 비밀번호 대신 탈퇴 안내 동의를 받습니다. (AUTH-007)
+  const isSocialMember = session?.user.hasPassword === false
+  const [agreed, setAgreed] = useState(false)
   const [message, setMessage] = useState('')
   const [pending, setPending] = useState(false)
   const activeRequest = useRef<AbortController | null>(null)
@@ -71,8 +74,13 @@ function WithdrawalForm({ onComplete, session }: {
   useLayoutEffect(() => () => activeRequest.current?.abort(), [])
 
   // 비밀번호 확인은 일치 여부만 조회하고, 일치하면 최종 확인 버튼을 활성화합니다.
+  // 카카오 회원은 안내에 동의했으면 바로 최종 확인 창을 엽니다.
   async function verifyPassword(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (isSocialMember) {
+      if (session && agreed && !activeRequest.current) confirmation.current?.showModal()
+      return
+    }
     if (!session || !password.trim() || activeRequest.current) return
     const request = new AbortController()
     activeRequest.current = request
@@ -102,7 +110,11 @@ function WithdrawalForm({ onComplete, session }: {
     setPending(true)
     setMessage('')
     try {
-      await deleteCustomerAccount(password, request.signal)
+      if (isSocialMember) {
+        await deleteSocialAccount(request.signal)
+      } else {
+        await deleteCustomerAccount(password, request.signal)
+      }
       if (request.signal.aborted) return
       confirmation.current?.close()
       await onComplete(session)
@@ -127,6 +139,29 @@ function WithdrawalForm({ onComplete, session }: {
         {session ? (
           <>
             <form className="space-y-3" onSubmit={verifyPassword}>
+              {isSocialMember ? (
+                <div>
+                  <label className="flex items-center gap-3 text-sm" htmlFor="withdrawal-agree">
+                    <input
+                      checked={agreed}
+                      className="size-4 accent-zinc-950"
+                      disabled={pending}
+                      id="withdrawal-agree"
+                      onChange={(event) => {
+                        setAgreed(event.target.checked)
+                        setMessage('')
+                      }}
+                      type="checkbox"
+                    />
+                    위 안내를 확인했으며 회원탈퇴에 동의합니다.
+                  </label>
+                  {message && (
+                    <p className="mt-1 text-xs text-red-700" role="alert">
+                      {message}
+                    </p>
+                  )}
+                </div>
+              ) : (
               <div>
                 <label className="block text-sm font-medium" htmlFor="withdrawal-password">현재 비밀번호</label>
                 <input
@@ -149,9 +184,10 @@ function WithdrawalForm({ onComplete, session }: {
                   </p>
                 )}
               </div>
+              )}
               <button
                 className={`${primaryButton} w-full disabled:cursor-not-allowed`}
-                disabled={pending || !password.trim()}
+                disabled={pending || (isSocialMember ? !agreed : !password.trim())}
                 type="submit"
               >
                 {pending ? '확인 중…' : '회원탈퇴'}

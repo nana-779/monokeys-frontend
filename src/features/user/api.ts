@@ -72,13 +72,13 @@ export async function signUpCustomer(input: CustomerSignupRequest, signal: Abort
 }
 
 async function requestWithdrawal<T>(
-  path: string, method: 'POST' | 'DELETE', password: string, status: number, signal: AbortSignal,
+  path: string, method: 'POST' | 'DELETE', body: Record<string, unknown>, status: number, signal: AbortSignal,
 ): Promise<T | undefined> {
   try {
     return await memberRequest<T>(path, {
       method,
       signal,
-      body: JSON.stringify({ password }),
+      body: JSON.stringify(body),
     }, status)
   } catch (error) {
     if (error instanceof ApiRequestError && error.status === 401) {
@@ -95,7 +95,7 @@ async function requestWithdrawal<T>(
 // POST는 비밀번호 일치 여부를 받고, 실제 계정 처리는 아래 DELETE에서 수행합니다.
 export async function verifyWithdrawalPassword(password: string, signal: AbortSignal): Promise<boolean> {
   const result = await requestWithdrawal<{ verified?: unknown } | null>(
-    '/api/users/me/verify-password', 'POST', password, 200, signal,
+    '/api/users/me/verify-password', 'POST', { password }, 200, signal,
   )
   if (typeof result?.verified !== 'boolean') {
     throw new Error('비밀번호 확인 결과를 확인하지 못했습니다.')
@@ -105,7 +105,12 @@ export async function verifyWithdrawalPassword(password: string, signal: AbortSi
 
 // 최종 탈퇴는 팀 백엔드의 200과 success: true 응답을 확인합니다.
 export async function deleteCustomerAccount(password: string, signal: AbortSignal): Promise<void> {
-  await requestWithdrawal('/api/users/me', 'DELETE', password, 200, signal)
+  await requestWithdrawal('/api/users/me', 'DELETE', { password }, 200, signal)
+}
+
+// 카카오 회원 탈퇴: 비밀번호 대신 탈퇴 안내 동의를 보냅니다. 서버가 카카오 연결 끊기까지 처리합니다. (AUTH-007)
+export async function deleteSocialAccount(signal: AbortSignal): Promise<void> {
+  await requestWithdrawal('/api/users/me/social', 'DELETE', { agreed: true }, 200, signal)
 }
 
 /** 회원정보 수정 요청입니다. 이메일·회원 ID는 보내지 않고, 전화번호는 하이픈 없이 숫자만 보냅니다. */

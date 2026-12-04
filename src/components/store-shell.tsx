@@ -25,7 +25,7 @@ import {
 import { useCart } from "@/features/cart/cart-provider";
 import { AuthCheckingContext, WithdrawalSessionContext } from "@/features/user/withdrawal-session";
 import { WishlistProvider } from "@/features/wishlist/wishlist-provider";
-import { ApiRequestError, AUTH_SESSION_STORAGE_KEY } from "@/lib/api-client";
+import { API_BASE_URL, ApiRequestError, AUTH_SESSION_STORAGE_KEY } from "@/lib/api-client";
 import { ProductCartContext } from "@/features/cart/components/CartContext";
 import { ProductType } from "@/features/cart/interface/Product";
 
@@ -33,6 +33,13 @@ type AppUser = ApiUser;
 
 // 이메일 형식 검사 (아이디@도메인.주소)
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// AUTH-007 카카오 로그인 실패 시 백엔드가 주소에 붙여 보내는 오류 코드(login_error)에 맞춰 보여 줄 안내 문구
+// 같은 이메일 회원이 있을 때는 다시 시도해도 계속 막히므로 이메일 로그인을 분명히 안내
+const KAKAO_EMAIL_EXISTS = "이미 이메일로 가입된 계정입니다. 이메일 로그인을 이용해 주세요.";
+// 그 밖의 실패(카카오 통신 실패, 동의 취소, 서버 설정 문제, 알 수 없는 코드)는 원인을 구분하지 않고 같은 문구로 안내
+const KAKAO_LOGIN_FAILED =
+  "일시적인 오류로 카카오 로그인을 이용할 수 없습니다. 잠시 후 다시 시도하거나 이메일로 로그인해 주세요.";
 
 export function StoreShell({ children }: { children: ReactNode }) {
   const { products, cartLoading, refreshCart, setProducts } = useContext(ProductCartContext);
@@ -115,6 +122,27 @@ export function StoreShell({ children }: { children: ReactNode }) {
       closeCart();
       setAuthError("");
       setAuthNotice("");
+      setAuthMode("login");
+      setAuthOpen(true);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pathname, closeCart]);
+
+  // 카카오 로그인 실패로 돌아오면(/?login_error=...) 로그인 패널을 열고 이유에 맞는 안내 문구를 보여 줍니다.
+  // 새로고침해도 문구가 다시 뜨지 않도록 주소에서 login_error를 지웁니다.
+  useEffect(() => {
+    if (pathname !== "/") return;
+    const params = new URLSearchParams(window.location.search);
+    const errorCode = params.get("login_error");
+    if (!errorCode) return;
+    const frame = window.requestAnimationFrame(() => {
+      // 개발 모드에서 effect가 두 번 실행되면 첫 번째 frame은 취소되므로, 주소는 실제로 패널을 열 때 지움
+      params.delete("login_error");
+      const query = params.toString();
+      window.history.replaceState(null, "", query ? `/?${query}` : "/");
+      closeCart();
+      setAuthNotice("");
+      setAuthError(errorCode === "email_exists" ? KAKAO_EMAIL_EXISTS : KAKAO_LOGIN_FAILED);
       setAuthMode("login");
       setAuthOpen(true);
     });
@@ -444,24 +472,23 @@ export function StoreShell({ children }: { children: ReactNode }) {
                       <span className="h-px flex-1 bg-zinc-200" />
                     </div>
                     <div className="space-y-3">
-                      <button
-                        className="flex h-13 w-full cursor-not-allowed items-center justify-center gap-3 rounded-md border border-zinc-300 bg-white text-sm font-medium"
-                        disabled
-                        title="OAuth 설정 후 이용할 수 있습니다"
-                        type="button"
-                      >
-                        <span className="font-bold text-[#4285f4]">G</span>
-                        Google로 로그인
-                      </button>
-                      <button
-                        className="flex h-13 w-full cursor-not-allowed items-center justify-center gap-3 rounded-md bg-[#fee500] text-sm font-medium text-[#191919]"
-                        disabled
-                        title="OAuth 설정 후 이용할 수 있습니다"
-                        type="button"
+                      {/* AUTH-007 카카오 로그인: fetch가 아니라 페이지 이동으로 백엔드에 보냄
+                          (백엔드가 state 쿠키를 저장한 뒤 카카오 로그인 화면으로 다시 이동시키기 때문) */}
+                      <a
+                        aria-disabled={authPending}
+                        className={`flex h-13 w-full items-center justify-center gap-3 rounded-md bg-[#fee500] text-sm font-medium text-[#191919] transition hover:brightness-95 ${
+                          authPending ? "pointer-events-none opacity-40" : ""
+                        }`}
+                        href={`${API_BASE_URL}/api/auth/kakao`}
+                        // 일반 로그인 요청 중에는 키보드(Tab → Enter)로도 이동하지 못하게 막음
+                        onClick={(event) => {
+                          if (authPending) event.preventDefault();
+                        }}
+                        tabIndex={authPending ? -1 : undefined}
                       >
                         <span className="font-bold">K</span>
                         카카오로 로그인
-                      </button>
+                      </a>
                     </div>
                   </>
                 ) : (

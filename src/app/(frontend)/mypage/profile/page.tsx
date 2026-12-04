@@ -26,11 +26,14 @@ export default function ProfilePage() {
         <div key={`${session.user.id}-${session.sessionVersion}`} className="grid gap-6">
           <ProfileForm session={session} />
           <AddressBookSection />
-          <PasswordForm onChanged={() => {
-            setPasswordChanged(true)
-            // 화면을 로그아웃 상태로 바꾸고 로그인 창을 엽니다.
-            session.signOutAfterPasswordChange()
-          }} />
+          {/* 카카오 회원은 비밀번호가 없어 바꿀 수 없으므로 비밀번호 변경을 보여 주지 않습니다. (AUTH-007) */}
+          {session.user.hasPassword !== false && (
+            <PasswordForm onChanged={() => {
+              setPasswordChanged(true)
+              // 화면을 로그아웃 상태로 바꾸고 로그인 창을 엽니다.
+              session.signOutAfterPasswordChange()
+            }} />
+          )}
         </div>
       ) : passwordChanged ? (
         <div className={cardClass}>

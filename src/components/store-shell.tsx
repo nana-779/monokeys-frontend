@@ -480,6 +480,11 @@ export function StoreShell({ children }: { children: ReactNode }) {
                           authPending ? "pointer-events-none opacity-40" : ""
                         }`}
                         href={`${API_BASE_URL}/api/auth/kakao`}
+                        // 일반 로그인 요청 중에는 키보드(Tab → Enter)로도 이동하지 못하게 막음
+                        onClick={(event) => {
+                          if (authPending) event.preventDefault();
+                        }}
+                        tabIndex={authPending ? -1 : undefined}
                       >
                         <span className="font-bold">K</span>
                         카카오로 로그인

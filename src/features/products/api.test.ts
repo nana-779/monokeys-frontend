@@ -58,15 +58,18 @@ test('일반 카탈로그 목록 조회는 서버 Data Cache(30초, products 태
   })
 })
 
-test('키워드 검색과 과도한 페이지 번호는 캐시 폭증을 막기 위해 no-store로 요청한다', async () => {
+test('키워드 검색과 비정상(소수·음수·과도한) 페이지·size는 캐시 폭증을 막기 위해 no-store로 요청한다', async () => {
   await withMockedServerFetch(async (calls) => {
     await getPaginatedProducts({ keyword: '스위치', page: 0, size: 16 })
     await getPaginatedProducts({ categoryId: 'housing', page: 21, size: 16 })
+    await getPaginatedProducts({ categoryId: 'housing', page: 1.1, size: 16 })
+    await getPaginatedProducts({ categoryId: 'housing', page: Number.NaN, size: 16 })
+    await getPaginatedProducts({ categoryId: 'housing', page: 0, size: 1.5 })
 
-    assert.equal(calls.length, 2)
-    assert.equal(calls[0]?.init?.cache, 'no-store')
-    assert.equal(calls[0]?.init?.next, undefined)
-    assert.equal(calls[1]?.init?.cache, 'no-store')
-    assert.equal(calls[1]?.init?.next, undefined)
+    assert.equal(calls.length, 5)
+    for (const call of calls) {
+      assert.equal(call.init?.cache, 'no-store')
+      assert.equal(call.init?.next, undefined)
+    }
   })
 })

@@ -97,9 +97,16 @@ export async function getPaginatedProducts(
   if (params.size !== undefined) search.set('size', String(params.size))
 
   const queryString = search.toString() ? `?${search.toString()}` : ''
+  const hasInvalidPage =
+    params.page !== undefined &&
+    (!Number.isInteger(params.page) || params.page < 0 || params.page > MAX_CACHED_PRODUCT_PAGE)
+  const hasInvalidSize =
+    params.size !== undefined &&
+    (!Number.isInteger(params.size) || params.size < 1 || params.size > 100)
   const skipServerCache =
     Boolean(params.keyword && params.keyword.trim()) ||
-    (params.page !== undefined && (params.page < 0 || params.page > MAX_CACHED_PRODUCT_PAGE))
+    hasInvalidPage ||
+    hasInvalidSize
 
   return await productRequest<ProductListResponse>(
     `/api/products${queryString}`,

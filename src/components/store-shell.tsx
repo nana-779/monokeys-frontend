@@ -34,6 +34,13 @@ type AppUser = ApiUser;
 // 이메일 형식 검사 (아이디@도메인.주소)
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+// AUTH-007 카카오 로그인 실패 시 백엔드가 주소에 붙여 보내는 오류 코드(login_error)에 맞춰 보여 줄 안내 문구
+// 같은 이메일 회원이 있을 때는 다시 시도해도 계속 막히므로 이메일 로그인을 분명히 안내
+const KAKAO_EMAIL_EXISTS = "이미 이메일로 가입된 계정입니다. 이메일 로그인을 이용해 주세요.";
+// 그 밖의 실패(카카오 통신 실패, 동의 취소, 서버 설정 문제, 알 수 없는 코드)는 원인을 구분하지 않고 같은 문구로 안내
+const KAKAO_LOGIN_FAILED =
+  "일시적인 오류로 카카오 로그인을 이용할 수 없습니다. 잠시 후 다시 시도하거나 이메일로 로그인해 주세요.";
+
 export function StoreShell({ children }: { children: ReactNode }) {
   const { products, cartLoading, refreshCart, setProducts } = useContext(ProductCartContext);
   // 헤더 장바구니 개수: 상품 종류(줄) 수가 아니라 담긴 수량의 합계
@@ -115,6 +122,27 @@ export function StoreShell({ children }: { children: ReactNode }) {
       closeCart();
       setAuthError("");
       setAuthNotice("");
+      setAuthMode("login");
+      setAuthOpen(true);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pathname, closeCart]);
+
+  // 카카오 로그인 실패로 돌아오면(/?login_error=...) 로그인 패널을 열고 이유에 맞는 안내 문구를 보여 줍니다.
+  // 새로고침해도 문구가 다시 뜨지 않도록 주소에서 login_error를 지웁니다.
+  useEffect(() => {
+    if (pathname !== "/") return;
+    const params = new URLSearchParams(window.location.search);
+    const errorCode = params.get("login_error");
+    if (!errorCode) return;
+    const frame = window.requestAnimationFrame(() => {
+      // 개발 모드에서 effect가 두 번 실행되면 첫 번째 frame은 취소되므로, 주소는 실제로 패널을 열 때 지움
+      params.delete("login_error");
+      const query = params.toString();
+      window.history.replaceState(null, "", query ? `/?${query}` : "/");
+      closeCart();
+      setAuthNotice("");
+      setAuthError(errorCode === "email_exists" ? KAKAO_EMAIL_EXISTS : KAKAO_LOGIN_FAILED);
       setAuthMode("login");
       setAuthOpen(true);
     });

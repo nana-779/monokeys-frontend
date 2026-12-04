@@ -444,15 +444,6 @@ export function StoreShell({ children }: { children: ReactNode }) {
                       <span className="h-px flex-1 bg-zinc-200" />
                     </div>
                     <div className="space-y-3">
-                      <button
-                        className="flex h-13 w-full cursor-not-allowed items-center justify-center gap-3 rounded-md border border-zinc-300 bg-white text-sm font-medium"
-                        disabled
-                        title="OAuth 설정 후 이용할 수 있습니다"
-                        type="button"
-                      >
-                        <span className="font-bold text-[#4285f4]">G</span>
-                        Google로 로그인
-                      </button>
                       {/* AUTH-007 카카오 로그인: fetch가 아니라 페이지 이동으로 백엔드에 보냄
                           (백엔드가 state 쿠키를 저장한 뒤 카카오 로그인 화면으로 다시 이동시키기 때문) */}
                       <a

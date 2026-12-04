@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useWithdrawalSession } from '@/features/user/withdrawal-session'
 import { deleteReview, getProductReviews } from './api'
 import { ExpandableReviewContent, REVIEW_DELETE_CONFIRM_MESSAGE } from './review-content'
@@ -27,6 +27,10 @@ export function ProductReviewSection({
   compact?: boolean
 }) {
   const session = useWithdrawalSession()
+  const sectionRef = useRef<HTMLDivElement | null>(null)
+  const [shouldLoad, setShouldLoad] = useState(
+    () => typeof IntersectionObserver === 'undefined',
+  )
   const [sort, setSort] = useState<ReviewSortOption>('latest')
   const [photoOnly, setPhotoOnly] = useState(false)
   const [page, setPage] = useState(0)
@@ -37,7 +41,29 @@ export function ProductReviewSection({
   const [deletingId, setDeletingId] = useState<number | null>(null)
   const [actionMessage, setActionMessage] = useState('')
 
+  // 상품 상세 상단만 확인하고 이탈하는 경우 하단 리뷰 API·DB 조회를 건너뛰기 위해 뷰포트 근처 도달 시 로드합니다.
   useEffect(() => {
+    if (shouldLoad) return
+    const target = sectionRef.current
+    if (!target || typeof IntersectionObserver === 'undefined') {
+      setShouldLoad(true)
+      return
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldLoad(true)
+          observer.disconnect()
+        }
+      },
+      { rootMargin: '400px 0px' },
+    )
+    observer.observe(target)
+    return () => observer.disconnect()
+  }, [shouldLoad])
+
+  useEffect(() => {
+    if (!shouldLoad) return
     const controller = new AbortController()
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)])
     setState((prev) => (prev.status === 'ready' ? prev : { status: 'loading' }))
@@ -54,7 +80,7 @@ export function ProductReviewSection({
         })
       })
     return () => controller.abort()
-  }, [productId, sort, photoOnly, page, refreshTick, session?.user.id, session?.sessionVersion])
+  }, [shouldLoad, productId, sort, photoOnly, page, refreshTick, session?.user.id, session?.sessionVersion])
 
   async function handleDelete(review: ReviewItem) {
     if (!window.confirm(REVIEW_DELETE_CONFIRM_MESSAGE)) {
@@ -73,7 +99,7 @@ export function ProductReviewSection({
   }
 
   return (
-    <div className={compact ? 'space-y-6' : 'space-y-8'}>
+    <div ref={sectionRef} className={compact ? 'space-y-6' : 'space-y-8'}>
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-zinc-200 pb-4">
         <div>
           <p className="text-xs font-semibold tracking-[0.2em] text-zinc-400">CUSTOMER REVIEWS</p>

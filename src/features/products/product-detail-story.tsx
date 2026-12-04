@@ -497,7 +497,7 @@ export function ProductDetailStory({
 
         {/* 05. 실구매자 리뷰 */}
         <section className="mt-24 scroll-mt-40" id="detail-reviews">
-          <ProductReviewSection productId={product.id} />
+          <ProductReviewSection key={product.id} productId={product.id} />
         </section>
       </div>
     </div>

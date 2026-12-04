@@ -1,6 +1,48 @@
-import { apiRequest } from '@/lib/api-client'
+import { publicRequest, type PublicRequestOptions } from '@/lib/api-client'
 import type { StoreProduct } from '@/lib/store-shared'
 import type { Category, GetProductsParams, ProductListResponse } from './types'
+
+const CATEGORIES_REVALIDATE_SECONDS = 300
+const PRODUCTS_REVALIDATE_SECONDS = 30
+
+export type ParsedProductListQuery = {
+  category: string
+  subcategory: string
+  keyword: string
+  sort: string
+  page: number
+}
+
+function pickFirstQueryValue(value: string | string[] | null | undefined): string {
+  if (Array.isArray(value)) return value[0] ?? ''
+  return value ?? ''
+}
+
+export function parseProductListQuery(
+  raw: Record<string, string | string[] | undefined> | URLSearchParams,
+): ParsedProductListQuery {
+  const getParam = (key: string) =>
+    raw instanceof URLSearchParams ? raw.get(key) ?? '' : pickFirstQueryValue(raw[key])
+
+  const parsedPage = Number.parseInt(getParam('page') || '0', 10)
+  return {
+    category: getParam('category') || 'all',
+    subcategory: getParam('subcategory') || '',
+    keyword: getParam('keyword') || '',
+    sort: getParam('sort') || 'default',
+    page: Number.isNaN(parsedPage) || parsedPage < 0 ? 0 : parsedPage,
+  }
+}
+
+export function serializeProductListQuery(query: ParsedProductListQuery): string {
+  return JSON.stringify([
+    query.category,
+    query.subcategory,
+    query.keyword.trim(),
+    query.sort,
+    query.page,
+  ])
+}
 
 type ProductApiEnvelope<T> = {
   success?: boolean
@@ -9,8 +51,8 @@ type ProductApiEnvelope<T> = {
 }
 
 // 백엔드 ApiResponse({ success, message, data }) 래핑과 비래핑 JSON을 모두 지원합니다.
-async function productRequest<T>(path: string, init?: RequestInit): Promise<T> {
-  const result = await apiRequest<T | ProductApiEnvelope<T>>(path, init)
+async function productRequest<T>(path: string, options?: PublicRequestOptions): Promise<T> {
+  const result = await publicRequest<T | ProductApiEnvelope<T>>(path, options)
   if (result && typeof result === 'object' && !Array.isArray(result) && 'success' in result) {
     if (result.success !== true) {
       throw new Error(result.message || '상품 정보를 불러올 수 없습니다.')
@@ -24,7 +66,10 @@ async function productRequest<T>(path: string, init?: RequestInit): Promise<T> {
  * 카테고리 목록 조회 (Spring Boot /api/categories 직접 호출)
  */
 export async function getCategories(): Promise<Category[]> {
-  return await productRequest<Category[]>('/api/categories')
+  return await productRequest<Category[]>('/api/categories', {
+    revalidate: CATEGORIES_REVALIDATE_SECONDS,
+    tags: ['categories'],
+  })
 }
 
 /**
@@ -51,7 +96,26 @@ export async function getPaginatedProducts(
   if (params.size !== undefined) search.set('size', String(params.size))
 
   const queryString = search.toString() ? `?${search.toString()}` : ''
-  return await productRequest<ProductListResponse>(`/api/products${queryString}`)
+  return await productRequest<ProductListResponse>(`/api/products${queryString}`, {
+    revalidate: PRODUCTS_REVALIDATE_SECONDS,
+    tags: ['products'],
+  })
+}
+
+/**
+ * 전체 상품 카탈로그를 페이지 단위로 모두 조회합니다. (커스텀 빌더 서버 선로딩 및 재시도 공용)
+ */
+export async function getAllCatalogProducts(pageSize = 100): Promise<StoreProduct[]> {
+  const firstPage = await getPaginatedProducts({ page: 0, size: pageSize })
+  if (firstPage.totalPages <= 1) {
+    return firstPage.content
+  }
+  const restPages = await Promise.all(
+    Array.from({ length: firstPage.totalPages - 1 }, (_, i) =>
+      getPaginatedProducts({ page: i + 1, size: pageSize }),
+    ),
+  )
+  return [firstPage.content, ...restPages.map((pageRes) => pageRes.content)].flat()
 }
 
 /**
@@ -67,7 +131,10 @@ export async function getProducts(
 
   const category = categoryOrParams as StoreProduct['category'] | undefined
   const query = category ? `?category=${category}` : ''
-  const result = await productRequest<StoreProduct[] | ProductListResponse>(`/api/products${query}`)
+  const result = await productRequest<StoreProduct[] | ProductListResponse>(`/api/products${query}`, {
+    revalidate: PRODUCTS_REVALIDATE_SECONDS,
+    tags: ['products'],
+  })
   if (Array.isArray(result)) return result
   if (result && Array.isArray(result.content)) return result.content
   throw new Error('백엔드 상품 목록 응답 형식이 올바르지 않습니다.')
@@ -78,7 +145,10 @@ export async function getProducts(
  */
 export async function getProductById(productId: string | number): Promise<StoreProduct> {
   const idStr = String(productId)
-  return await productRequest<StoreProduct>(`/api/products/${encodeURIComponent(idStr)}`)
+  return await productRequest<StoreProduct>(`/api/products/${encodeURIComponent(idStr)}`, {
+    revalidate: PRODUCTS_REVALIDATE_SECONDS,
+    tags: ['products', `product-${idStr}`],
+  })
 }
 
 /**

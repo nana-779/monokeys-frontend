@@ -1,12 +1,11 @@
 import Image from 'next/image'
 import Link from 'next/link'
+import { connection } from 'next/server'
 import { BackendErrorState } from '@/components/common/backend-error-state'
 import { ArrowIcon } from '@/components/icons'
 import { ProductCard } from '@/components/common/product-card'
 import { getPaginatedProducts } from '@/features/products/api'
 import { mediaFrom, type StoreProduct } from '@/lib/store-shared'
-
-export const dynamic = 'force-dynamic'
 
 const categoryCards = [
   {
@@ -32,6 +31,8 @@ const categoryCards = [
 ]
 
 export default async function HomePage() {
+  // 빌드 시 백엔드 미실행 상태의 정적 에러 고착을 막고, 데이터 요청 자체는 Data Cache(revalidate)를 탑니다.
+  await connection()
   let products: StoreProduct[] = []
   let backendError: string | null = null
 

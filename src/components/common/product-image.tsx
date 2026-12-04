@@ -6,10 +6,12 @@ export function ProductImage({
   src,
   alt,
   className,
+  loading = "lazy",
 }: {
   src?: string | null;
   alt: string;
   className?: string;
+  loading?: "lazy" | "eager";
 }) {
   const [failed, setFailed] = useState(false);
 
@@ -34,6 +36,8 @@ export function ProductImage({
       src={src}
       alt={alt}
       className={className}
+      decoding="async"
+      loading={loading}
       onError={() => setFailed(true)}
     />
   );

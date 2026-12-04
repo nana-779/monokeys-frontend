@@ -17,7 +17,7 @@ export function ProductCard({
   const soldOutOpacity = isSoldOut ? ' opacity-80' : ''
 
   return (
-    <div className="group relative flex aspect-[4/5] min-w-0 flex-col overflow-hidden rounded-xl bg-zinc-100 transition">
+    <div className="group relative flex aspect-4/5 min-w-0 flex-col overflow-hidden rounded-xl bg-zinc-100 transition">
       <div className={`relative min-h-0 flex-1 overflow-hidden${soldOutOpacity}`}>
         {image?.url ? (
           <Image
@@ -44,7 +44,7 @@ export function ProductCard({
           {wishlistProductId !== null && (
             <WishlistButton productId={wishlistProductId} productName={product.name} />
           )}
-          <h3 className="truncate text-sm font-medium tracking-[-0.025em]" title={product.name}>
+          <h3 className="truncate text-sm font-medium tracking-tight" title={product.name}>
             {/* 상품 링크는 카드 전체를 덮고, 하트는 링크 위에 별도 버튼으로 둔다. */}
             <Link
               className={`after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-zinc-950${soldOutOpacity}`}

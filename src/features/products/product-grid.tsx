@@ -1,12 +1,17 @@
 'use client'
 
-import { useEffect, useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { BackendErrorState } from '@/components/common/backend-error-state'
 import { ProductCard } from '@/components/common/product-card'
 import { ProductCardSkeleton, Skeleton } from '@/components/common/skeleton'
-import { getCategories, getPaginatedProducts } from '@/features/products/api'
-import type { Category } from '@/features/products/types'
+import {
+  getCategories,
+  getPaginatedProducts,
+  parseProductListQuery,
+  serializeProductListQuery,
+} from '@/features/products/api'
+import type { Category, ProductListResponse } from '@/features/products/types'
 import type { StoreProduct } from '@/lib/store-shared'
 
 const CATEGORY_LABELS: Record<string, string> = {
@@ -120,28 +125,63 @@ export function ProductGridSkeleton({ withToolbar = false }: { withToolbar?: boo
   )
 }
 
-export function ProductGrid() {
+type ProductGridProps = {
+  initialCategories?: Category[]
+  initialData?: ProductListResponse | null
+  initialError?: string | null
+  initialQueryKey?: string
+}
+
+export function ProductGrid({
+  initialCategories,
+  initialData,
+  initialError = null,
+  initialQueryKey,
+}: ProductGridProps = {}) {
   const router = useRouter()
   const pathname = usePathname()
   const searchParams = useSearchParams()
 
-  const currentCategory = searchParams.get('category') || 'all'
-  const currentSubcategory = searchParams.get('subcategory') || ''
-  const currentKeyword = searchParams.get('keyword') || ''
-  const currentSort = searchParams.get('sort') || 'default'
-  const pageParam = parseInt(searchParams.get('page') || '0', 10)
-  const currentPage = isNaN(pageParam) ? 0 : pageParam
+  const parsedQuery = parseProductListQuery(searchParams)
+  const currentCategory = parsedQuery.category
+  const currentSubcategory = parsedQuery.subcategory
+  const currentKeyword = parsedQuery.keyword
+  const currentSort = parsedQuery.sort
+  const currentPage = parsedQuery.page
+  const currentQueryKey = serializeProductListQuery(parsedQuery)
 
-  const [products, setProducts] = useState<StoreProduct[]>([])
-  const [categories, setCategories] = useState<Category[]>([])
-  const [totalPages, setTotalPages] = useState(1)
-  const [totalElements, setTotalElements] = useState(0)
+  const hasInitialSnapshot =
+    initialQueryKey === currentQueryKey && (initialData != null || initialError != null)
+
+  const [products, setProducts] = useState<StoreProduct[]>(() => initialData?.content ?? [])
+  const [categories, setCategories] = useState<Category[]>(() => initialCategories ?? [])
+  const [totalPages, setTotalPages] = useState(() => initialData?.totalPages ?? 1)
+  const [totalElements, setTotalElements] = useState(() => initialData?.totalElements ?? 0)
   const [isPending, startTransition] = useTransition()
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
+  const [loading, setLoading] = useState(() => !hasInitialSnapshot)
+  const [error, setError] = useState<string | null>(() =>
+    hasInitialSnapshot ? initialError : null,
+  )
+  // 렌더링에 직접 쓰이지 않는 로드 완료 키·재시도 회차는 ref로 관리해 성공 직후 useEffect 재실행을 막습니다.
+  const loadedKeyRef = useRef<string | null>(hasInitialSnapshot ? currentQueryKey : null)
+  const lastRetryRef = useRef(0)
+  const [prevInitialKey, setPrevInitialKey] = useState<string | undefined>(initialQueryKey)
   const [retryCount, setRetryCount] = useState(0)
 
+  // 서버 컴포넌트가 새 searchParams로 다시 렌더링한 경우 초기 스냅샷을 즉시 동기화합니다.
+  if (initialQueryKey !== undefined && initialQueryKey !== prevInitialKey) {
+    setPrevInitialKey(initialQueryKey)
+    if (initialData != null || initialError != null) {
+      setProducts(initialData?.content ?? [])
+      setTotalPages(initialData?.totalPages ?? 1)
+      setTotalElements(initialData?.totalElements ?? 0)
+      setError(initialError ?? null)
+      setLoading(false)
+    }
+  }
+
   useEffect(() => {
+    if (initialCategories && initialCategories.length > 0) return
     let ignore = false
     getCategories()
       .then((list) => {
@@ -153,10 +193,21 @@ export function ProductGrid() {
     return () => {
       ignore = true
     }
-  }, [])
+  }, [initialCategories])
 
-  // URL 파라미터가 바뀔 때마다 백엔드 API에서 실시간 데이터 로드
+  // 서버 초기 데이터가 없는 전환이거나 사용자가 재시도를 누른 경우에만 클라이언트에서 로드합니다.
   useEffect(() => {
+    const isRetry = retryCount > lastRetryRef.current
+    if (isRetry) {
+      lastRetryRef.current = retryCount
+    }
+    if (!isRetry && (hasInitialSnapshot || loadedKeyRef.current === currentQueryKey)) {
+      if (hasInitialSnapshot) {
+        loadedKeyRef.current = currentQueryKey
+      }
+      return
+    }
+
     let ignore = false
     setLoading(true)
     setError(null)
@@ -171,6 +222,7 @@ export function ProductGrid() {
     })
       .then((res) => {
         if (!ignore) {
+          loadedKeyRef.current = currentQueryKey
           setProducts(res.content)
           setTotalPages(res.totalPages)
           setTotalElements(res.totalElements)
@@ -192,7 +244,16 @@ export function ProductGrid() {
     return () => {
       ignore = true
     }
-  }, [currentCategory, currentSubcategory, currentKeyword, currentSort, currentPage, retryCount])
+  }, [
+    currentCategory,
+    currentSubcategory,
+    currentKeyword,
+    currentSort,
+    currentPage,
+    currentQueryKey,
+    hasInitialSnapshot,
+    retryCount,
+  ])
 
   const pushQueryUpdate = (patch: {
     category?: string | null

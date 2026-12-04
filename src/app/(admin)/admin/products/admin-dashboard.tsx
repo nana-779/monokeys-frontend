@@ -683,6 +683,8 @@ function ProductForm({
               </p>
               <img
                 className="h-28 w-28 rounded-lg border border-zinc-200 object-cover"
+                decoding="async"
+                loading="lazy"
                 src={initialProduct.thumbnailUrl}
                 alt={initialProduct.name}
               />
@@ -727,6 +729,8 @@ function ProductForm({
               >
                 <img
                   className="h-full w-full object-cover"
+                  decoding="async"
+                  loading="lazy"
                   src={image.url}
                   alt={image.name}
                 />
@@ -1646,6 +1650,8 @@ function ProductDetailDialog({
         {product.thumbnailUrl && (
           <img
             className="mb-5 h-40 w-40 rounded-xl border border-zinc-200 object-cover"
+            decoding="async"
+            loading="lazy"
             src={product.thumbnailUrl}
             alt={product.name}
           />

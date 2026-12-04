@@ -298,6 +298,8 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
         <img
           id="Cart-Item-Img"
           className={`rounded-sm border border-zinc-200 object-cover transition-opacity ${checked ? "" : "opacity-55"}`}
+          decoding="async"
+          loading="lazy"
           src={product.thumbnailUrl}
           alt={product.name || "상품 이미지"}
         />

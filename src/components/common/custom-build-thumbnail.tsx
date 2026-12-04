@@ -45,12 +45,14 @@ export function CustomBuildThumbnail({
   alt,
   className = '',
   id,
+  loading = 'lazy',
 }: {
   parts?: CustomBuildThumbnailPart[]
   fallbackUrl?: string | null
   alt: string
   className?: string
   id?: string
+  loading?: 'lazy' | 'eager'
 }) {
   const orderedSlots = useMemo(() => sortPartsForCollage(parts ?? []).slice(0, 4), [parts])
   const signature = useMemo(
@@ -96,6 +98,8 @@ export function CustomBuildThumbnail({
                   src={url}
                   alt={partName}
                   className="size-full object-cover"
+                  decoding="async"
+                  loading={loading}
                   onError={() => markFailed(url)}
                 />
               ) : (
@@ -124,6 +128,8 @@ export function CustomBuildThumbnail({
         src={singleUrl}
         alt={alt}
         className={`object-cover ${className}`}
+        decoding="async"
+        loading={loading}
         onError={() => markFailed(singleUrl)}
       />
     )

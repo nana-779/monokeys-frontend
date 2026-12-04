@@ -85,7 +85,50 @@ export function HomePageSkeleton() {
 }
 
 /** ProductDetailView와 1:1로 맞춘 상품 상세(일반/커스텀 공용) 스켈레톤 */
-export function ProductDetailSkeleton() {
+export function ProductDetailSkeleton({ embedded = false }: { embedded?: boolean } = {}) {
+  const grid = (
+    <div
+      aria-busy={embedded ? 'true' : undefined}
+      aria-label={embedded ? '커스텀 키캡 에디터를 불러오는 중입니다' : undefined}
+      className="grid grid-cols-[1.25fr_.75fr] gap-16 max-lg:grid-cols-1"
+      role={embedded ? 'status' : undefined}
+    >
+      <div>
+        <Skeleton className="aspect-square w-full rounded-xl" />
+        <div className="mt-4 grid grid-cols-4 gap-3 sm:grid-cols-6">
+          {[0, 1, 2, 3].map((idx) => (
+            <Skeleton className="aspect-square w-full rounded-md" key={idx} />
+          ))}
+        </div>
+      </div>
+
+      <div className="space-y-6 lg:sticky lg:top-28 lg:self-start">
+        <Skeleton className="h-3.5 w-32 rounded" />
+        <Skeleton className="h-12 w-4/5 rounded" tone="strong" />
+        <Skeleton className="h-8 w-32 rounded" tone="strong" />
+        <div className="space-y-2.5 border-y border-zinc-200 py-6">
+          <Skeleton className="h-4 w-full rounded" />
+          <Skeleton className="h-4 w-11/12 rounded" />
+          <Skeleton className="h-4 w-2/3 rounded" />
+        </div>
+        <div className="flex gap-3">
+          <Skeleton className="h-14 w-28 rounded-md" />
+          <Skeleton className="h-14 flex-1 rounded-md" tone="strong" />
+        </div>
+        <div className="space-y-4 border-t border-zinc-200 pt-7">
+          {[0, 1, 2, 3].map((row) => (
+            <div className="flex items-center justify-between" key={row}>
+              <Skeleton className="h-4 w-20 rounded" />
+              <Skeleton className="h-4 w-28 rounded" tone="strong" />
+            </div>
+          ))}
+        </div>
+      </div>
+    </div>
+  )
+
+  if (embedded) return grid
+
   return (
     <section
       aria-busy="true"
@@ -93,39 +136,7 @@ export function ProductDetailSkeleton() {
       className="mx-auto w-[min(80%,1440px)] py-10 max-lg:w-[92%]"
       role="status"
     >
-      <div className="grid grid-cols-[1.25fr_.75fr] gap-16 max-lg:grid-cols-1">
-        <div>
-          <Skeleton className="aspect-square w-full rounded-xl" />
-          <div className="mt-4 grid grid-cols-4 gap-3 sm:grid-cols-6">
-            {[0, 1, 2, 3].map((idx) => (
-              <Skeleton className="aspect-square w-full rounded-md" key={idx} />
-            ))}
-          </div>
-        </div>
-
-        <div className="space-y-6 lg:sticky lg:top-28 lg:self-start">
-          <Skeleton className="h-3.5 w-32 rounded" />
-          <Skeleton className="h-12 w-4/5 rounded" tone="strong" />
-          <Skeleton className="h-8 w-32 rounded" tone="strong" />
-          <div className="space-y-2.5 border-y border-zinc-200 py-6">
-            <Skeleton className="h-4 w-full rounded" />
-            <Skeleton className="h-4 w-11/12 rounded" />
-            <Skeleton className="h-4 w-2/3 rounded" />
-          </div>
-          <div className="flex gap-3">
-            <Skeleton className="h-14 w-28 rounded-md" />
-            <Skeleton className="h-14 flex-1 rounded-md" tone="strong" />
-          </div>
-          <div className="space-y-4 border-t border-zinc-200 pt-7">
-            {[0, 1, 2, 3].map((row) => (
-              <div className="flex items-center justify-between" key={row}>
-                <Skeleton className="h-4 w-20 rounded" />
-                <Skeleton className="h-4 w-28 rounded" tone="strong" />
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+      {grid}
     </section>
   )
 }

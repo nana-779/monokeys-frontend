@@ -81,7 +81,7 @@ export function KeyboardMountPreview({
     if (isTarget) {
       return (
         <div
-          className="relative flex h-10 items-center justify-center overflow-hidden rounded-[5px] border border-[#A1A1AA] bg-white p-[3px] shadow-xs max-sm:h-7 max-sm:p-[2px]"
+          className="relative flex h-10 items-center justify-center overflow-hidden rounded-[5px] border border-[#A1A1AA] bg-white p-0.75 shadow-xs max-sm:h-7 max-sm:p-0.5"
           key={id}
           style={flexStyle}
           title={`내 커스텀 키캡 (${meta.keyType})`}
@@ -95,6 +95,7 @@ export function KeyboardMountPreview({
               <img
                 alt="커스텀 키캡 장착 미리보기"
                 className="h-full w-full object-cover"
+                decoding="async"
                 src={previewDataUrl}
               />
             ) : (
@@ -127,10 +128,10 @@ export function KeyboardMountPreview({
             흰색 테두리 위치({target.description})에 내 디자인이 실시간 반영됩니다.
           </p>
         </div>
-        <div className="flex items-center gap-1 rounded-[4px] p-0.5 text-xs">
+        <div className="flex items-center gap-1 rounded-sm p-0.5 text-xs">
           {CASE_FINISHES.map((finish) => (
             <button
-              className={`h-7 rounded-[4px] px-3 transition ${
+              className={`h-7 rounded-sm px-3 transition ${
                 caseFinish.id === finish.id
                   ? 'bg-[#F0F0F1] font-bold text-[#18181B]'
                   : 'font-medium text-[#52525B] hover:text-[#18181B]'
@@ -213,7 +214,7 @@ export function KeyboardMountPreview({
                 meta.keyType === 'Space Bar'))
           return (
             <span
-              className={`inline-flex h-7 items-center rounded-[4px] px-3 transition ${
+              className={`inline-flex h-7 items-center rounded-sm px-3 transition ${
                 isCurrent ? 'bg-[#F0F0F1] font-bold text-[#18181B]' : 'font-medium text-[#18181B]'
               }`}
               key={badge.keyType}

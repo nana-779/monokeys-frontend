@@ -273,6 +273,7 @@ export function ReviewEditorModal({
                     src={url}
                     alt={`첨부 리뷰 이미지 ${idx + 1}`}
                     className="size-full object-cover"
+                    decoding="async"
                   />
                   <button
                     aria-label={`첨부 이미지 ${idx + 1} 제거`}

@@ -2129,7 +2129,7 @@ export function CustomKeycapEditorView({ product }: CustomKeycapEditorViewProps)
           )}
 
           {activeTab === 'review' && (
-            <ProductReviewSection productId={product.id} compact />
+            <ProductReviewSection key={product.id} productId={product.id} compact />
           )}
         </div>
       </div>

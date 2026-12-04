@@ -25,7 +25,7 @@ import {
 import { useCart } from "@/features/cart/cart-provider";
 import { AuthCheckingContext, WithdrawalSessionContext } from "@/features/user/withdrawal-session";
 import { WishlistProvider } from "@/features/wishlist/wishlist-provider";
-import { ApiRequestError, AUTH_SESSION_STORAGE_KEY } from "@/lib/api-client";
+import { API_BASE_URL, ApiRequestError, AUTH_SESSION_STORAGE_KEY } from "@/lib/api-client";
 import { ProductCartContext } from "@/features/cart/components/CartContext";
 import { ProductType } from "@/features/cart/interface/Product";
 
@@ -453,15 +453,18 @@ export function StoreShell({ children }: { children: ReactNode }) {
                         <span className="font-bold text-[#4285f4]">G</span>
                         Google로 로그인
                       </button>
-                      <button
-                        className="flex h-13 w-full cursor-not-allowed items-center justify-center gap-3 rounded-md bg-[#fee500] text-sm font-medium text-[#191919]"
-                        disabled
-                        title="OAuth 설정 후 이용할 수 있습니다"
-                        type="button"
+                      {/* AUTH-007 카카오 로그인: fetch가 아니라 페이지 이동으로 백엔드에 보냄
+                          (백엔드가 state 쿠키를 저장한 뒤 카카오 로그인 화면으로 다시 이동시키기 때문) */}
+                      <a
+                        aria-disabled={authPending}
+                        className={`flex h-13 w-full items-center justify-center gap-3 rounded-md bg-[#fee500] text-sm font-medium text-[#191919] transition hover:brightness-95 ${
+                          authPending ? "pointer-events-none opacity-40" : ""
+                        }`}
+                        href={`${API_BASE_URL}/api/auth/kakao`}
                       >
                         <span className="font-bold">K</span>
                         카카오로 로그인
-                      </button>
+                      </a>
                     </div>
                   </>
                 ) : (

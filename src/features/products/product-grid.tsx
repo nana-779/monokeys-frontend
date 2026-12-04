@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState, useTransition } from 'react'
+import { useEffect, useRef, useState, useTransition } from 'react'
 import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { BackendErrorState } from '@/components/common/backend-error-state'
 import { ProductCard } from '@/components/common/product-card'
@@ -162,9 +162,9 @@ export function ProductGrid({
   const [error, setError] = useState<string | null>(() =>
     hasInitialSnapshot ? initialError : null,
   )
-  const [loadedKey, setLoadedKey] = useState<string | null>(() =>
-    hasInitialSnapshot ? currentQueryKey : null,
-  )
+  // 렌더링에 직접 쓰이지 않는 로드 완료 키·재시도 회차는 ref로 관리해 성공 직후 useEffect 재실행을 막습니다.
+  const loadedKeyRef = useRef<string | null>(hasInitialSnapshot ? currentQueryKey : null)
+  const lastRetryRef = useRef(0)
   const [prevInitialKey, setPrevInitialKey] = useState<string | undefined>(initialQueryKey)
   const [retryCount, setRetryCount] = useState(0)
 
@@ -172,13 +172,11 @@ export function ProductGrid({
   if (initialQueryKey !== undefined && initialQueryKey !== prevInitialKey) {
     setPrevInitialKey(initialQueryKey)
     if (initialData != null || initialError != null) {
-      setLoadedKey(initialQueryKey)
       setProducts(initialData?.content ?? [])
       setTotalPages(initialData?.totalPages ?? 1)
       setTotalElements(initialData?.totalElements ?? 0)
       setError(initialError ?? null)
       setLoading(false)
-      setRetryCount(0)
     }
   }
 
@@ -199,7 +197,16 @@ export function ProductGrid({
 
   // 서버 초기 데이터가 없는 전환이거나 사용자가 재시도를 누른 경우에만 클라이언트에서 로드합니다.
   useEffect(() => {
-    if (currentQueryKey === loadedKey && retryCount === 0) return
+    const isRetry = retryCount > lastRetryRef.current
+    if (isRetry) {
+      lastRetryRef.current = retryCount
+    }
+    if (!isRetry && (hasInitialSnapshot || loadedKeyRef.current === currentQueryKey)) {
+      if (hasInitialSnapshot) {
+        loadedKeyRef.current = currentQueryKey
+      }
+      return
+    }
 
     let ignore = false
     setLoading(true)
@@ -215,10 +222,10 @@ export function ProductGrid({
     })
       .then((res) => {
         if (!ignore) {
+          loadedKeyRef.current = currentQueryKey
           setProducts(res.content)
           setTotalPages(res.totalPages)
           setTotalElements(res.totalElements)
-          setLoadedKey(currentQueryKey)
         }
       })
       .catch((err) => {
@@ -244,7 +251,7 @@ export function ProductGrid({
     currentSort,
     currentPage,
     currentQueryKey,
-    loadedKey,
+    hasInitialSnapshot,
     retryCount,
   ])
 

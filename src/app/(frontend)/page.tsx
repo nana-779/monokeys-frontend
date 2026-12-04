@@ -120,18 +120,14 @@ export default async function HomePage() {
           <div className="grid grid-cols-4 gap-5 max-lg:grid-cols-2 max-sm:grid-cols-1">
             {categoryCards.map((category, index) => (
               <Link
-                className="group flex aspect-4/5 flex-col justify-between rounded-xl bg-white p-7 shadow-[0_16px_40px_rgba(0,0,0,0.035)] transition hover:-translate-y-1"
+                className="group flex min-h-56 flex-col rounded-xl bg-white p-7 shadow-[0_16px_40px_rgba(0,0,0,0.035)] transition hover:-translate-y-1"
                 href={category.href}
                 key={category.label}
               >
                 <span className="text-[10px] font-semibold tracking-[0.18em]">0{index + 1}</span>
-                <div>
-                  <h3 className="text-2xl font-medium tracking-[-0.04em]">{category.label}</h3>
-                  <div className="mt-3 flex items-center justify-between gap-3 text-sm text-zinc-500">
-                    <span>{category.detail}</span>
-                    <ArrowIcon className="shrink-0 transition-transform group-hover:translate-x-1" />
-                  </div>
-                </div>
+                <h3 className="mt-3 text-2xl font-medium tracking-[-0.04em]">{category.label}</h3>
+                <p className="mt-5 mb-6 break-keep text-sm leading-relaxed text-zinc-500">{category.detail}</p>
+                <ArrowIcon className="mt-auto size-5 shrink-0 self-end text-zinc-500 transition-transform group-hover:translate-x-1" />
               </Link>
             ))}
           </div>

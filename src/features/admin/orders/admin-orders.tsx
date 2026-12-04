@@ -15,20 +15,22 @@ const labels: Record<string, string> = {
   CONFIRMED: '구매 확정',
   FAILED: '결제 실패'
 }
-const headings = [
-  '저장',
-  '선택',
-  '주문 번호 / 결제 일시',
-  '주문 상품',
-  '주문 상태',
-  '배송 상태',
-  '배송사',
-  '트래킹 넘버',
-  '결제 금액',
-  '주문자',
-  '연락처',
-  '배송지',
-  '배송메모',
+const ORDERS_PER_PAGE = 20
+
+const columns = [
+  { label: '저장', width: 54 },
+  { label: '선택', width: 48 },
+  { label: '주문 번호 / 결제 일시', width: 174 },
+  { label: '주문 상품', width: 224 },
+  { label: '주문 상태', width: 82 },
+  { label: '배송 상태', width: 88 },
+  { label: '배송사', width: 102 },
+  { label: '트래킹 넘버', width: 150 },
+  { label: '결제 금액', width: 96 },
+  { label: '주문자', width: 76 },
+  { label: '연락처', width: 116 },
+  { label: '배송지', width: 250 },
+  { label: '배송메모', width: 172 },
 ]
 const inputStyle = 'rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-xs'
 
@@ -57,7 +59,7 @@ function AdminOrderRow({ order, onSaved }: { order: AdminOrder; onSaved: () => P
   ) {
     return (
       <input
-        className={inputStyle}
+        className={`w-full min-w-0 ${inputStyle}`}
         aria-label={label}
         placeholder={label}
         inputMode={key === 'phone' ? 'numeric' : undefined}
@@ -160,7 +162,7 @@ function AdminOrderRow({ order, onSaved }: { order: AdminOrder; onSaved: () => P
       </tr>
       {error && (
         <tr>
-          <td colSpan={headings.length} role="alert" className="p-2 text-sm text-red-700">
+          <td colSpan={columns.length} role="alert" className="p-2 text-sm text-red-700">
             {error}
           </td>
         </tr>
@@ -202,9 +204,9 @@ export default function AdminOrders() {
           o.orderStatus !== 'FAILED' &&
           o.paymentStatus !== 'CANCELLED')),
   )
-  const pages = Math.max(1, Math.ceil(visible.length / 50))
+  const pages = Math.max(1, Math.ceil(visible.length / ORDERS_PER_PAGE))
   const currentPage = Math.min(page, pages)
-  const pageOrders = visible.slice((currentPage - 1) * 50, currentPage * 50)
+  const pageOrders = visible.slice((currentPage - 1) * ORDERS_PER_PAGE, currentPage * ORDERS_PER_PAGE)
 
   return (
     <section className="space-y-4 rounded-xl border border-zinc-200 bg-white p-4 sm:p-6">
@@ -273,15 +275,18 @@ export default function AdminOrders() {
       ) : (
         <>
           <p className="text-xs text-zinc-600">
-            조회 결과 {visible.length}건 · 수정할 주문을 선택하세요.
+            수정할 주문을 선택하세요.
           </p>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1632px] text-left">
+            <table className="w-full min-w-[1632px] table-fixed text-left [overflow-wrap:anywhere]">
+              <colgroup>
+                {columns.map(({ label, width }) => <col key={label} style={{ width }} />)}
+              </colgroup>
               <thead className="border-y border-zinc-200 text-xs text-zinc-700">
                 <tr>
-                  {headings.map((h) => (
-                    <th scope="col" key={h} className="px-2 py-3">
-                      {h}
+                  {columns.map(({ label }) => (
+                    <th scope="col" key={label} className="px-2 py-3">
+                      {label}
                     </th>
                   ))}
                 </tr>
@@ -293,20 +298,30 @@ export default function AdminOrders() {
               </tbody>
             </table>
           </div>
-          {pages > 1 && (
-            <nav aria-label="주문 페이지" className="flex justify-center gap-4 text-sm">
-              <button disabled={currentPage === 1} onClick={() => setPage(currentPage - 1)}>
+          {!visible.length && <p className="py-6 text-center text-sm">조회된 주문이 없습니다.</p>}
+          <nav aria-label="주문 페이지" className="flex items-center justify-between border-t border-zinc-100 px-5 py-4 text-xs text-zinc-400">
+            <span>
+              전체 {orders.length}건 중 {visible.length}건 표시 · {currentPage} / {pages} 페이지
+            </span>
+            <div className="flex items-center gap-2">
+              <button
+                className="h-8 rounded-md border border-zinc-200 px-3 text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={currentPage === 1}
+                onClick={() => setPage(currentPage - 1)}
+                type="button"
+              >
                 이전
               </button>
-              <span>
-                {currentPage} / {pages}
-              </span>
-              <button disabled={currentPage === pages} onClick={() => setPage(currentPage + 1)}>
+              <button
+                className="h-8 rounded-md border border-zinc-200 px-3 text-zinc-700 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-40"
+                disabled={currentPage >= pages}
+                onClick={() => setPage(currentPage + 1)}
+                type="button"
+              >
                 다음
               </button>
-            </nav>
-          )}
-          {!visible.length && <p className="py-6 text-center text-sm">조회된 주문이 없습니다.</p>}
+            </div>
+          </nav>
         </>
       )}
     </section>

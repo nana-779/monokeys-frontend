@@ -1264,7 +1264,7 @@ function ProductList({
   deleting: boolean;
   onRegister: () => void;
 }) {
-  const ADMIN_PAGE_SIZE = 10;
+  const ADMIN_PAGE_SIZE = 20;
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");

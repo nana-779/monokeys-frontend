@@ -269,6 +269,8 @@ export function ProductReviewSection({
                             src={img.imageUrl}
                             alt={`리뷰 첨부 사진 ${idx + 1}`}
                             className="size-full object-cover"
+                            decoding="async"
+                            loading="lazy"
                           />
                         </button>
                       ))}

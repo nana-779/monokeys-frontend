@@ -311,6 +311,8 @@ export function MyReviewsView() {
                           src={img.imageUrl}
                           alt={`첨부 리뷰 이미지 ${idx + 1}`}
                           className="size-full object-cover"
+                          decoding="async"
+                          loading="lazy"
                         />
                       </button>
                     ))}

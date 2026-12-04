@@ -115,6 +115,7 @@ export function ReviewImageLightbox({
         src={imageUrl}
         alt="확대된 리뷰 사진"
         className="max-h-[85vh] max-w-4xl rounded-xl object-contain"
+        decoding="async"
         onClick={(e) => e.stopPropagation()}
       />
     </div>

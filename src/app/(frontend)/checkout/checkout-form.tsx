@@ -939,6 +939,8 @@ function CheckoutOrderItem({ item }: { item: (typeof useCart extends () => { sel
             src={item.image}
             alt={item.name}
             className="size-16 shrink-0 rounded-md border border-zinc-200 object-cover"
+            decoding="async"
+            loading="lazy"
           />
         ) : (
           <div className="flex size-16 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-zinc-100 text-[10px] text-zinc-400">

@@ -14,7 +14,7 @@ export function ProductCard({
 
   return (
     <Link
-      className={`group flex aspect-[4/5] flex-col overflow-hidden rounded-xl bg-zinc-100 transition ${isSoldOut ? 'opacity-80' : ''}`}
+      className={`group flex aspect-4/5 flex-col overflow-hidden rounded-xl bg-zinc-100 transition ${isSoldOut ? 'opacity-80' : ''}`}
       href={`/products/${product.id}`}
     >
       <div className="relative min-h-0 flex-1 overflow-hidden">
@@ -40,7 +40,7 @@ export function ProductCard({
       </div>
       <div className="flex min-h-24 items-end justify-between gap-4 px-5 py-5">
         <div className="min-w-0">
-          <h3 className="truncate text-sm font-medium tracking-[-0.025em]" title={product.name}>
+          <h3 className="truncate text-sm font-medium tracking-tight" title={product.name}>
             {product.name}
           </h3>
           <p className="mt-1 truncate text-[11px] text-zinc-500">

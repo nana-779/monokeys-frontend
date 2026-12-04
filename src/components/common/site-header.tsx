@@ -657,6 +657,8 @@ export function SiteHeader({
                                   <img
                                     alt={image.alt || item.name}
                                     className="h-full w-full object-cover"
+                                    decoding="async"
+                                    loading="lazy"
                                     src={image.url}
                                   />
                                 ) : (

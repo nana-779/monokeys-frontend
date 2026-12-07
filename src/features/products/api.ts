@@ -4,6 +4,7 @@ import type { Category, GetProductsParams, ProductListResponse } from './types'
 
 const CATEGORIES_REVALIDATE_SECONDS = 300
 const PRODUCTS_REVALIDATE_SECONDS = 30
+const MAX_CACHED_PRODUCT_PAGE = 20
 
 export type ParsedProductListQuery = {
   category: string
@@ -96,10 +97,26 @@ export async function getPaginatedProducts(
   if (params.size !== undefined) search.set('size', String(params.size))
 
   const queryString = search.toString() ? `?${search.toString()}` : ''
-  return await productRequest<ProductListResponse>(`/api/products${queryString}`, {
-    revalidate: PRODUCTS_REVALIDATE_SECONDS,
-    tags: ['products'],
-  })
+  const hasInvalidPage =
+    params.page !== undefined &&
+    (!Number.isInteger(params.page) || params.page < 0 || params.page > MAX_CACHED_PRODUCT_PAGE)
+  const hasInvalidSize =
+    params.size !== undefined &&
+    (!Number.isInteger(params.size) || params.size < 1 || params.size > 100)
+  const skipServerCache =
+    Boolean(params.keyword && params.keyword.trim()) ||
+    hasInvalidPage ||
+    hasInvalidSize
+
+  return await productRequest<ProductListResponse>(
+    `/api/products${queryString}`,
+    skipServerCache
+      ? { cache: 'no-store' }
+      : {
+          revalidate: PRODUCTS_REVALIDATE_SECONDS,
+          tags: ['products'],
+        },
+  )
 }
 
 /**

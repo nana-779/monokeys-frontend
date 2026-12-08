@@ -13,7 +13,27 @@ if (publicOrigin) {
   }
 }
 
+const securityHeaders = [
+  {
+    key: 'X-Frame-Options',
+    value: 'SAMEORIGIN',
+  },
+  {
+    key: 'X-Content-Type-Options',
+    value: 'nosniff',
+  },
+  {
+    key: 'Referrer-Policy',
+    value: 'strict-origin-when-cross-origin',
+  },
+  {
+    key: 'Permissions-Policy',
+    value: 'camera=(), microphone=(), geolocation=()',
+  },
+]
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   turbopack: { root: path.resolve(dirname) },
   output: 'standalone',
   images: {
@@ -24,6 +44,14 @@ const nextConfig: NextConfig = {
   allowedDevOrigins,
   env: {
     NEXT_PUBLIC_SITE_URL: process.env.FIGMA_PUBLIC_URL || 'http://localhost:3000',
+  },
+  async headers() {
+    return [
+      {
+        source: '/:path*',
+        headers: securityHeaders,
+      },
+    ]
   },
 }
 

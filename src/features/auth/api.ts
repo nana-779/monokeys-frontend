@@ -11,6 +11,8 @@ export type ApiUser = {
   postalCode?: string | null
   roadAddress?: string | null
   detailAddress?: string | null
+  // 비밀번호로 로그인하는 회원인지 (카카오 회원은 false). 비밀번호 변경 메뉴·탈퇴 방식을 나눌 때 사용 (AUTH-007)
+  hasPassword?: boolean
 }
 
 // 백엔드 응답 형식(팀 ApiResponse): { success, message, data: { user: { id, email, role } } }
@@ -25,6 +27,7 @@ export type ServerUser = {
   postalCode?: string | null
   roadAddress?: string | null
   detailAddress?: string | null
+  hasPassword?: boolean
 }
 
 type ServerUserResponse = { success: boolean; message: string | null; data: { user: ServerUser } }
@@ -40,6 +43,8 @@ export function toApiUser(user: ServerUser): ApiUser {
     postalCode: user.postalCode || null,
     roadAddress: user.roadAddress || null,
     detailAddress: user.detailAddress || null,
+    // 값이 없으면(이전 백엔드 응답) 기존처럼 비밀번호 회원으로 봄
+    hasPassword: user.hasPassword !== false,
   }
 }
 

@@ -308,6 +308,8 @@ export async function apiRequest<T>(
   const changesCookies = login
     || (pathname === "/api/auth/logout" && method === "POST")
     || (pathname === "/api/users/me" && method === "DELETE")
+    // 카카오 회원 탈퇴도 인증 쿠키를 만료시키므로 일반 탈퇴와 같이 처리 (AUTH-007)
+    || (pathname === "/api/users/me/social" && method === "DELETE")
     || (pathname === "/api/users/me/password" && method === "PATCH");
   const revision = readSessionRevision();
 

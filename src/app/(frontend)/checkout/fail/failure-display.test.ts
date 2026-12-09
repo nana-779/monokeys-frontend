@@ -1,6 +1,22 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { resolveCheckoutFailureDisplay } from './failure-display'
+import { PAYMENT_HANDOFF_ORDER_KEY } from '../api'
+import { consumeVerifiedFailureNotification, resolveCheckoutFailureDisplay } from './failure-display'
+
+function memoryStorage(initial: Record<string, string> = {}) {
+  const map = new Map(Object.entries(initial))
+  return {
+    getItem(key: string) {
+      return map.get(key) ?? null
+    },
+    removeItem(key: string) {
+      map.delete(key)
+    },
+    peek(key: string) {
+      return map.get(key) ?? null
+    },
+  }
+}
 
 test('ignores attacker-supplied URL message and renders fixed guidance for known failure codes', () => {
   const result = resolveCheckoutFailureDisplay(
@@ -44,4 +60,80 @@ test('treats missing, duplicate, malformed, or unconfirmed failure codes as pend
     assert.equal(result.message.includes('임의메시지'), false)
     assert.equal(result.message.includes('script'), false)
   }
+})
+
+test('blocks auto-cancellation on unsolicited GET visit without matching session handoff', () => {
+  const emptyStorage = memoryStorage()
+  assert.equal(
+    consumeVerifiedFailureNotification(
+      new URLSearchParams({ orderId: 'ORD-123', code: 'USER_CANCEL' }),
+      emptyStorage,
+    ),
+    null,
+  )
+
+  const otherOrderStorage = memoryStorage({ [PAYMENT_HANDOFF_ORDER_KEY]: 'ORD-OTHER' })
+  assert.equal(
+    consumeVerifiedFailureNotification(
+      new URLSearchParams({ orderId: 'ORD-123', code: 'USER_CANCEL' }),
+      otherOrderStorage,
+    ),
+    null,
+  )
+  assert.equal(otherOrderStorage.peek(PAYMENT_HANDOFF_ORDER_KEY), 'ORD-OTHER')
+  assert.equal(
+    consumeVerifiedFailureNotification(
+      new URLSearchParams({ orderId: 'ORD-123', code: 'USER_CANCEL' }),
+      null,
+    ),
+    null,
+  )
+})
+
+test('consumes matching handoff once for known definitive failure codes only', () => {
+  const storage = memoryStorage({ [PAYMENT_HANDOFF_ORDER_KEY]: 'ORD-123' })
+
+  // 미등록/위조 코드나 미확인 코드로는 소비·취소하지 않는다
+  assert.equal(
+    consumeVerifiedFailureNotification(
+      new URLSearchParams({ orderId: 'ORD-123', code: 'PAYMENT_FAILED' }),
+      storage,
+    ),
+    null,
+  )
+  assert.equal(
+    consumeVerifiedFailureNotification(
+      new URLSearchParams({ orderId: 'ORD-123', code: 'NETWORK_ERROR' }),
+      storage,
+    ),
+    null,
+  )
+  assert.equal(
+    consumeVerifiedFailureNotification(
+      new URLSearchParams('orderId=ORD-123&orderId=ORD-999&code=USER_CANCEL'),
+      storage,
+    ),
+    null,
+  )
+  assert.equal(storage.peek(PAYMENT_HANDOFF_ORDER_KEY), 'ORD-123')
+
+  const first = consumeVerifiedFailureNotification(
+    new URLSearchParams({ orderId: 'ORD-123', code: 'USER_CANCEL', message: '외부문구' }),
+    storage,
+  )
+  assert.deepEqual(first, {
+    orderId: 'ORD-123',
+    code: 'USER_CANCEL',
+    message: '결제가 취소되었습니다. 다시 시도할 수 있습니다.',
+  })
+  assert.equal(storage.peek(PAYMENT_HANDOFF_ORDER_KEY), null)
+
+  // 새로고침·재방문 시 2차 취소 호출 차단
+  assert.equal(
+    consumeVerifiedFailureNotification(
+      new URLSearchParams({ orderId: 'ORD-123', code: 'USER_CANCEL' }),
+      storage,
+    ),
+    null,
+  )
 })

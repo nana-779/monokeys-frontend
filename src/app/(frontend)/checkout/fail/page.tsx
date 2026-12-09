@@ -1,22 +1,33 @@
 'use client'
 
-import { Suspense, useEffect } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { failPaymentApi } from '../api'
-import { resolveCheckoutFailureDisplay } from './failure-display'
+import { consumeVerifiedFailureNotification, resolveCheckoutFailureDisplay } from './failure-display'
 
 function CheckoutFailContent() {
   const searchParams = useSearchParams()
+  const notifiedRef = useRef(false)
 
   const { pending, code, message } = resolveCheckoutFailureDisplay(searchParams)
-  const orderId = searchParams.get('orderId') || ''
 
   useEffect(() => {
-    if (orderId && !pending) {
-      void failPaymentApi(orderId, message, code)
+    if (notifiedRef.current) return
+
+    let storage: Storage | null = null
+    try {
+      storage = window.sessionStorage
+    } catch {
+      storage = null
     }
-  }, [orderId, code, message, pending])
+
+    const verified = consumeVerifiedFailureNotification(searchParams, storage)
+    if (!verified) return
+
+    notifiedRef.current = true
+    void failPaymentApi(verified.orderId, verified.message, verified.code)
+  }, [searchParams])
 
   if (pending) {
     return (

@@ -6,7 +6,9 @@ import { getCurrentUser } from '@/features/auth/api'
 import { getMyAddresses, type SavedAddress } from '@/features/user/api'
 import { formatPrice } from '@/lib/store-shared'
 import { ApiRequestError } from '@/lib/api-client'
-import { APPROVAL_PENDING_ORDER_KEY, cancelPendingOrderApi, submitOrderApi } from './api'
+import {
+  APPROVAL_PENDING_ORDER_KEY, PAYMENT_HANDOFF_ORDER_KEY, cancelPendingOrderApi, submitOrderApi,
+} from './api'
 import { createCheckoutPaymentFlow, setCheckoutWidgetAmount, type CheckoutPaymentState } from './checkout-payment'
 import { useTossWidgets } from '@/features/payments/use-toss-widgets'
 import {
@@ -105,6 +107,7 @@ export function CheckoutForm() {
 
   useEffect(() => {
     try {
+      sessionStorage.removeItem(PAYMENT_HANDOFF_ORDER_KEY)
       paymentFlow.restore(
         sessionStorage.getItem(PENDING_ORDER_KEY),
         Boolean(sessionStorage.getItem(APPROVAL_PENDING_ORDER_KEY)),
@@ -423,14 +426,28 @@ export function CheckoutForm() {
         await setCheckoutWidgetAmount(widgets, amount, () => readyWidgetRef.current === prepared)
         ensureWidgetIsCurrent()
       },
-      requestPayment: (orderId) => widgets.requestPayment({
-        orderId,
-        orderName,
-        customerEmail: cleanEmail,
-        customerName: cleanRecipientName,
-        successUrl: `${window.location.origin}/checkout/success`,
-        failUrl: `${window.location.origin}/checkout/fail`,
-      }),
+      requestPayment: async (orderId) => {
+        try {
+          sessionStorage.setItem(PAYMENT_HANDOFF_ORDER_KEY, orderId)
+        } catch { /* 저장소를 사용할 수 없음 */ }
+        try {
+          return await widgets.requestPayment({
+            orderId,
+            orderName,
+            customerEmail: cleanEmail,
+            customerName: cleanRecipientName,
+            successUrl: `${window.location.origin}/checkout/success`,
+            failUrl: `${window.location.origin}/checkout/fail`,
+          })
+        } catch (error) {
+          try {
+            if (sessionStorage.getItem(PAYMENT_HANDOFF_ORDER_KEY) === orderId) {
+              sessionStorage.removeItem(PAYMENT_HANDOFF_ORDER_KEY)
+            }
+          } catch { /* 저장소를 사용할 수 없음 */ }
+          throw error
+        }
+      },
     })
   }
 

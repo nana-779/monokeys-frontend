@@ -1,4 +1,4 @@
-import { isProviderFailureUnconfirmed } from '../api'
+import { PAYMENT_HANDOFF_ORDER_KEY, isProviderFailureUnconfirmed } from '../api'
 
 export type CheckoutFailureDisplay = {
   pending: boolean
@@ -6,7 +6,14 @@ export type CheckoutFailureDisplay = {
   message: string
 }
 
+export type VerifiedFailureNotification = {
+  orderId: string
+  code: string
+  message: string
+}
+
 type SearchParamReader = Pick<URLSearchParams, 'getAll'>
+type HandoffStorage = Pick<Storage, 'getItem' | 'removeItem'>
 
 const DEFAULT_FAILURE_CODE = 'PAYMENT_FAILED'
 const DEFAULT_FAILURE_MESSAGE = '결제 처리에 실패했습니다. 결제 수단을 확인한 뒤 다시 시도해 주세요.'
@@ -61,8 +68,16 @@ const KNOWN_FAILURE_MESSAGES = new Map<string, string>([
   ['INVALID_ORDER_ID', DEFAULT_FAILURE_MESSAGE],
   ['INVALID_AMOUNT', DEFAULT_FAILURE_MESSAGE],
   ['PROVIDER_ERROR', DEFAULT_FAILURE_MESSAGE],
-  [DEFAULT_FAILURE_CODE, DEFAULT_FAILURE_MESSAGE],
 ])
+
+function readSingleOrderId(searchParams: SearchParamReader): string | null {
+  const values = searchParams.getAll('orderId')
+  if (values.length !== 1) return null
+
+  const trimmed = values[0]?.trim() ?? ''
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(trimmed)) return null
+  return trimmed
+}
 
 function readNormalizedFailureCode(searchParams: SearchParamReader): string | null {
   const values = searchParams.getAll('code')
@@ -98,6 +113,37 @@ export function resolveCheckoutFailureDisplay(searchParams: SearchParamReader): 
 
   return {
     pending: false,
+    code: normalizedCode,
+    message: resolvedMessage,
+  }
+}
+
+/**
+ * 단순 링크 접속·새로고침·위조 URL로 주문이 자동 취소되지 않도록,
+ * 현재 브라우저 세션에서 실제로 토스 결제창에 넘긴 주문번호와 알려진 확정 실패 코드가 일치할 때만 1회 소비합니다.
+ */
+export function consumeVerifiedFailureNotification(
+  searchParams: SearchParamReader,
+  storage?: HandoffStorage | null,
+): VerifiedFailureNotification | null {
+  const orderId = readSingleOrderId(searchParams)
+  const normalizedCode = readNormalizedFailureCode(searchParams)
+  if (!orderId || !normalizedCode || isProviderFailureUnconfirmed(normalizedCode)) {
+    return null
+  }
+
+  const resolvedMessage = KNOWN_FAILURE_MESSAGES.get(normalizedCode)
+  if (!resolvedMessage || !storage) {
+    return null
+  }
+
+  if (storage.getItem(PAYMENT_HANDOFF_ORDER_KEY) !== orderId) {
+    return null
+  }
+
+  storage.removeItem(PAYMENT_HANDOFF_ORDER_KEY)
+  return {
+    orderId,
     code: normalizedCode,
     message: resolvedMessage,
   }

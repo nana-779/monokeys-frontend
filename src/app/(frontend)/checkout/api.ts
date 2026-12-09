@@ -107,6 +107,7 @@ export function isProviderFailureUnconfirmed(code: string | null) {
 }
 
 export const APPROVAL_PENDING_ORDER_KEY = 'monokeys.checkout.pending-approval'
+export const PAYMENT_HANDOFF_ORDER_KEY = 'monokeys.checkout.handoff-order'
 
 function notifyPaymentFailure(orderId: string, message: string, code?: string, options?: RequestInit) {
   const params = new URLSearchParams({ orderId, message })

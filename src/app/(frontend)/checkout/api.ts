@@ -107,6 +107,7 @@ export function isProviderFailureUnconfirmed(code: string | null) {
 }
 
 export const APPROVAL_PENDING_ORDER_KEY = 'monokeys.checkout.pending-approval'
+export const PAYMENT_HANDOFF_ORDER_KEY = 'monokeys.checkout.handoff-order'
 
 function notifyPaymentFailure(orderId: string, message: string, code?: string, options?: RequestInit) {
   const params = new URLSearchParams({ orderId, message })
@@ -124,10 +125,15 @@ export async function cancelPendingOrderApi(
   if (result?.success !== true) throw new Error('주문 취소 응답을 확인하지 못했습니다.')
 }
 
-export async function failPaymentApi(orderId: string, message?: string, code?: string): Promise<void> {
+export async function failPaymentApi(orderId: string, message?: string, code?: string): Promise<boolean> {
   try {
-    await notifyPaymentFailure(orderId, message || '결제 실패', code)
-  } catch {
-    // 실패 통지는 최선형 처리
+    const result = await notifyPaymentFailure(orderId, message || '결제 실패', code)
+    return result?.success === true
+  } catch (error) {
+    // 400·403·404 같은 비일시적 상태는 재시도해도 바뀌지 않으므로 완료된 것으로 취급합니다.
+    if (error instanceof ApiRequestError && [400, 403, 404].includes(error.status)) {
+      return true
+    }
+    return false
   }
 }

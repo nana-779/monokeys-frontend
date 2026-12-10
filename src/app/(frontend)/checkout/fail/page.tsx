@@ -1,22 +1,41 @@
 'use client'
 
-import { Suspense, useEffect } from 'react'
+import { Suspense, useEffect, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { failPaymentApi } from '../api'
-import { resolveCheckoutFailureDisplay } from './failure-display'
+import { notifyVerifiedFailureOnce, readVerifiedFailureNotification, resolveCheckoutFailureDisplay } from './failure-display'
 
 function CheckoutFailContent() {
   const searchParams = useSearchParams()
+  const inFlightRef = useRef(false)
+  const settledRef = useRef(false)
 
   const { pending, code, message } = resolveCheckoutFailureDisplay(searchParams)
-  const orderId = searchParams.get('orderId') || ''
 
   useEffect(() => {
-    if (orderId && !pending) {
-      void failPaymentApi(orderId, message, code)
+    if (inFlightRef.current || settledRef.current) return
+
+    let storage: Storage | null = null
+    try {
+      storage = window.sessionStorage
+    } catch {
+      storage = null
     }
-  }, [orderId, code, message, pending])
+
+    if (!readVerifiedFailureNotification(searchParams, storage)) return
+
+    inFlightRef.current = true
+    void notifyVerifiedFailureOnce(searchParams, storage, failPaymentApi)
+      .then((settled) => {
+        if (settled) {
+          settledRef.current = true
+        }
+      })
+      .finally(() => {
+        inFlightRef.current = false
+      })
+  }, [searchParams])
 
   if (pending) {
     return (

@@ -4,7 +4,7 @@ import { Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import {
-  APPROVAL_PENDING_ORDER_KEY, canRetryPaymentApproval, confirmPaymentApi,
+  APPROVAL_PENDING_ORDER_KEY, PAYMENT_HANDOFF_ORDER_KEY, canRetryPaymentApproval, confirmPaymentApi,
   isApprovalUnconfirmed, recoverPaymentApi, type OrderResponseData,
 } from '../api'
 import { useCart } from '@/features/cart/cart-provider'
@@ -62,6 +62,12 @@ function CheckoutSuccessContent() {
   }, [paymentKey, orderId, amount, clearSelectedItems])
 
   useEffect(() => {
+    try {
+      if (orderId && sessionStorage.getItem(PAYMENT_HANDOFF_ORDER_KEY) === orderId) {
+        sessionStorage.removeItem(PAYMENT_HANDOFF_ORDER_KEY)
+      }
+    } catch { /* 저장소를 사용할 수 없음 */ }
+
     if (!paymentKey || !orderId || !Number.isSafeInteger(amount) || amount <= 0) {
       setStatus('error')
       setErrorMessage('결제 승인에 필요한 필수 파라미터가 누락되었습니다.')

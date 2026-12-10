@@ -1,4 +1,4 @@
-import { isProviderFailureUnconfirmed } from '../api'
+import { PAYMENT_HANDOFF_ORDER_KEY, isProviderFailureUnconfirmed } from '../api'
 
 export type CheckoutFailureDisplay = {
   pending: boolean
@@ -6,7 +6,14 @@ export type CheckoutFailureDisplay = {
   message: string
 }
 
+export type VerifiedFailureNotification = {
+  orderId: string
+  code: string
+  message: string
+}
+
 type SearchParamReader = Pick<URLSearchParams, 'getAll'>
+type HandoffStorage = Pick<Storage, 'getItem' | 'removeItem'>
 
 const DEFAULT_FAILURE_CODE = 'PAYMENT_FAILED'
 const DEFAULT_FAILURE_MESSAGE = '결제 처리에 실패했습니다. 결제 수단을 확인한 뒤 다시 시도해 주세요.'
@@ -61,8 +68,16 @@ const KNOWN_FAILURE_MESSAGES = new Map<string, string>([
   ['INVALID_ORDER_ID', DEFAULT_FAILURE_MESSAGE],
   ['INVALID_AMOUNT', DEFAULT_FAILURE_MESSAGE],
   ['PROVIDER_ERROR', DEFAULT_FAILURE_MESSAGE],
-  [DEFAULT_FAILURE_CODE, DEFAULT_FAILURE_MESSAGE],
 ])
+
+function readSingleOrderId(searchParams: SearchParamReader): string | null {
+  const values = searchParams.getAll('orderId')
+  if (values.length !== 1) return null
+
+  const trimmed = values[0]?.trim() ?? ''
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(trimmed)) return null
+  return trimmed
+}
 
 function readNormalizedFailureCode(searchParams: SearchParamReader): string | null {
   const values = searchParams.getAll('code')
@@ -101,4 +116,65 @@ export function resolveCheckoutFailureDisplay(searchParams: SearchParamReader): 
     code: normalizedCode,
     message: resolvedMessage,
   }
+}
+
+/**
+ * 단순 링크 접속·새로고침·위조 URL로 주문이 자동 취소되지 않도록,
+ * 현재 브라우저 세션에서 실제로 토스 결제창에 넘긴 주문번호와 알려진 확정 실패 코드가 일치하는지 검증합니다.
+ */
+export function readVerifiedFailureNotification(
+  searchParams: SearchParamReader,
+  storage?: Pick<Storage, 'getItem'> | null,
+): VerifiedFailureNotification | null {
+  const orderId = readSingleOrderId(searchParams)
+  const normalizedCode = readNormalizedFailureCode(searchParams)
+  if (!orderId || !normalizedCode || isProviderFailureUnconfirmed(normalizedCode)) {
+    return null
+  }
+
+  const resolvedMessage = KNOWN_FAILURE_MESSAGES.get(normalizedCode)
+  if (!resolvedMessage || !storage) {
+    return null
+  }
+
+  if (storage.getItem(PAYMENT_HANDOFF_ORDER_KEY) !== orderId) {
+    return null
+  }
+
+  return {
+    orderId,
+    code: normalizedCode,
+    message: resolvedMessage,
+  }
+}
+
+export function clearVerifiedFailureNotification(
+  orderId: string,
+  storage?: HandoffStorage | null,
+): void {
+  if (!storage) return
+  if (storage.getItem(PAYMENT_HANDOFF_ORDER_KEY) === orderId) {
+    storage.removeItem(PAYMENT_HANDOFF_ORDER_KEY)
+  }
+}
+
+/**
+ * 검증된 결제 실패 통지를 전송하고, 성공(또는 재시도 불필요 상태 확정)일 때만 세션 표식을 제거합니다.
+ * 일시적 네트워크·서버 오류 시에는 표식을 남겨 재방문·재렌더에서 다시 시도할 수 있게 합니다.
+ */
+export async function notifyVerifiedFailureOnce(
+  searchParams: SearchParamReader,
+  storage: HandoffStorage | null | undefined,
+  notifyFailure: (orderId: string, message: string, code: string) => Promise<boolean>,
+): Promise<boolean> {
+  const verified = readVerifiedFailureNotification(searchParams, storage)
+  if (!verified) {
+    return false
+  }
+
+  const settled = await notifyFailure(verified.orderId, verified.message, verified.code)
+  if (settled) {
+    clearVerifiedFailureNotification(verified.orderId, storage)
+  }
+  return settled
 }

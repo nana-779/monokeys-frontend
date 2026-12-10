@@ -92,15 +92,38 @@ async function requestWithdrawal<T>(
   }
 }
 
-// POST는 비밀번호 일치 여부를 받고, 실제 계정 처리는 아래 DELETE에서 수행합니다.
-export async function verifyWithdrawalPassword(password: string, signal: AbortSignal): Promise<boolean> {
-  const result = await requestWithdrawal<{ verified?: unknown } | null>(
+/** 비밀번호 재확인 결과입니다. 횟수 정보를 보내지 않는 백엔드에서는 횟수 값이 null입니다. */
+export type WithdrawalPasswordCheck = {
+  verified: boolean
+  failedCount: number | null
+  remainingAttempts: number | null
+  maxAttempts: number | null
+}
+
+// 0 이상의 정수일 때만 횟수로 인정하고, 없거나 형식이 다르면 null로 둡니다.
+function attemptCount(value: unknown): number | null {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null
+}
+
+// POST는 비밀번호 일치 여부와 실패 횟수 정보를 받고, 실제 계정 처리는 아래 DELETE에서 수행합니다.
+export async function verifyWithdrawalPassword(password: string, signal: AbortSignal): Promise<WithdrawalPasswordCheck> {
+  const result = await requestWithdrawal<{
+    verified?: unknown
+    failedCount?: unknown
+    remainingAttempts?: unknown
+    maxAttempts?: unknown
+  } | null>(
     '/api/users/me/verify-password', 'POST', { password }, 200, signal,
   )
   if (typeof result?.verified !== 'boolean') {
     throw new Error('비밀번호 확인 결과를 확인하지 못했습니다.')
   }
-  return result.verified
+  return {
+    verified: result.verified,
+    failedCount: attemptCount(result.failedCount),
+    remainingAttempts: attemptCount(result.remainingAttempts),
+    maxAttempts: attemptCount(result.maxAttempts),
+  }
 }
 
 // 최종 탈퇴는 팀 백엔드의 200과 success: true 응답을 확인합니다.

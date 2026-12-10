@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useLayoutEffect, useRef, useState, type FormEvent } from 'react'
-import { deleteCustomerAccount, deleteSocialAccount, verifyWithdrawalPassword } from '@/features/user/api'
+import { deleteCustomerAccount, deleteSocialAccount, verifyWithdrawalPassword, type WithdrawalPasswordCheck } from '@/features/user/api'
 import { DeleteAccountSkeleton } from '@/features/user/account-skeletons'
 import { useAuthChecking, useWithdrawalSession, type WithdrawalSession } from '@/features/user/withdrawal-session'
 
@@ -11,6 +11,15 @@ const outlineButton = 'h-12 rounded-md border border-zinc-300 px-4 text-sm font-
 const primaryButton = 'h-12 rounded-md bg-zinc-950 px-4 text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:opacity-50'
 
 const cardClass = 'space-y-5 rounded-xl border border-zinc-200 bg-white p-6 shadow-sm sm:p-9'
+
+// 비밀번호가 틀렸을 때 안내 문구: 서버가 횟수를 보내면 비밀번호 변경·최종 탈퇴와 같은 형식으로 실패 횟수와 남은 시도 횟수를 붙입니다.
+// 횟수 정보가 없으면 기본 문구만 보여 줍니다.
+function passwordMismatchMessage({ failedCount, remainingAttempts, maxAttempts }: WithdrawalPasswordCheck) {
+  const base = '비밀번호가 일치하지 않습니다.'
+  if (failedCount === null || remainingAttempts === null || maxAttempts === null) return base
+  if (remainingAttempts === 0) return `${base} (${failedCount}/${maxAttempts}회 실패, 5분 후 다시 시도해 주세요.)`
+  return `${base} (${failedCount}/${maxAttempts}회 실패, 남은 시도 ${remainingAttempts}회)`
+}
 
 /** 세션별 탈퇴 폼과 서버 처리 이후의 화면 정리를 관리합니다. 실제 로그인 상태는 인증 연동에서 공급해야 합니다. */
 export default function DeleteAccountPage() {
@@ -92,7 +101,7 @@ function WithdrawalForm({ onComplete, session }: {
       if (check.verified) {
         confirmation.current?.showModal()
       } else {
-         setMessage('비밀번호가 일치하지 않습니다.')
+        setMessage(passwordMismatchMessage(check))
       }
     } catch (error) {
       if (!request.signal.aborted) setMessage(error instanceof Error ? error.message : '요청을 처리하지 못했습니다.')

@@ -87,9 +87,9 @@ function WithdrawalForm({ onComplete, session }: {
     setPending(true)
     setMessage('')
     try {
-      const matches = await verifyWithdrawalPassword(password, request.signal)
+      const check = await verifyWithdrawalPassword(password, request.signal)
       if (request.signal.aborted) return
-      if (matches) {
+      if (check.verified) {
         confirmation.current?.showModal()
       } else {
          setMessage('비밀번호가 일치하지 않습니다.')

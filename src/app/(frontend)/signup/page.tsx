@@ -86,6 +86,18 @@ function formatCountdown(seconds: number) {
   return `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 }
 
+// 이메일 중복 확인 실패 문구: 입력 오류(400)는 서버 문구, 요청이 너무 많으면(429) 기다릴 시간 안내
+function emailCheckErrorMessage(err: unknown): string {
+  if (err instanceof ApiRequestError && err.status === 400) return err.message
+  if (err instanceof ApiRequestError && err.status === 429) {
+    const seconds = err.retryAfterSeconds
+    return seconds && seconds > 0
+      ? `이메일 확인 요청이 많습니다. ${seconds}초 뒤 다시 시도해 주세요.`
+      : '이메일 확인 요청이 많습니다. 잠시 후 다시 시도해 주세요.'
+  }
+  return '이메일을 확인하지 못했습니다. 입력을 수정한 뒤 다시 시도해 주세요.'
+}
+
 // =============================================================================
 // 로그인 사용자 접근 차단
 // 로그인한 상태로 주소를 직접 입력해 들어오면 메인 페이지로 보냅니다.
@@ -226,10 +238,7 @@ function SignupForm() {
           setEmailCheck({
             email: addressToCheck,
             available: false,
-            message:
-              err instanceof ApiRequestError && err.status === 400
-                ? err.message
-                : '이메일을 확인하지 못했습니다. 입력을 수정한 뒤 다시 시도해 주세요.',
+            message: emailCheckErrorMessage(err),
           })
         }
       }

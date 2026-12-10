@@ -120,11 +120,11 @@ export function resolveCheckoutFailureDisplay(searchParams: SearchParamReader): 
 
 /**
  * 단순 링크 접속·새로고침·위조 URL로 주문이 자동 취소되지 않도록,
- * 현재 브라우저 세션에서 실제로 토스 결제창에 넘긴 주문번호와 알려진 확정 실패 코드가 일치할 때만 1회 소비합니다.
+ * 현재 브라우저 세션에서 실제로 토스 결제창에 넘긴 주문번호와 알려진 확정 실패 코드가 일치하는지 검증합니다.
  */
-export function consumeVerifiedFailureNotification(
+export function readVerifiedFailureNotification(
   searchParams: SearchParamReader,
-  storage?: HandoffStorage | null,
+  storage?: Pick<Storage, 'getItem'> | null,
 ): VerifiedFailureNotification | null {
   const orderId = readSingleOrderId(searchParams)
   const normalizedCode = readNormalizedFailureCode(searchParams)
@@ -141,10 +141,40 @@ export function consumeVerifiedFailureNotification(
     return null
   }
 
-  storage.removeItem(PAYMENT_HANDOFF_ORDER_KEY)
   return {
     orderId,
     code: normalizedCode,
     message: resolvedMessage,
   }
+}
+
+export function clearVerifiedFailureNotification(
+  orderId: string,
+  storage?: HandoffStorage | null,
+): void {
+  if (!storage) return
+  if (storage.getItem(PAYMENT_HANDOFF_ORDER_KEY) === orderId) {
+    storage.removeItem(PAYMENT_HANDOFF_ORDER_KEY)
+  }
+}
+
+/**
+ * 검증된 결제 실패 통지를 전송하고, 성공(또는 재시도 불필요 상태 확정)일 때만 세션 표식을 제거합니다.
+ * 일시적 네트워크·서버 오류 시에는 표식을 남겨 재방문·재렌더에서 다시 시도할 수 있게 합니다.
+ */
+export async function notifyVerifiedFailureOnce(
+  searchParams: SearchParamReader,
+  storage: HandoffStorage | null | undefined,
+  notifyFailure: (orderId: string, message: string, code: string) => Promise<boolean>,
+): Promise<boolean> {
+  const verified = readVerifiedFailureNotification(searchParams, storage)
+  if (!verified) {
+    return false
+  }
+
+  const settled = await notifyFailure(verified.orderId, verified.message, verified.code)
+  if (settled) {
+    clearVerifiedFailureNotification(verified.orderId, storage)
+  }
+  return settled
 }

@@ -4,16 +4,17 @@ import { Suspense, useEffect, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
 import { failPaymentApi } from '../api'
-import { consumeVerifiedFailureNotification, resolveCheckoutFailureDisplay } from './failure-display'
+import { notifyVerifiedFailureOnce, readVerifiedFailureNotification, resolveCheckoutFailureDisplay } from './failure-display'
 
 function CheckoutFailContent() {
   const searchParams = useSearchParams()
-  const notifiedRef = useRef(false)
+  const inFlightRef = useRef(false)
+  const settledRef = useRef(false)
 
   const { pending, code, message } = resolveCheckoutFailureDisplay(searchParams)
 
   useEffect(() => {
-    if (notifiedRef.current) return
+    if (inFlightRef.current || settledRef.current) return
 
     let storage: Storage | null = null
     try {
@@ -22,11 +23,18 @@ function CheckoutFailContent() {
       storage = null
     }
 
-    const verified = consumeVerifiedFailureNotification(searchParams, storage)
-    if (!verified) return
+    if (!readVerifiedFailureNotification(searchParams, storage)) return
 
-    notifiedRef.current = true
-    void failPaymentApi(verified.orderId, verified.message, verified.code)
+    inFlightRef.current = true
+    void notifyVerifiedFailureOnce(searchParams, storage, failPaymentApi)
+      .then((settled) => {
+        if (settled) {
+          settledRef.current = true
+        }
+      })
+      .finally(() => {
+        inFlightRef.current = false
+      })
   }, [searchParams])
 
   if (pending) {

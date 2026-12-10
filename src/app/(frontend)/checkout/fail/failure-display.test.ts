@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { PAYMENT_HANDOFF_ORDER_KEY } from '../api'
-import { consumeVerifiedFailureNotification, resolveCheckoutFailureDisplay } from './failure-display'
+import { PAYMENT_HANDOFF_ORDER_KEY, failPaymentApi } from '../api'
+import {
+  notifyVerifiedFailureOnce,
+  readVerifiedFailureNotification,
+  resolveCheckoutFailureDisplay,
+} from './failure-display'
 
 function memoryStorage(initial: Record<string, string> = {}) {
   const map = new Map(Object.entries(initial))
@@ -65,7 +69,7 @@ test('treats missing, duplicate, malformed, or unconfirmed failure codes as pend
 test('blocks auto-cancellation on unsolicited GET visit without matching session handoff', () => {
   const emptyStorage = memoryStorage()
   assert.equal(
-    consumeVerifiedFailureNotification(
+    readVerifiedFailureNotification(
       new URLSearchParams({ orderId: 'ORD-123', code: 'USER_CANCEL' }),
       emptyStorage,
     ),
@@ -74,7 +78,7 @@ test('blocks auto-cancellation on unsolicited GET visit without matching session
 
   const otherOrderStorage = memoryStorage({ [PAYMENT_HANDOFF_ORDER_KEY]: 'ORD-OTHER' })
   assert.equal(
-    consumeVerifiedFailureNotification(
+    readVerifiedFailureNotification(
       new URLSearchParams({ orderId: 'ORD-123', code: 'USER_CANCEL' }),
       otherOrderStorage,
     ),
@@ -82,7 +86,7 @@ test('blocks auto-cancellation on unsolicited GET visit without matching session
   )
   assert.equal(otherOrderStorage.peek(PAYMENT_HANDOFF_ORDER_KEY), 'ORD-OTHER')
   assert.equal(
-    consumeVerifiedFailureNotification(
+    readVerifiedFailureNotification(
       new URLSearchParams({ orderId: 'ORD-123', code: 'USER_CANCEL' }),
       null,
     ),
@@ -90,50 +94,92 @@ test('blocks auto-cancellation on unsolicited GET visit without matching session
   )
 })
 
-test('consumes matching handoff once for known definitive failure codes only', () => {
+test('preserves handoff key on transient API failure for retry and removes it only after confirmation', async () => {
   const storage = memoryStorage({ [PAYMENT_HANDOFF_ORDER_KEY]: 'ORD-123' })
+  const calls: Array<{ orderId: string; message: string; code: string }> = []
 
-  // 미등록/위조 코드나 미확인 코드로는 소비·취소하지 않는다
+  // 미등록/위조 코드나 미확인 코드로는 호출하지 않는다
   assert.equal(
-    consumeVerifiedFailureNotification(
+    await notifyVerifiedFailureOnce(
       new URLSearchParams({ orderId: 'ORD-123', code: 'PAYMENT_FAILED' }),
       storage,
+      async () => true,
     ),
-    null,
+    false,
   )
   assert.equal(
-    consumeVerifiedFailureNotification(
+    await notifyVerifiedFailureOnce(
       new URLSearchParams({ orderId: 'ORD-123', code: 'NETWORK_ERROR' }),
       storage,
+      async () => true,
     ),
-    null,
+    false,
   )
   assert.equal(
-    consumeVerifiedFailureNotification(
+    await notifyVerifiedFailureOnce(
       new URLSearchParams('orderId=ORD-123&orderId=ORD-999&code=USER_CANCEL'),
       storage,
+      async () => true,
     ),
-    null,
+    false,
   )
   assert.equal(storage.peek(PAYMENT_HANDOFF_ORDER_KEY), 'ORD-123')
 
-  const first = consumeVerifiedFailureNotification(
+  // 일시 실패(false) 시에는 키를 유지해 다음 재방문·재렌더에서 다시 시도할 수 있게 한다
+  const firstAttempt = await notifyVerifiedFailureOnce(
     new URLSearchParams({ orderId: 'ORD-123', code: 'USER_CANCEL', message: '외부문구' }),
     storage,
+    async (orderId, message, code) => {
+      calls.push({ orderId, message, code })
+      return false
+    },
   )
-  assert.deepEqual(first, {
-    orderId: 'ORD-123',
-    code: 'USER_CANCEL',
-    message: '결제가 취소되었습니다. 다시 시도할 수 있습니다.',
-  })
-  assert.equal(storage.peek(PAYMENT_HANDOFF_ORDER_KEY), null)
+  assert.equal(firstAttempt, false)
+  assert.equal(storage.peek(PAYMENT_HANDOFF_ORDER_KEY), 'ORD-123')
 
-  // 새로고침·재방문 시 2차 취소 호출 차단
-  assert.equal(
-    consumeVerifiedFailureNotification(
-      new URLSearchParams({ orderId: 'ORD-123', code: 'USER_CANCEL' }),
-      storage,
-    ),
-    null,
+  // 성공(true)하면 그제서야 세션 표식을 소비하고 이후 재실행을 막는다
+  const retryAttempt = await notifyVerifiedFailureOnce(
+    new URLSearchParams({ orderId: 'ORD-123', code: 'USER_CANCEL', message: '외부문구' }),
+    storage,
+    async (orderId, message, code) => {
+      calls.push({ orderId, message, code })
+      return true
+    },
   )
+  assert.equal(retryAttempt, true)
+  assert.equal(storage.peek(PAYMENT_HANDOFF_ORDER_KEY), null)
+  assert.deepEqual(calls, [
+    {
+      orderId: 'ORD-123',
+      code: 'USER_CANCEL',
+      message: '결제가 취소되었습니다. 다시 시도할 수 있습니다.',
+    },
+    {
+      orderId: 'ORD-123',
+      code: 'USER_CANCEL',
+      message: '결제가 취소되었습니다. 다시 시도할 수 있습니다.',
+    },
+  ])
+
+  const afterSettled = await notifyVerifiedFailureOnce(
+    new URLSearchParams({ orderId: 'ORD-123', code: 'USER_CANCEL' }),
+    storage,
+    async () => {
+      throw new Error('should not be called again')
+    },
+  )
+  assert.equal(afterSettled, false)
+})
+
+test('failPaymentApi returns false on transient 503/network failures and true on success or terminal 4xx', async (t) => {
+  let nextResponse: () => Response = () => Response.json({ success: true, data: 'ok' })
+  t.mock.method(globalThis, 'fetch', async () => nextResponse())
+
+  assert.equal(await failPaymentApi('ORD-123', '취소', 'USER_CANCEL'), true)
+
+  nextResponse = () => Response.json({ success: false, message: 'already paid' }, { status: 400 })
+  assert.equal(await failPaymentApi('ORD-123', '취소', 'USER_CANCEL'), true)
+
+  nextResponse = () => Response.json({ success: false, message: 'temporary error' }, { status: 503 })
+  assert.equal(await failPaymentApi('ORD-123', '취소', 'USER_CANCEL'), false)
 })

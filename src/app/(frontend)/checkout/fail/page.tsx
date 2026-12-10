@@ -3,15 +3,13 @@
 import { Suspense, useEffect } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { failPaymentApi, isProviderFailureUnconfirmed } from '../api'
+import { failPaymentApi } from '../api'
+import { resolveCheckoutFailureDisplay } from './failure-display'
 
 function CheckoutFailContent() {
   const searchParams = useSearchParams()
 
-  const failureCode = searchParams.get('code')
-  const pending = isProviderFailureUnconfirmed(failureCode)
-  const code = failureCode || 'PAYMENT_FAILED'
-  const message = searchParams.get('message') || '결제에 실패했습니다.'
+  const { pending, code, message } = resolveCheckoutFailureDisplay(searchParams)
   const orderId = searchParams.get('orderId') || ''
 
   useEffect(() => {

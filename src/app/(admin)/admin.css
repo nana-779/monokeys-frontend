@@ -1,7 +1,7 @@
-@import "tailwindcss";
+@import 'tailwindcss';
 
 @theme {
-  --font-sans: Inter, "Apple SD Gothic Neo", "Malgun Gothic", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: Inter, 'Apple SD Gothic Neo', 'Malgun Gothic', ui-sans-serif, system-ui, sans-serif;
 }
 
 @layer base {
@@ -16,13 +16,17 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  button,
-  select {
+  button:not(:disabled),
+  select:not(:disabled),
+  input[type='checkbox']:not(:disabled),
+  label:has(input[type='checkbox']:not(:disabled)) {
     cursor: pointer;
   }
 
   button:disabled,
-  select:disabled {
+  select:disabled,
+  input[type='checkbox']:disabled,
+  label:has(input[type='checkbox']:disabled) {
     cursor: not-allowed;
   }
 

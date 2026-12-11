@@ -1,28 +1,67 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
+  useContext,
   useEffect,
+  useMemo,
   useState,
   type FormEvent,
   type ReactNode,
 } from "react";
 import { CloseIcon } from "@/components/icons";
 import { SiteHeader } from "@/components/common/site-header";
-import type { ApiUser } from "@/features/auth/api";
+import {
+  getCurrentUser,
+  logIn,
+  logOut,
+  type ApiUser,
+} from "@/features/auth/api";
+import {
+  REQUIRE_LOGIN_EVENT,
+  type RequireLoginDetail,
+} from "@/features/auth/login-prompt";
 import { useCart } from "@/features/cart/cart-provider";
+import { AuthCheckingContext, WithdrawalSessionContext } from "@/features/user/withdrawal-session";
+import { WishlistProvider } from "@/features/wishlist/wishlist-provider";
+import { API_BASE_URL, ApiRequestError, AUTH_SESSION_STORAGE_KEY } from "@/lib/api-client";
+import { ProductCartContext } from "@/features/cart/components/CartContext";
+import { ProductType } from "@/features/cart/interface/Product";
 
 type AppUser = ApiUser;
 
+// 이메일 형식 검사 (아이디@도메인.주소)
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+// AUTH-007 카카오 로그인 실패 시 백엔드가 주소에 붙여 보내는 오류 코드(login_error)에 맞춰 보여 줄 안내 문구
+// 같은 이메일 회원이 있을 때는 다시 시도해도 계속 막히므로 이메일 로그인을 분명히 안내
+const KAKAO_EMAIL_EXISTS = "이미 이메일로 가입된 계정입니다. 이메일 로그인을 이용해 주세요.";
+// 그 밖의 실패(카카오 통신 실패, 동의 취소, 서버 설정 문제, 알 수 없는 코드)는 원인을 구분하지 않고 같은 문구로 안내
+const KAKAO_LOGIN_FAILED =
+  "일시적인 오류로 카카오 로그인을 이용할 수 없습니다. 잠시 후 다시 시도하거나 이메일로 로그인해 주세요.";
+
 export function StoreShell({ children }: { children: ReactNode }) {
+  const { products, cartLoading, refreshCart, setProducts } = useContext(ProductCartContext);
+  // 헤더 장바구니 개수: 상품 종류(줄) 수가 아니라 담긴 수량의 합계
+  const cartCount = useMemo(
+    () => products.reduce((sum, p) => sum + p.quantity, 0),
+    [products],
+  );
+  const { openCart, closeCart, clearCart } = useCart();
+
   const pathname = usePathname();
-  const { items, openCart, closeCart } = useCart();
+  const router = useRouter();
+  const [sessionVersion, setSessionVersion] = useState(0);
   const [authOpen, setAuthOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"login" | "register">("login");
   const [authUser, setAuthUser] = useState<AppUser | null>(null);
-  const authPending = false;
+  // 새로고침 직후 세션 복구(/api/auth/me)가 끝나기 전까지 헤더에 LOGIN이 깜빡이지 않게 구분한다
+  const [authChecking, setAuthChecking] = useState(true);
+  // 요청 중에는 버튼·입력창을 잠가서 중복 클릭을 막는다
+  const [authPending, setAuthPending] = useState(false);
   const [authError, setAuthError] = useState("");
+  const [authNotice, setAuthNotice] = useState("");
   const [agreements, setAgreements] = useState({
     marketing: false,
     privacy: false,
@@ -30,7 +69,41 @@ export function StoreShell({ children }: { children: ReactNode }) {
   });
   const [navVisible, setNavVisible] = useState(true);
 
+  // 현재 쿠키로 회원을 확인하고 다른 탭에서 인증이 바뀌면 이전 화면 상태를 비운다.
   useEffect(() => {
+    let revision = 0;
+    const checkSession = async (syncCart = false) => {
+      const current = ++revision;
+      try {
+        const { user } = await getCurrentUser();
+        if (current !== revision) return;
+        setAuthUser(user);
+        setSessionVersion(v => v + 1);
+        if (syncCart && user) void refreshCart();
+      } catch {
+        if (current === revision) setAuthUser(null);
+      } finally {
+        if (current === revision) setAuthChecking(false);
+      }
+    };
+    const onSessionChange = (event: StorageEvent) => {
+      if (event.key !== AUTH_SESSION_STORAGE_KEY || !event.newValue?.startsWith("changing:")) return;
+      setAuthChecking(true);
+      setAuthUser(null);
+      setProducts([]);
+      closeCart();
+      void checkSession(true);
+    };
+    window.addEventListener("storage", onSessionChange);
+    void checkSession();
+    return () => {
+      revision++;
+      window.removeEventListener("storage", onSessionChange);
+    };
+  }, [closeCart, refreshCart, setProducts]);
+
+  useEffect(() => {
+    setNavVisible(true);
     if (!pathname.startsWith("/products/")) return;
     let previous = window.scrollY;
     const onScroll = () => {
@@ -42,37 +115,199 @@ export function StoreShell({ children }: { children: ReactNode }) {
     return () => window.removeEventListener("scroll", onScroll);
   }, [pathname]);
 
+  // 가입 완료 또는 로그인 안내에서 스토어로 이동하면 기존 계정 패널을 로그인 모드로 엽니다.
+  useEffect(() => {
+    if (pathname !== "/" || new URLSearchParams(window.location.search).get("login") !== "1") return;
+    const frame = window.requestAnimationFrame(() => {
+      closeCart();
+      setAuthError("");
+      setAuthNotice("");
+      setAuthMode("login");
+      setAuthOpen(true);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pathname, closeCart]);
+
+  // 카카오 로그인 실패로 돌아오면(/?login_error=...) 로그인 패널을 열고 이유에 맞는 안내 문구를 보여 줍니다.
+  // 새로고침해도 문구가 다시 뜨지 않도록 주소에서 login_error를 지웁니다.
+  useEffect(() => {
+    if (pathname !== "/") return;
+    const params = new URLSearchParams(window.location.search);
+    const errorCode = params.get("login_error");
+    if (!errorCode) return;
+    const frame = window.requestAnimationFrame(() => {
+      // 개발 모드에서 effect가 두 번 실행되면 첫 번째 frame은 취소되므로, 주소는 실제로 패널을 열 때 지움
+      params.delete("login_error");
+      const query = params.toString();
+      window.history.replaceState(null, "", query ? `/?${query}` : "/");
+      closeCart();
+      setAuthNotice("");
+      setAuthError(errorCode === "email_exists" ? KAKAO_EMAIL_EXISTS : KAKAO_LOGIN_FAILED);
+      setAuthMode("login");
+      setAuthOpen(true);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [pathname, closeCart]);
+
+  // 장바구니·담기 등 회원 전용 동작에서 비로그인 시 안내 문구와 함께 로그인 패널을 엽니다.
+  useEffect(() => {
+    const onRequireLogin = (event: Event) => {
+      const detail = (event as CustomEvent<RequireLoginDetail>).detail;
+      // 세션 만료로 이 이벤트가 온 경우에도 화면에 남은 로그인 정보를 비워 Login 서랍이 열리게 합니다.
+      // (서버 장바구니는 지우지 않고 화면의 장바구니만 비웁니다. 로그아웃과 같은 방식)
+      setAuthUser(null);
+      setSessionVersion(v => v + 1);
+      setProducts([]);
+      closeCart();
+      setAuthError("");
+      setAuthMode("login");
+      setAuthNotice(detail?.message || "로그인이 필요한 서비스입니다.");
+      setAuthOpen(true);
+    };
+    window.addEventListener(REQUIRE_LOGIN_EVENT, onRequireLogin);
+    return () => window.removeEventListener(REQUIRE_LOGIN_EVENT, onRequireLogin);
+  }, [closeCart, setProducts]);
+
   const openAccount = () => {
+    if (authChecking) return;
     closeCart();
     setAuthError("");
+    setAuthNotice("");
     setAuthOpen(true);
   };
 
-  const submitAuth = (event: FormEvent<HTMLFormElement>) => {
+  // 로그인: 입력 검증 → 로그인 API 호출 → 사용자 상태 반영
+  const submitAuth = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    // TODO(담당 1): 로그인 입력 검증 후 로그인 API를 호출하고 세션 상태를 반영합니다.
-    setAuthError("로그인 기능은 아직 연결되지 않았습니다.");
+    if (authMode !== "login") return; // 회원가입은 담당 2
+
+    const form = event.currentTarget;
+    const formData = new FormData(form);
+    const email = String(formData.get("email") ?? "").trim();
+    const password = String(formData.get("password") ?? "");
+
+    if (!email) {
+      setAuthError("이메일을 입력해 주세요.");
+      return;
+    }
+    if (!EMAIL_PATTERN.test(email)) {
+      setAuthError("올바른 이메일 형식으로 입력해 주세요.");
+      return;
+    }
+    if (!password) {
+      setAuthError("비밀번호를 입력해 주세요.");
+      return;
+    }
+
+    setAuthError("");
+    setAuthPending(true);
+    try {
+      const { user } = await logIn(email, password);
+      setAuthUser(user);
+      setAuthNotice("");
+      // 로그인한 회원의 장바구니를 서버에서 다시 불러와 헤더 개수에 반영
+      refreshCart();
+      setSessionVersion(v => v + 1);
+      setAuthOpen(false);
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 401) {
+        setAuthError("이메일 또는 비밀번호가 올바르지 않습니다.");
+      } else if (error instanceof ApiRequestError && error.status === 429) {
+        // 로그인 실패가 많아 잠긴 경우: 서버가 보낸 안내 문구를 그대로 보여준다
+        setAuthError(error.message || "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.");
+      } else {
+        setAuthError("잠시 후 다시 시도해 주세요.");
+      }
+      // 실패하면 비밀번호 입력칸만 비운다
+      const passwordInput = form.elements.namedItem("password");
+      if (passwordInput instanceof HTMLInputElement) passwordInput.value = "";
+    } finally {
+      setAuthPending(false);
+    }
   };
 
-  const logout = () => {
-    // TODO(담당 1): 로그아웃 API 호출 후 세션과 사용자 상태를 초기화합니다.
-    setAuthUser(null);
-    setAuthOpen(false);
+  // 로그아웃: 로그아웃 API 호출 → 사용자 상태 초기화 → 메인으로 이동
+  const logout = async () => {
+    setAuthError("");
+    setAuthPending(true);
+    try {
+      await logOut();
+      setAuthUser(null);
+      // 로그아웃하면 화면에 남아 있던 장바구니(헤더 개수 포함)를 비움
+      setProducts([]);
+      setAuthOpen(false);
+      router.replace("/");
+    } catch {
+      setAuthError("로그아웃에 실패했습니다. 다시 시도해 주세요.");
+    } finally {
+      setAuthPending(false);
+    }
   };
+
+  // 스크롤·폼 입력 등 StoreShell UI 상태 변경 시 하위 페이지 불필요 리렌더 방지
+  const withdrawalSessionValue = useMemo(
+    () =>
+      authUser
+        ? {
+            user: authUser,
+            sessionVersion,
+            clearAfterWithdrawal: () => {
+              setAuthUser(null);
+              setSessionVersion(v => v + 1);
+              setAuthOpen(false);
+              setAuthError("");
+              closeCart();
+              clearCart();
+            },
+            updateUser: (user: AppUser) => {
+              setAuthUser(user);
+            },
+            signOutAfterPasswordChange: () => {
+              setAuthUser(null);
+              setSessionVersion(v => v + 1);
+              // 로그아웃과 같이 화면의 장바구니만 비웁니다. (clearCart는 서버 장바구니까지 삭제)
+              setProducts([]);
+              closeCart();
+              setAuthError("");
+              setAuthMode("login");
+              setAuthOpen(true);
+            },
+          }
+        : null,
+    [authUser, sessionVersion, closeCart, clearCart, setProducts],
+  );
 
   return (
     <>
       <SiteHeader
-        cartCount={items.length}
+        authChecking={authChecking}
+        cartCount={cartCount}
+        cartLoading={cartLoading}
         onOpenAccount={openAccount}
         onOpenCart={() => {
+          if (authChecking) return;
+          if (!authUser) {
+            setAuthError("");
+            setAuthMode("login");
+            setAuthNotice("장바구니를 이용하려면 로그인이 필요합니다.");
+            setAuthOpen(true);
+            return;
+          }
+          setAuthNotice("");
           setAuthOpen(false);
           openCart();
         }}
         user={authUser}
         visible={navVisible}
       />
-      <main className="min-h-screen pt-[123px] md:pt-[150px]">{children}</main>
+      <main className="min-h-screen pt-[123px] md:pt-[150px]">
+        <AuthCheckingContext.Provider value={authChecking}>
+          <WithdrawalSessionContext.Provider value={withdrawalSessionValue}>
+            {/* 메인, 상품 화면, 마이페이지가 같은 회원 세션의 찜 상태를 공유한다. */}
+            <WishlistProvider>{children}</WishlistProvider>
+          </WithdrawalSessionContext.Provider>
+        </AuthCheckingContext.Provider>
+      </main>
       <div
         className={`fixed inset-0 z-[60] transition ${authOpen ? "pointer-events-auto" : "pointer-events-none"}`}
         aria-hidden={!authOpen}
@@ -90,11 +325,11 @@ export function StoreShell({ children }: { children: ReactNode }) {
             <h2 className="text-2xl font-medium tracking-[-0.04em]">
               {authUser
                 ? authUser.role === "admin"
-                  ? "Admin account"
-                  : "My page"
+                  ? "관리자 계정"
+                  : "마이 페이지"
                 : authMode === "register"
                   ? "회원가입"
-                  : "Login"}
+                  : "로그인"}
             </h2>
             <button
               aria-label="Close account panel"
@@ -109,25 +344,47 @@ export function StoreShell({ children }: { children: ReactNode }) {
           {authUser ? (
             <>
               <div className="flex flex-1 flex-col justify-center">
-                <p className="text-xs font-semibold tracking-[0.16em] text-zinc-400">
-                  SIGNED IN AS
-                </p>
-                <p className="mt-4 break-all text-2xl font-medium tracking-[-0.04em]">
-                  {authUser.email}
-                </p>
-                <div className="mt-8 flex items-center justify-between border-y border-zinc-200 py-4 text-sm">
-                  <span className="text-zinc-500">Role</span>
-                  <strong className="uppercase tracking-[0.1em]">
-                    {authUser.role}
-                  </strong>
-                </div>
+                {authUser.role === "user" ? (
+                  <>
+                    <p className="break-words text-sm font-medium text-zinc-500">
+                      {authUser.email}
+                    </p>
+                    <p className="mt-4 break-words text-2xl font-medium tracking-[-0.04em]">
+                      {authUser.name?.trim() ? `${authUser.name.trim()} 회원님` : "회원님"} 안녕하세요!
+                    </p>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-xs font-semibold tracking-[0.16em] text-zinc-400">
+                      로그인된 계정
+                    </p>
+                    <p className="mt-4 break-all text-2xl font-medium tracking-[-0.04em]">
+                      {authUser.email}
+                    </p>
+                    <div className="mt-8 flex items-center justify-between border-y border-zinc-200 py-4 text-sm">
+                      <span className="text-zinc-500">권한</span>
+                      <strong className="uppercase tracking-[0.1em]">
+                        {authUser.role}
+                      </strong>
+                    </div>
+                  </>
+                )}
+                {authUser.role === "user" && (
+                  <Link
+                    className="mt-5 inline-flex h-12 items-center justify-center rounded-md border border-zinc-300 text-sm font-semibold transition hover:border-zinc-950 hover:bg-zinc-50"
+                    href="/mypage"
+                    onClick={() => setAuthOpen(false)}
+                  >
+                    마이페이지
+                  </Link>
+                )}
                 {authUser.role === "admin" && (
                   <Link
                     className="mt-5 inline-flex h-12 items-center justify-center rounded-md bg-zinc-950 text-sm font-semibold text-white transition hover:bg-zinc-800"
                     href="/admin/products"
                     onClick={() => setAuthOpen(false)}
                   >
-                    PRODUCT MANAGEMENT
+                    상품 / 주문 관리
                   </Link>
                 )}
                 {authError && (
@@ -145,17 +402,26 @@ export function StoreShell({ children }: { children: ReactNode }) {
                 onClick={logout}
                 type="button"
               >
-                {authPending ? "SIGNING OUT…" : "LOGOUT"}
+                {authPending ? "로그아웃 중…" : "로그아웃"}
               </button>
             </>
           ) : (
             <form
               className="flex min-h-0 flex-1 flex-col"
               onSubmit={submitAuth}
+              noValidate
             >
-              <div className="flex-1 overflow-y-auto py-7 pr-1">
+              <div className="flex-1 overflow-y-auto overscroll-contain py-7 pr-1">
                 {authMode === "login" ? (
                   <>
+                    {authNotice && !authError && (
+                      <div
+                        className="mb-5 rounded-lg border border-zinc-200 bg-zinc-50 px-4 py-3 text-xs font-medium leading-5 text-zinc-700"
+                        role="status"
+                      >
+                        {authNotice}
+                      </div>
+                    )}
                     <p className="mb-7 text-sm leading-6 text-zinc-500">
                       이메일과 비밀번호를 입력해 로그인해 주세요.
                     </p>
@@ -187,9 +453,8 @@ export function StoreShell({ children }: { children: ReactNode }) {
                       disabled={authPending}
                       id="password"
                       maxLength={128}
-                      minLength={8}
                       name="password"
-                      placeholder="8자 이상 입력해 주세요"
+                      placeholder="비밀번호를 입력하세요"
                       required
                       type="password"
                     />
@@ -207,24 +472,23 @@ export function StoreShell({ children }: { children: ReactNode }) {
                       <span className="h-px flex-1 bg-zinc-200" />
                     </div>
                     <div className="space-y-3">
-                      <button
-                        className="flex h-13 w-full cursor-not-allowed items-center justify-center gap-3 rounded-md border border-zinc-300 bg-white text-sm font-medium"
-                        disabled
-                        title="OAuth 설정 후 이용할 수 있습니다"
-                        type="button"
-                      >
-                        <span className="font-bold text-[#4285f4]">G</span>
-                        Google로 로그인
-                      </button>
-                      <button
-                        className="flex h-13 w-full cursor-not-allowed items-center justify-center gap-3 rounded-md bg-[#fee500] text-sm font-medium text-[#191919]"
-                        disabled
-                        title="OAuth 설정 후 이용할 수 있습니다"
-                        type="button"
+                      {/* AUTH-007 카카오 로그인: fetch가 아니라 페이지 이동으로 백엔드에 보냄
+                          (백엔드가 state 쿠키를 저장한 뒤 카카오 로그인 화면으로 다시 이동시키기 때문) */}
+                      <a
+                        aria-disabled={authPending}
+                        className={`flex h-13 w-full items-center justify-center gap-3 rounded-md bg-[#fee500] text-sm font-medium text-[#191919] transition hover:brightness-95 ${
+                          authPending ? "pointer-events-none opacity-40" : ""
+                        }`}
+                        href={`${API_BASE_URL}/api/auth/kakao`}
+                        // 일반 로그인 요청 중에는 키보드(Tab → Enter)로도 이동하지 못하게 막음
+                        onClick={(event) => {
+                          if (authPending) event.preventDefault();
+                        }}
+                        tabIndex={authPending ? -1 : undefined}
                       >
                         <span className="font-bold">K</span>
                         카카오로 로그인
-                      </button>
+                      </a>
                     </div>
                   </>
                 ) : (
@@ -322,7 +586,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
                           필수 / 선택
                         </span>
                       </div>
-                      <label className="flex cursor-pointer items-center gap-3 border-b border-zinc-200 pb-4 text-sm">
+                      <label className="flex items-center gap-3 border-b border-zinc-200 pb-4 text-sm">
                         <input
                           checked={
                             agreements.service &&
@@ -342,7 +606,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
                         전체 동의하기
                       </label>
                       <div className="space-y-4 py-5 text-sm">
-                        <label className="flex cursor-pointer items-center gap-3">
+                        <label className="flex items-center gap-3">
                           <input
                             checked={agreements.service}
                             className="size-4 accent-zinc-950"
@@ -357,7 +621,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
                           />
                           (필수) 서비스 이용약관 동의
                         </label>
-                        <label className="flex cursor-pointer items-center gap-3">
+                        <label className="flex items-center gap-3">
                           <input
                             checked={agreements.privacy}
                             className="size-4 accent-zinc-950"
@@ -372,7 +636,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
                           />
                           (필수) 개인정보 수집·이용 동의
                         </label>
-                        <label className="flex cursor-pointer items-center gap-3">
+                        <label className="flex items-center gap-3">
                           <input
                             checked={agreements.marketing}
                             className="size-4 accent-zinc-950"

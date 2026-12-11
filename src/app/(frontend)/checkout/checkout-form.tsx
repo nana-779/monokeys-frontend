@@ -27,6 +27,7 @@ const PART_TYPE_LABELS = BUILD_PART_TYPE_LABELS
 const PENDING_ORDER_KEY = 'monokeys.checkout.pending-order'
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
 const RECIPIENT_NAME_MAX_LENGTH = 50
+const DETAIL_ADDRESS_MAX_LENGTH = 255
 const DELIVERY_MEMO_MAX_LENGTH = 255
 
 type AddressTab = 'member' | 'custom' | number
@@ -43,6 +44,10 @@ type DeliveryFields = {
 class DeliveryValidator {
   static sanitizeRecipientName(raw: string) {
     return raw.replace(/\s+/g, '').slice(0, RECIPIENT_NAME_MAX_LENGTH)
+  }
+
+  static sanitizeDetailAddress(raw: string) {
+    return raw.slice(0, DETAIL_ADDRESS_MAX_LENGTH)
   }
 
   static sanitizePhone(raw: string) {
@@ -68,7 +73,7 @@ class DeliveryValidator {
     const phone = this.sanitizePhone(fields.phone)
     const postalCode = fields.postalCode.trim()
     const roadAddress = fields.roadAddress.trim()
-    const detailAddress = fields.detailAddress.trim()
+    const detailAddress = this.sanitizeDetailAddress(fields.detailAddress).trim()
     const isValidPhone = phone.startsWith('010') && phone.length >= 10
 
     let hint = ''
@@ -216,7 +221,7 @@ export function CheckoutForm() {
     setPhone(DeliveryValidator.sanitizePhone(fields.phone ?? ''))
     setPostalCode(fields.postalCode ?? '')
     setRoadAddress(fields.roadAddress ?? '')
-    setDetailAddress(fields.detailAddress ?? '')
+    setDetailAddress(DeliveryValidator.sanitizeDetailAddress(fields.detailAddress ?? ''))
   }
 
   const handleApplyDefaultEmail = async () => {
@@ -576,13 +581,14 @@ export function CheckoutForm() {
                 <input
                   ref={detailAddressInputRef}
                   className="h-14 w-full rounded-md border border-zinc-300 bg-white px-4 pr-11 text-sm outline-none transition focus:border-black"
+                  maxLength={DETAIL_ADDRESS_MAX_LENGTH}
                   name="detailAddress"
                   placeholder="상세 주소를 입력해 주세요 (동·호수 등)"
                   value={detailAddress}
                   onChange={(e) => {
                     clearErrorMessage()
                     setSelectedAddressTab('custom')
-                    setDetailAddress(e.target.value)
+                    setDetailAddress(DeliveryValidator.sanitizeDetailAddress(e.target.value))
                   }}
                   required
                 />

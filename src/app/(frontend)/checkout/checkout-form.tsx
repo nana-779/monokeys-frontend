@@ -237,11 +237,13 @@ export function CheckoutForm() {
       : undefined
 
   // 배송 요청사항(deliveryMemo)을 제외한 필수 배송 정보 검증 및 하단 안내 문구 계산
-  const cleanPhoneDigits = phone.replace(/[^0-9]/g, '')
+  const cleanPhoneDigits = phone.replace(/[^0-9]/g, '').slice(0, 11)
+  const isValidMobilePhone = cleanPhoneDigits.startsWith('010') && cleanPhoneDigits.length >= 10
   const getValidationHint = () => {
     if (!userEmail.trim()) return '주문자 이메일을 입력해 주세요.'
     if (!recipientName.trim()) return '수령인 이름을 입력해 주세요.'
-    if (cleanPhoneDigits.length < 10) return '수령인 전화번호를 올바르게 입력해 주세요.'
+    if (!cleanPhoneDigits) return '수령인 전화번호를 입력해 주세요.'
+    if (!isValidMobilePhone) return '수령인 전화번호는 010으로 시작하는 10~11자리 숫자로 입력해 주세요.'
     if (!postalCode.trim() || !roadAddress.trim()) return '배송지 주소를 검색하여 입력해 주세요.'
     if (!detailAddress.trim()) return '상세 주소를 입력해 주세요.'
     if (!agreedRequiredTerms) return '필수 약관에 동의해 주세요.'
@@ -252,7 +254,7 @@ export function CheckoutForm() {
   const isDeliveryFormComplete = Boolean(
     userEmail.trim() &&
     recipientName.trim() &&
-    cleanPhoneDigits.length >= 10 &&
+    isValidMobilePhone &&
     postalCode.trim() &&
     roadAddress.trim() &&
     detailAddress.trim(),
@@ -399,13 +401,13 @@ export function CheckoutForm() {
     }
 
     const cleanRecipientName = recipientName.trim()
-    const cleanPhone = phone.replace(/[^0-9]/g, '')
+    const cleanPhone = phone.replace(/[^0-9]/g, '').slice(0, 11)
     const cleanEmail = userEmail.trim()
     const cleanPostalCode = postalCode.trim()
     const cleanRoadAddress = roadAddress.trim()
     const cleanDetailAddress = detailAddress.trim()
 
-    if (!cleanEmail || !cleanRecipientName || cleanPhone.length < 10 || !cleanPostalCode || !cleanRoadAddress || !cleanDetailAddress) {
+    if (!cleanEmail || !cleanRecipientName || !cleanPhone.startsWith('010') || cleanPhone.length < 10 || !cleanPostalCode || !cleanRoadAddress || !cleanDetailAddress) {
       setMessage(validationHint || '필수 배송 정보를 모두 입력해 주세요.')
       if (!cleanDetailAddress && cleanRoadAddress) {
         detailAddressInputRef.current?.focus()

@@ -55,7 +55,7 @@ export function ProductCard({
           </h3>
         </div>
         <div className={`flex min-w-0 items-baseline justify-between gap-2${soldOutOpacity}`}>
-          <p className="truncate text-[11px] text-zinc-500">
+          <p className="truncate text-[11px] text-zinc-600">
             {product.brand}
             {product.subCategoryName ? ` · ${product.subCategoryName}` : ''}
           </p>

@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { ConfirmationError, createPaymentConfirmationClient, readConfirmationResponse } from './payment-confirmation'
+import { API_BASE_URL } from '@/lib/api-client'
 
 const request = { paymentKey: 'fixture_key_only', orderId: 'dev_' + 'a'.repeat(32), amount: 10000 }
 const done = () => ({ success: true, message: null, data: {
@@ -13,9 +14,9 @@ const pending = (status: string) => ({ success: true, data: { ...done().data,
 test('POST uses exact backend DTO, common base URL and credential policy without manual Origin', async () => {
   let calls = 0
   const signal = new AbortController().signal
-  const client = createPaymentConfirmationClient('http://localhost:8080/', async (url, init) => {
+  const client = createPaymentConfirmationClient(`${API_BASE_URL}/`, async (url, init) => {
     calls++
-    assert.equal(url, 'http://localhost:8080/api/payments/confirm')
+    assert.equal(url, `${API_BASE_URL}/api/payments/confirm`)
     assert.equal(init.method, 'POST'); assert.equal(init.credentials, 'include')
     assert.equal(init.cache, 'no-store'); assert.equal(init.redirect, 'error'); assert.equal(init.signal, signal)
     assert.deepEqual(init.headers, { Accept: 'application/json', 'Content-Type': 'application/json' })
@@ -72,20 +73,20 @@ test('server internal and provider error codes are allowlisted; raw messages nev
 test('network/timeout and malformed JSON are uncertain, sanitized and never automatically retried', async () => {
   for (const failure of [new TypeError(request.paymentKey), new DOMException(request.paymentKey, 'TimeoutError')]) {
     let calls = 0
-    const client = createPaymentConfirmationClient('http://localhost:8080', async () => { calls++; throw failure })
+    const client = createPaymentConfirmationClient(`${API_BASE_URL}`, async () => { calls++; throw failure })
     await assert.rejects(client(request, new AbortController().signal), (error: unknown) => {
       assert.ok(error instanceof ConfirmationError); assert.equal(error.kind, 'network')
       assert.ok(!String(error).includes(request.paymentKey)); return true
     })
     assert.equal(calls, 1)
   }
-  const invalid = createPaymentConfirmationClient('http://localhost:8080', async () => ({ status: 200, json: async () => { throw new Error(request.paymentKey) } }))
+  const invalid = createPaymentConfirmationClient(`${API_BASE_URL}`, async () => ({ status: 200, json: async () => { throw new Error(request.paymentKey) } }))
   await assert.rejects(invalid(request, new AbortController().signal), (error: unknown) => error instanceof ConfirmationError && error.kind === 'unknown')
 })
 
 test('invalid input or an already-aborted request performs no transport call', async () => {
   let calls = 0
-  const client = createPaymentConfirmationClient('http://localhost:8080', async () => { calls++; return { status: 200, json: async () => done() } })
+  const client = createPaymentConfirmationClient(`${API_BASE_URL}`, async () => { calls++; return { status: 200, json: async () => done() } })
   for (const patch of [{ paymentKey: '' }, { paymentKey: '한글' }, { paymentKey: 'bad key' }, { paymentKey: 'a'.repeat(201) },
     { paymentKey: undefined }, { amount: 1.5 }, { amount: 0 }, { orderId: 'bad' }]) {
     await assert.rejects(client({ ...request, ...patch } as typeof request, new AbortController().signal), ConfirmationError)

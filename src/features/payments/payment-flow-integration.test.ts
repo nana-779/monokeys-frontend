@@ -6,6 +6,7 @@ import { createPaymentRequester, type PaymentRequest } from './payment-request'
 import { createPaymentConfirmationClient } from './payment-confirmation'
 import { createResultFlow, resultHeading } from './payment-result-flow'
 import { renderPaymentWidgets } from './order-widget-rendering'
+import { API_BASE_URL } from '@/lib/api-client'
 
 type Case = { scenario: string; created: { data: DevTestOrder }; lookup: { data: DevTestOrder }
   request: { paymentKey: string; orderId: string; amount: number }; responses: { status: number; body: unknown }[] }
@@ -33,8 +34,8 @@ for (const fixture of contract.cases) test('Spring controller -> frontend comple
   assert.equal(sdk[0].orderId, order.orderId); assert.equal(sdk[0].orderName, order.orderName)
   assert.equal(sdk[0].successUrl, 'http://localhost:3000/dev/toss-order/success')
   assert.equal(sdk[0].failUrl, 'http://localhost:3000/dev/toss-order/fail')
-  const confirm = createPaymentConfirmationClient('http://localhost:8080', async (url, init) => {
-    assert.equal(url, 'http://localhost:8080/api/payments/confirm'); assert.equal(init.credentials, 'include')
+  const confirm = createPaymentConfirmationClient(`${API_BASE_URL}`, async (url, init) => {
+    assert.equal(url, `${API_BASE_URL}/api/payments/confirm`); assert.equal(init.credentials, 'include')
     assert.deepEqual(JSON.parse(init.body as string), fixture.request)
     const response = fixture.responses[transports++]; assert.ok(response)
     return { status: response.status, json: async () => response.body }
@@ -57,7 +58,7 @@ for (const fixture of contract.cases) test('Spring controller -> frontend comple
 test('tampered/missing/duplicate callback fields never reach transport using backend-created order', async () => {
   const fixture = contract.cases[0], order = fixture.created.data
   let posts = 0
-  const confirm = createPaymentConfirmationClient('http://localhost:8080', async () => { posts++; throw new Error('must not send') })
+  const confirm = createPaymentConfirmationClient(`${API_BASE_URL}`, async () => { posts++; throw new Error('must not send') })
   for (const field of ['paymentKey', 'orderId', 'amount']) {
     const p = new URLSearchParams({ ...fixture.request, amount: String(order.amount) })
     p.append(field, 'tampered')

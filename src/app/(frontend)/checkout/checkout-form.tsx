@@ -236,8 +236,19 @@ export function CheckoutForm() {
       ? savedAddresses.find((a) => a.addressId === selectedAddressTab)
       : undefined
 
-  // 배송 요청사항(deliveryMemo)을 제외한 필수 배송 정보가 모두 입력되었는지 확인
+  // 배송 요청사항(deliveryMemo)을 제외한 필수 배송 정보 검증 및 하단 안내 문구 계산
   const cleanPhoneDigits = phone.replace(/[^0-9]/g, '')
+  const getValidationHint = () => {
+    if (!userEmail.trim()) return '주문자 이메일을 입력해 주세요.'
+    if (!recipientName.trim()) return '수령인 이름을 입력해 주세요.'
+    if (cleanPhoneDigits.length < 10) return '수령인 전화번호를 올바르게 입력해 주세요.'
+    if (!postalCode.trim() || !roadAddress.trim()) return '배송지 주소를 검색하여 입력해 주세요.'
+    if (!detailAddress.trim()) return '상세 주소를 입력해 주세요.'
+    if (!agreedRequiredTerms) return '필수 약관에 동의해 주세요.'
+    return ''
+  }
+
+  const validationHint = getValidationHint()
   const isDeliveryFormComplete = Boolean(
     userEmail.trim() &&
     recipientName.trim() &&
@@ -256,7 +267,7 @@ export function CheckoutForm() {
     readyWidget.revision === previewRevision
   const canPay = widgetReady && selectionError === undefined && agreedRequiredTerms && isDeliveryFormComplete
   const flowMessage = 'message' in payment ? payment.message : undefined
-  const checkoutMessage = message || (
+  const checkoutMessage = message || validationHint || (
     widgetReady && !widgetError && flowMessage === selectionError ? undefined : flowMessage
   )
 
@@ -395,7 +406,7 @@ export function CheckoutForm() {
     const cleanDetailAddress = detailAddress.trim()
 
     if (!cleanEmail || !cleanRecipientName || cleanPhone.length < 10 || !cleanPostalCode || !cleanRoadAddress || !cleanDetailAddress) {
-      setMessage('필수 배송 정보를 모두 입력해 주세요.')
+      setMessage(validationHint || '필수 배송 정보를 모두 입력해 주세요.')
       if (!cleanDetailAddress && cleanRoadAddress) {
         detailAddressInputRef.current?.focus()
       }

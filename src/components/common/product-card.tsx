@@ -18,7 +18,7 @@ export function ProductCard({
 
   return (
     <div className="relative flex aspect-4/5 min-w-0 flex-col overflow-hidden rounded-xl bg-zinc-100 transition">
-      {/* 이미지 영역: 누를 때 아주 미세하게만 축소 */}
+      {/* 이미지 영역 */}
       <Link
         aria-label={product.name}
         className={`group/image relative block min-h-0 flex-1 overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-zinc-950${soldOutOpacity}`}
@@ -68,13 +68,18 @@ export function ProductCard({
           </h3>
         </div>
 
-        <div className={`flex min-w-0 items-baseline justify-between gap-2${soldOutOpacity}`}>
-          <p className="truncate text-[11px] text-zinc-500">
+        <Link
+          className={`group/meta flex min-w-0 items-baseline justify-between gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950${soldOutOpacity}`}
+          href={`/products/${product.id}`}
+        >
+          <p className="truncate origin-left text-[11px] text-zinc-500 transition duration-200">
             {product.brand}
             {product.subCategoryName ? ` · ${product.subCategoryName}` : ''}
           </p>
-          <span className="shrink-0 text-sm font-medium">{formatPrice(product.basePrice)}</span>
-        </div>
+          <span className="shrink-0 origin-right text-sm font-medium transition duration-200">
+            {formatPrice(product.basePrice)}
+          </span>
+        </Link>
       </div>
     </div>
   )

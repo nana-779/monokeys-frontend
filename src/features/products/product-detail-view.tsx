@@ -280,7 +280,11 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
             {product.subCategoryName ? ` · ${product.subCategoryName}` : ""}
           </p>
           <div className="mt-4 flex items-center gap-2">
-            {wishlistProductId !== null && <WishlistButton productId={wishlistProductId} productName={product.name} />}
+            {wishlistProductId !== null && (
+              <div className="shrink-0 transition duration-200 hover:scale-110 active:scale-95">
+                <WishlistButton productId={wishlistProductId} productName={product.name} />
+              </div>
+            )}
             <h1 className="min-w-0 break-words text-5xl font-medium leading-[1.08] tracking-[-0.05em] max-md:text-3xl">
               {product.name}
             </h1>

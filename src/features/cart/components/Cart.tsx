@@ -73,6 +73,8 @@ export function Cart({ open, onClose }: CartProps) {
   return (
     <div
       id="Cart-Root"
+      aria-hidden={!open}
+      inert={!open}
       className={`fixed inset-0 z-[60] transition ${
         open ? "pointer-events-auto" : "pointer-events-none"
       }`}
@@ -99,8 +101,8 @@ export function Cart({ open, onClose }: CartProps) {
         >
           <div id="Cart-Header">
             <h2 id="Cart-Header-Name">장바구니 {cartLoading ? "" : `(${totalQuantity})`}</h2>
-            <button id="Cart-Close-Button" type="button" onClick={onClose}>
-              <svg id="Cart-Close-Icon" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <button id="Cart-Close-Button" type="button" aria-label="장바구니 닫기" onClick={onClose}>
+              <svg id="Cart-Close-Icon" aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M5 5L10 10M10 10L15 15M10 10L15 5M10 10L15 5M10 10L5 15" strokeWidth="1.25" strokeLinecap="round" stroke="#09090B" />
               </svg>
             </button>

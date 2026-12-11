@@ -17,12 +17,17 @@ export function ProductCard({
   const soldOutOpacity = isSoldOut ? ' opacity-80' : ''
 
   return (
-    <div className="group relative flex aspect-4/5 min-w-0 flex-col overflow-hidden rounded-xl bg-zinc-100 transition">
-      <div className={`relative min-h-0 flex-1 overflow-hidden${soldOutOpacity}`}>
+    <div className="relative flex aspect-4/5 min-w-0 flex-col overflow-hidden rounded-xl bg-zinc-100 transition">
+      {/* 이미지 영역 */}
+      <Link
+        aria-label={product.name}
+        className={`group/image relative block min-h-0 flex-1 overflow-hidden focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-zinc-950${soldOutOpacity}`}
+        href={`/products/${product.id}`}
+      >
         {image?.url ? (
           <Image
             alt={image.alt || product.name}
-            className="object-cover transition duration-700 group-hover:scale-[1.035]"
+            className="object-cover transition duration-700 group-hover/image:scale-[1.035] group-active/image:scale-[0.995]"
             fill
             priority={priority}
             sizes="(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 20vw"
@@ -38,29 +43,43 @@ export function ProductCard({
             품절
           </span>
         )}
-      </div>
+      </Link>
+
+      {/* 하단 정보 영역 */}
       <div className="flex min-h-24 flex-col justify-end gap-1 px-4 py-3 sm:px-5 sm:py-4">
         <div className="flex min-w-0 items-center gap-2">
+          {/* 하트 영역 */}
           {wishlistProductId !== null && (
-            <WishlistButton productId={wishlistProductId} productName={product.name} />
+            <div className="shrink-0 transition duration-200 hover:scale-110 active:scale-95">
+              <WishlistButton productId={wishlistProductId} productName={product.name} />
+            </div>
           )}
-          <h3 className="truncate text-sm font-medium tracking-tight" title={product.name}>
-            {/* 상품 링크는 카드 전체를 덮고, 하트는 링크 위에 별도 버튼으로 둔다. */}
+
+          {/* 상품명 영역 */}
+          <h3 className="min-w-0 flex-1 text-sm font-medium tracking-tight" title={product.name}>
             <Link
-              className={`after:absolute after:inset-0 focus-visible:after:outline-2 focus-visible:after:-outline-offset-2 focus-visible:after:outline-zinc-950${soldOutOpacity}`}
+              className={`group/title block max-w-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950${soldOutOpacity}`}
               href={`/products/${product.id}`}
             >
-              {product.name}
+              <span className="block truncate origin-center transition duration-200 group-hover/title:scale-[1.025] group-active/title:scale-[0.975]">
+                {product.name}
+              </span>
             </Link>
           </h3>
         </div>
-        <div className={`flex min-w-0 items-baseline justify-between gap-2${soldOutOpacity}`}>
-          <p className="truncate text-[11px] text-zinc-500">
+
+        <Link
+          className={`group/meta flex min-w-0 items-baseline justify-between gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950${soldOutOpacity}`}
+          href={`/products/${product.id}`}
+        >
+          <p className="truncate origin-left text-[11px] text-zinc-500 transition duration-200">
             {product.brand}
             {product.subCategoryName ? ` · ${product.subCategoryName}` : ''}
           </p>
-          <span className="shrink-0 text-sm font-medium">{formatPrice(product.basePrice)}</span>
-        </div>
+          <span className="shrink-0 origin-right text-sm font-medium transition duration-200">
+            {formatPrice(product.basePrice)}
+          </span>
+        </Link>
       </div>
     </div>
   )

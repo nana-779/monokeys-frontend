@@ -279,12 +279,9 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
             {product.brand} · {categoryName}
             {product.subCategoryName ? ` · ${product.subCategoryName}` : ""}
           </p>
-          <div className="mt-4 flex items-center gap-2">
-            {wishlistProductId !== null && <WishlistButton productId={wishlistProductId} productName={product.name} />}
-            <h1 className="min-w-0 break-words text-5xl font-medium leading-[1.08] tracking-[-0.05em] max-md:text-3xl">
-              {product.name}
-            </h1>
-          </div>
+          <h1 className="mt-4 min-w-0 break-words text-5xl font-medium leading-[1.08] tracking-[-0.05em] max-md:text-3xl">
+            {product.name}
+          </h1>
 
           <div className="mt-5 flex items-baseline gap-3">
             <p className="text-2xl font-semibold tracking-[-0.02em]">
@@ -296,8 +293,8 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
             {product.description}
           </p>
 
-          {/* 수량 및 장바구니 담기 */}
-          <div className="flex gap-3">
+          {/* 수량, 장바구니 담기 및 찜(하트) 버튼 */}
+          <div className="flex items-center gap-3">
             <div className="flex h-14 items-center rounded-md border border-zinc-200">
               <button
                 aria-label="수량 감소"
@@ -323,7 +320,7 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
             </div>
 
             <button
-              className={`h-14 flex-1 rounded-md px-6 text-sm font-semibold tracking-wide transition ${isSoldOut
+              className={`h-14 flex-1 rounded-md px-6 text-base font-semibold tracking-wide transition ${isSoldOut
                   ? "cursor-not-allowed bg-zinc-200 text-zinc-400"
                   : adding
                     ? "cursor-wait bg-zinc-700 text-white"
@@ -337,8 +334,14 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
                 ? "품절된 상품입니다"
                 : adding
                   ? "담는 중..."
-                  : `장바구니 담기 — ${formatPrice(unitPrice * quantity)}`}
+                  : "장바구니 담기"}
             </button>
+
+            {wishlistProductId !== null && (
+              <div className="shrink-0 transition duration-200 hover:scale-110 active:scale-90 [&>button]:size-12 [&>button>svg]:size-5">
+                <WishlistButton productId={wishlistProductId} productName={product.name} />
+              </div>
+            )}
           </div>
 
           {/* 제품 사양 및 상세 정보 */}

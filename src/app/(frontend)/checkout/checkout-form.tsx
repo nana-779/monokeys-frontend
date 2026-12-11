@@ -720,12 +720,13 @@ export function CheckoutForm() {
               <span className="block text-sm font-medium">배송지 주소</span>
               <div className="flex gap-3">
                 <input
-                  className="h-14 w-36 rounded-md border border-zinc-300 bg-zinc-50 px-4 text-sm outline-none transition focus:border-black"
+                  className="cursor-pointer h-14 w-36 rounded-md border border-zinc-300 bg-zinc-50 px-4 text-sm outline-none transition focus:border-black"
                   name="postalCode"
                   placeholder="우편번호"
                   readOnly
                   value={postalCode}
                   required
+                  onClick={openAddressSearch}
                 />
                 <button
                   type="button"

@@ -263,9 +263,11 @@ export function ProductCartProvider({ children }: { children: ReactNode }) {
       return;
     }
 
+    const isDecreasingOverStock = newQuantity < targetProduct.quantity && targetProduct.quantity > maxStock;
+
     let finalQuantity = Math.max(1, Math.min(newQuantity, maxStock));
 
-    if (newQuantity > maxStock) {
+    if (!isDecreasingOverStock && newQuantity > maxStock) {
       if (maxAllowed < 999 && maxAllowed < newQuantity) {
         alert(`재고 수를 초과할 수 없습니다. (최대 ${maxAllowed}개)`);
       } else {

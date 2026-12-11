@@ -26,6 +26,7 @@ import Link from 'next/link'
 const PART_TYPE_LABELS = BUILD_PART_TYPE_LABELS
 
 const PENDING_ORDER_KEY = 'monokeys.checkout.pending-order'
+const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
 
 function formatPhone(digits: string) {
   const only = digits.replace(/[^0-9]/g, '').slice(0, 11)
@@ -237,10 +238,13 @@ export function CheckoutForm() {
       : undefined
 
   // 배송 요청사항(deliveryMemo)을 제외한 필수 배송 정보 검증 및 하단 안내 문구 계산
+  const trimmedEmail = userEmail.trim()
+  const isValidEmail = EMAIL_REGEX.test(trimmedEmail)
   const cleanPhoneDigits = phone.replace(/[^0-9]/g, '').slice(0, 11)
   const isValidMobilePhone = cleanPhoneDigits.startsWith('010') && cleanPhoneDigits.length >= 10
   const getValidationHint = () => {
-    if (!userEmail.trim()) return '주문자 이메일을 입력해 주세요.'
+    if (!trimmedEmail) return '주문자 이메일을 입력해 주세요.'
+    if (!isValidEmail) return '올바른 이메일 형식으로 입력해 주세요.'
     if (!recipientName.trim()) return '수령인 이름을 입력해 주세요.'
     if (!cleanPhoneDigits) return '수령인 전화번호를 입력해 주세요.'
     if (!isValidMobilePhone) return '수령인 전화번호는 010으로 시작하는 10~11자리 숫자로 입력해 주세요.'
@@ -252,7 +256,7 @@ export function CheckoutForm() {
 
   const validationHint = getValidationHint()
   const isDeliveryFormComplete = Boolean(
-    userEmail.trim() &&
+    isValidEmail &&
     recipientName.trim() &&
     isValidMobilePhone &&
     postalCode.trim() &&
@@ -407,7 +411,7 @@ export function CheckoutForm() {
     const cleanRoadAddress = roadAddress.trim()
     const cleanDetailAddress = detailAddress.trim()
 
-    if (!cleanEmail || !cleanRecipientName || !cleanPhone.startsWith('010') || cleanPhone.length < 10 || !cleanPostalCode || !cleanRoadAddress || !cleanDetailAddress) {
+    if (!EMAIL_REGEX.test(cleanEmail) || !cleanRecipientName || !cleanPhone.startsWith('010') || cleanPhone.length < 10 || !cleanPostalCode || !cleanRoadAddress || !cleanDetailAddress) {
       setMessage(validationHint || '필수 배송 정보를 모두 입력해 주세요.')
       if (!cleanDetailAddress && cleanRoadAddress) {
         detailAddressInputRef.current?.focus()

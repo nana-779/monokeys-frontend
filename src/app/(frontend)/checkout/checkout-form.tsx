@@ -26,6 +26,7 @@ import Link from 'next/link'
 const PART_TYPE_LABELS = BUILD_PART_TYPE_LABELS
 const PENDING_ORDER_KEY = 'monokeys.checkout.pending-order'
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
+const DELIVERY_MEMO_MAX_LENGTH = 255
 
 type AddressTab = 'member' | 'custom' | number
 type CartSelectedItem = ReturnType<typeof useCart>['selectedItems'][number]
@@ -129,6 +130,7 @@ export function CheckoutForm() {
 
   const detailAddressInputRef = useRef<HTMLInputElement>(null)
   const defaultUserInfoRef = useRef<(DeliveryFields & { email?: string | null }) | null>(null)
+  const isComposingMemoRef = useRef(false)
 
   const tossWidgetsState = useTossWidgets()
   const { widgets } = tossWidgetsState
@@ -377,7 +379,7 @@ export function CheckoutForm() {
         postalCode: zip,
         roadAddress: road,
         detailAddress: detail,
-        deliveryMemo: deliveryMemo.trim(),
+        deliveryMemo: deliveryMemo.trim().slice(0, DELIVERY_MEMO_MAX_LENGTH),
         items,
       }),
       setAmount: async (amount) => {
@@ -587,15 +589,21 @@ export function CheckoutForm() {
                 )}
               </div>
 
-              <div className="relative">
-                <input
-                  className="h-14 w-full rounded-md border border-zinc-300 bg-white px-4 pr-11 text-sm outline-none transition focus:border-black"
-                  name="deliveryMemo"
-                  placeholder="배송 요청사항을 입력해 주세요 (선택)"
-                  value={deliveryMemo}
-                  onChange={(e) => setDeliveryMemo(e.target.value)}
-                />
-                {deliveryMemo && <ClearInputButton label="배송 요청사항 지우기" onClick={() => setDeliveryMemo('')} />}
+              <div>
+                <div className="relative">
+                  <input
+                    className="h-14 w-full rounded-md border border-zinc-300 bg-white px-4 pr-11 text-sm outline-none transition focus:border-black"
+                    maxLength={DELIVERY_MEMO_MAX_LENGTH}
+                    name="deliveryMemo"
+                    placeholder="배송 요청사항을 입력해 주세요 (선택)"
+                    value={deliveryMemo}
+                    onChange={(e) => setDeliveryMemo(e.target.value.slice(0, DELIVERY_MEMO_MAX_LENGTH))}
+                  />
+                  {deliveryMemo && <ClearInputButton label="배송 요청사항 지우기" onClick={() => setDeliveryMemo('')} />}
+                </div>
+                <p className="mt-1.5 text-right text-xs text-zinc-500 tabular-nums">
+                  {deliveryMemo.length} / {DELIVERY_MEMO_MAX_LENGTH}자
+                </p>
               </div>
             </div>
           </div>

@@ -26,6 +26,7 @@ import Link from 'next/link'
 const PART_TYPE_LABELS = BUILD_PART_TYPE_LABELS
 const PENDING_ORDER_KEY = 'monokeys.checkout.pending-order'
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/
+const RECIPIENT_NAME_MAX_LENGTH = 50
 const DELIVERY_MEMO_MAX_LENGTH = 255
 
 type AddressTab = 'member' | 'custom' | number
@@ -40,6 +41,10 @@ type DeliveryFields = {
 
 /** 전화번호 포맷 및 배송 입력값 검증 책임 캡슐화 */
 class DeliveryValidator {
+  static sanitizeRecipientName(raw: string) {
+    return raw.replace(/\s+/g, '').slice(0, RECIPIENT_NAME_MAX_LENGTH)
+  }
+
   static sanitizePhone(raw: string) {
     return raw.replace(/[^0-9]/g, '').slice(0, 11)
   }
@@ -59,7 +64,7 @@ class DeliveryValidator {
     agreedRequiredTerms: boolean
   }) {
     const email = fields.email.trim()
-    const recipientName = fields.recipientName.trim()
+    const recipientName = this.sanitizeRecipientName(fields.recipientName)
     const phone = this.sanitizePhone(fields.phone)
     const postalCode = fields.postalCode.trim()
     const roadAddress = fields.roadAddress.trim()
@@ -130,7 +135,6 @@ export function CheckoutForm() {
 
   const detailAddressInputRef = useRef<HTMLInputElement>(null)
   const defaultUserInfoRef = useRef<(DeliveryFields & { email?: string | null }) | null>(null)
-  const isComposingMemoRef = useRef(false)
 
   const tossWidgetsState = useTossWidgets()
   const { widgets } = tossWidgetsState
@@ -208,7 +212,7 @@ export function CheckoutForm() {
 
   const applyDeliveryFields = (fields: DeliveryFields) => {
     setMessage('')
-    setRecipientName(fields.name ?? '')
+    setRecipientName(DeliveryValidator.sanitizeRecipientName(fields.name ?? ''))
     setPhone(DeliveryValidator.sanitizePhone(fields.phone ?? ''))
     setPostalCode(fields.postalCode ?? '')
     setRoadAddress(fields.roadAddress ?? '')
@@ -489,12 +493,13 @@ export function CheckoutForm() {
                 <input
                   id="recipientName"
                   className="h-14 w-full rounded-md border border-zinc-300 px-4 pr-11 outline-none transition focus:border-black"
+                  maxLength={RECIPIENT_NAME_MAX_LENGTH}
                   name="recipientName"
                   value={recipientName}
                   onChange={(e) => {
                     clearErrorMessage()
                     setSelectedAddressTab('custom')
-                    setRecipientName(e.target.value)
+                    setRecipientName(DeliveryValidator.sanitizeRecipientName(e.target.value))
                   }}
                   placeholder="Name"
                   required

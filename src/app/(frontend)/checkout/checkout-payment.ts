@@ -115,16 +115,10 @@ export function createCheckoutPaymentFlow(deps: {
     } catch (error) {
       if (attempt !== current || (phase !== 'settingAmount' && phase !== 'handedOff')) return
       if (phase === 'handedOff' && left) return
-      if (phase === 'handedOff') {
-        const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : undefined
-        if (typeof code !== 'string' || !definitivePaymentErrors.has(code)) {
-          // 결제창에 넘긴 뒤의 통신 오류는 승인 결과를 알 수 없으므로 주문을 정리하지 않습니다.
-          deps.remember(`${currentOrder}:${approvalPending}`)
-          change({ phase: 'unknownPayment', message: unknownPaymentMessage })
-          return
-        }
-        cleanupCode = code
-      }
+      const code = typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
+        ? error.code
+        : undefined
+      if (code) cleanupCode = code
       const message = deps.errorMessage(error)
       await cancel(message, message, left)
     }

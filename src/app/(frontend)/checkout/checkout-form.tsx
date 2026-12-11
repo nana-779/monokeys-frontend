@@ -102,6 +102,7 @@ export function CheckoutForm() {
   }>()
   const [widgetError, setWidgetError] = useState('')
   const [selectionError, setSelectionError] = useState<string | null | undefined>(null)
+  const [agreedRequiredTerms, setAgreedRequiredTerms] = useState(true)
   const readyWidgetRef = useRef<typeof readyWidget>(undefined)
   const amountDialog = useRef<HTMLDialogElement>(null)
 
@@ -179,9 +180,10 @@ export function CheckoutForm() {
   const handleApplyDefaultEmail = async () => {
     const info = await ensureUserInfo()
     if (!info?.email) {
-      alert('등록된 기본 이메일이 없습니다.')
+      setMessage('등록된 기본 이메일이 없습니다.')
       return
     }
+    setMessage('')
     setUserEmail(info.email)
   }
 
@@ -193,6 +195,7 @@ export function CheckoutForm() {
     roadAddress?: string | null
     detailAddress?: string | null
   }) => {
+    setMessage('')
     setRecipientName(fields.name ?? '')
     setPhone((fields.phone ?? '').replace(/[^0-9]/g, '').slice(0, 11))
     setPostalCode(fields.postalCode ?? '')
@@ -233,6 +236,17 @@ export function CheckoutForm() {
       ? savedAddresses.find((a) => a.addressId === selectedAddressTab)
       : undefined
 
+  // 배송 요청사항(deliveryMemo)을 제외한 필수 배송 정보가 모두 입력되었는지 확인
+  const cleanPhoneDigits = phone.replace(/[^0-9]/g, '')
+  const isDeliveryFormComplete = Boolean(
+    userEmail.trim() &&
+    recipientName.trim() &&
+    cleanPhoneDigits.length >= 10 &&
+    postalCode.trim() &&
+    roadAddress.trim() &&
+    detailAddress.trim(),
+  )
+
   const subtotal = selectedItems.reduce((total, item) => total + item.unitPrice * item.quantity, 0)
   const shipping = selectedItems.reduce((total, item) => total + item.shippingFee, 0)
   const totalAmount = subtotal + shipping
@@ -240,7 +254,7 @@ export function CheckoutForm() {
   const previewAmount = payment.previousAmount ?? totalAmount
   const widgetReady = readyWidget?.widgets === widgets && readyWidget.amount === previewAmount &&
     readyWidget.revision === previewRevision
-  const canPay = widgetReady && selectionError === undefined
+  const canPay = widgetReady && selectionError === undefined && agreedRequiredTerms && isDeliveryFormComplete
   const flowMessage = 'message' in payment ? payment.message : undefined
   const checkoutMessage = message || (
     widgetReady && !widgetError && flowMessage === selectionError ? undefined : flowMessage
@@ -255,12 +269,18 @@ export function CheckoutForm() {
   useEffect(() => {
     if (!widgets || previewAmount <= 0) return
     let active = true
-    let rendering: Pick<ReturnType<typeof renderPaymentWidgets>, 'dispose'> | undefined
+    let rendering: ReturnType<typeof renderPaymentWidgets> | undefined
     let selection: ReturnType<typeof trackPaymentSelection> | undefined
+    let agreementWidget: {
+      on?: (event: string, listener: (status: { agreedRequiredTerms?: boolean }) => void) => void
+      off?: (event: string, listener: (status: { agreedRequiredTerms?: boolean }) => void) => void
+    } | undefined
+    let handleAgreementStatus: ((status: { agreedRequiredTerms?: boolean }) => void) | undefined
     let prepared: typeof readyWidget
 
     setWidgetError('')
     setSelectionError(null)
+    setAgreedRequiredTerms(true)
     void setCheckoutWidgetAmount(widgets, previewAmount, () => active).then(async () => {
       if (!active) return
       const mounted = renderPaymentWidgets(widgets, {
@@ -272,6 +292,11 @@ export function CheckoutForm() {
       if (!active) return
       const paymentWidget = mounted.getPaymentWidget()
       if (!paymentWidget) throw new Error(paymentSelectionError)
+      agreementWidget = (mounted as { getAgreementWidget?: () => typeof agreementWidget }).getAgreementWidget?.()
+      handleAgreementStatus = (status) => {
+        if (active) setAgreedRequiredTerms(Boolean(status?.agreedRequiredTerms))
+      }
+      agreementWidget?.on?.('agreementStatusChange', handleAgreementStatus)
       selection = trackPaymentSelection(paymentWidget, (error) => {
         if (active) setSelectionError(error)
       })
@@ -282,12 +307,16 @@ export function CheckoutForm() {
     }).catch(() => {
       if (!active) return
       setReadyWidget(undefined)
-      setWidgetError('결제수단을 준비하지 못했습니다. 결제수단을 다시 불러와 주세요.')
+      setAgreedRequiredTerms(false)
+      setWidgetError('결제수단을 불러오지 못했습니다.')
       void rendering?.dispose().catch(() => {})
     })
 
     return () => {
       active = false
+      if (handleAgreementStatus) {
+        agreementWidget?.off?.('agreementStatusChange', handleAgreementStatus)
+      }
       if (readyWidgetRef.current === prepared) readyWidgetRef.current = undefined
       selection?.dispose()
       void rendering?.dispose().catch(() => {})
@@ -327,13 +356,14 @@ export function CheckoutForm() {
         oncomplete({ zonecode, roadAddress: selectedRoadAddress }) {
           if (!isCurrent()) return
           if (!zonecode || !selectedRoadAddress) {
-            setPostcodeMessage('도로명 주소가 포함된 검색 결과를 선택해 주세요.')
+            setPostcodeMessage('도로명 주소를 선택해 주세요.')
             return
           }
           setSelectedAddressTab('custom')
           setPostalCode(zonecode)
           setRoadAddress(selectedRoadAddress)
           setDetailAddress('')
+          setMessage('')
           closeAddressSearch()
           setTimeout(() => {
             detailAddressInputRef.current?.focus()
@@ -352,35 +382,23 @@ export function CheckoutForm() {
 
     setMessage('')
 
+    if (!agreedRequiredTerms) {
+      setMessage('필수 약관에 동의해 주세요.')
+      return
+    }
+
     const cleanRecipientName = recipientName.trim()
     const cleanPhone = phone.replace(/[^0-9]/g, '')
     const cleanEmail = userEmail.trim()
+    const cleanPostalCode = postalCode.trim()
     const cleanRoadAddress = roadAddress.trim()
     const cleanDetailAddress = detailAddress.trim()
 
-    if (!cleanEmail) {
-      setMessage('주문자 이메일을 입력해 주세요.')
-      return
-    }
-
-    if (!cleanRecipientName) {
-      setMessage('받는 분 이름을 입력해 주세요.')
-      return
-    }
-
-    if (cleanPhone.length < 10) {
-      setMessage('올바른 전화번호를 입력해 주세요. (10~11자리 숫자)')
-      return
-    }
-
-    if (!cleanRoadAddress) {
-      setMessage('배송지 주소를 검색하여 입력해 주세요.')
-      return
-    }
-
-    if (!cleanDetailAddress) {
-      setMessage('상세 주소를 입력해 주세요.')
-      detailAddressInputRef.current?.focus()
+    if (!cleanEmail || !cleanRecipientName || cleanPhone.length < 10 || !cleanPostalCode || !cleanRoadAddress || !cleanDetailAddress) {
+      setMessage('필수 배송 정보를 모두 입력해 주세요.')
+      if (!cleanDetailAddress && cleanRoadAddress) {
+        detailAddressInputRef.current?.focus()
+      }
       return
     }
 
@@ -414,7 +432,7 @@ export function CheckoutForm() {
         ordererPhone: cleanPhone,
         recipientName: cleanRecipientName,
         recipientPhone: cleanPhone,
-        postalCode: postalCode.trim(),
+        postalCode: cleanPostalCode,
         roadAddress: cleanRoadAddress,
         detailAddress: cleanDetailAddress,
         deliveryMemo: deliveryMemo.trim(),
@@ -601,7 +619,10 @@ export function CheckoutForm() {
                   id="ordererEmail"
                   className="h-14 w-full rounded-md border border-zinc-300 px-4 pr-11 outline-none transition focus:border-black"
                   value={userEmail}
-                  onChange={(e) => setUserEmail(e.target.value)}
+                  onChange={(e) => {
+                    if (message) setMessage('')
+                    setUserEmail(e.target.value)
+                  }}
                   name="email"
                   placeholder="User@Example.com"
                   required
@@ -627,6 +648,7 @@ export function CheckoutForm() {
                   name="recipientName"
                   value={recipientName}
                   onChange={(e) => {
+                    if (message) setMessage('')
                     setSelectedAddressTab('custom')
                     setRecipientName(e.target.value)
                   }}
@@ -659,6 +681,7 @@ export function CheckoutForm() {
                   placeholder="010-0000-0000"
                   value={formatPhone(phone)}
                   onChange={(event) => {
+                    if (message) setMessage('')
                     setSelectedAddressTab('custom')
                     setPhone(event.target.value.replace(/[^0-9]/g, '').slice(0, 11))
                   }}
@@ -714,6 +737,7 @@ export function CheckoutForm() {
                   placeholder="상세 주소를 입력해 주세요 (동·호수 등)"
                   value={detailAddress}
                   onChange={(e) => {
+                    if (message) setMessage('')
                     setSelectedAddressTab('custom')
                     setDetailAddress(e.target.value)
                   }}

@@ -150,6 +150,7 @@ export function renderPaymentWidgets<PaymentWidget extends Widget>(
   return {
     ready,
     getPaymentWidget: () => disposed ? undefined : payment,
+    getAgreementWidget: () => disposed ? undefined : agreement,
     // 여러 번 정리 요청을 받아도 하나의 정리 작업만 실행합니다.
     dispose() {
       disposed = true

@@ -54,6 +54,7 @@ export default async function HomePage() {
             <Image
               alt={heroImage.alt || hero.name}
               className="object-cover grayscale"
+              fetchPriority="high"
               fill
               loading="eager"
               priority

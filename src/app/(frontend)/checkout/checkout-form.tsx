@@ -74,14 +74,14 @@ class DeliveryValidator {
     const postalCode = fields.postalCode.trim()
     const roadAddress = fields.roadAddress.trim()
     const detailAddress = this.sanitizeDetailAddress(fields.detailAddress).trim()
-    const isValidPhone = phone.startsWith('010') && phone.length >= 10
+    const isValidPhone = phone.startsWith('010') && phone.length == 11
 
     let hint = ''
     if (!email) hint = '주문자 이메일을 입력해 주세요.'
     else if (!EMAIL_REGEX.test(email)) hint = '올바른 이메일 형식으로 입력해 주세요.'
     else if (!recipientName) hint = '수령인 이름을 입력해 주세요.'
     else if (!phone) hint = '수령인 전화번호를 입력해 주세요.'
-    else if (!isValidPhone) hint = '수령인 전화번호는 010으로 시작하는 10~11자리 숫자로 입력해 주세요.'
+    else if (!isValidPhone) hint = '수령인 전화번호는 010으로 시작하는 11자리 숫자로 입력해 주세요.'
     else if (!postalCode || !roadAddress) hint = '배송지 주소를 검색하여 입력해 주세요.'
     else if (!detailAddress) hint = '상세 주소를 입력해 주세요.'
     else if (!fields.agreedRequiredTerms) hint = '필수 약관에 동의해 주세요.'

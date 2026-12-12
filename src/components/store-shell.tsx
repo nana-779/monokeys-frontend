@@ -30,6 +30,7 @@ import {
   PASSWORDLESS_LOGIN_FAILED,
   PasswordlessWaiting,
 } from "@/features/auth/passwordless-waiting";
+import { PasswordlessSetup } from "@/features/auth/passwordless-setup";
 import { useCart } from "@/features/cart/cart-provider";
 import { AuthCheckingContext, WithdrawalSessionContext } from "@/features/user/withdrawal-session";
 import { WishlistProvider } from "@/features/wishlist/wishlist-provider";
@@ -77,6 +78,10 @@ export function StoreShell({ children }: { children: ReactNode }) {
     email: string;
     start: PasswordlessLoginStart;
   } | null>(null);
+  // 패스워드리스 등록/해제: 본인 확인(비밀번호 로그인)을 마치면 설정 화면을 열기 위한 표시
+  const [passwordlessSetupRequested, setPasswordlessSetupRequested] = useState(false);
+  // 로그인한 상태에서 패널에 패스워드리스 설정 화면을 보여 주는지
+  const [passwordlessSetupOpen, setPasswordlessSetupOpen] = useState(false);
   const [agreements, setAgreements] = useState({
     marketing: false,
     privacy: false,
@@ -188,6 +193,9 @@ export function StoreShell({ children }: { children: ReactNode }) {
     closeCart();
     setAuthError("");
     setAuthNotice("");
+    // 패널을 새로 열면 패스워드리스 설정 화면·등록/해제 요청은 처음 상태로
+    setPasswordlessSetupOpen(false);
+    setPasswordlessSetupRequested(false);
     setAuthOpen(true);
   };
 
@@ -227,6 +235,12 @@ export function StoreShell({ children }: { children: ReactNode }) {
       // 로그인한 회원의 장바구니를 서버에서 다시 불러와 헤더 개수에 반영
       refreshCart();
       setSessionVersion(v => v + 1);
+      // 패스워드리스 등록/해제를 위한 본인 확인이었으면 패널을 닫지 않고 설정 화면으로 이동
+      if (passwordlessSetupRequested) {
+        setPasswordlessSetupRequested(false);
+        setPasswordlessSetupOpen(true);
+        return;
+      }
       setAuthOpen(false);
     } catch (error) {
       if (error instanceof ApiRequestError && error.status === 401) {
@@ -289,6 +303,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
     try {
       await logOut();
       setAuthUser(null);
+      setPasswordlessSetupOpen(false);
       // 로그아웃하면 화면에 남아 있던 장바구니(헤더 개수 포함)를 비움
       setProducts([]);
       setAuthOpen(false);
@@ -379,7 +394,9 @@ export function StoreShell({ children }: { children: ReactNode }) {
         >
           <div className="flex items-center justify-between border-b border-zinc-200 pb-5">
             <h2 className="text-2xl font-medium tracking-[-0.04em]">
-              {authUser
+              {authUser && passwordlessSetupOpen
+                ? "패스워드리스 설정"
+                : authUser
                 ? authUser.role === "admin"
                   ? "관리자 계정"
                   : "마이 페이지"
@@ -397,7 +414,9 @@ export function StoreShell({ children }: { children: ReactNode }) {
             </button>
           </div>
 
-          {authUser ? (
+          {authUser && passwordlessSetupOpen ? (
+            <PasswordlessSetup onClose={() => setPasswordlessSetupOpen(false)} />
+          ) : authUser ? (
             <>
               <div className="flex flex-1 flex-col justify-center">
                 {authUser.role === "user" ? (
@@ -433,6 +452,19 @@ export function StoreShell({ children }: { children: ReactNode }) {
                   >
                     마이페이지
                   </Link>
+                )}
+                {/* AUTH-009 비밀번호 회원만 패스워드리스를 쓸 수 있음 (카카오 회원·관리자 제외) */}
+                {authUser.role === "user" && authUser.hasPassword && (
+                  <button
+                    className="mt-3 inline-flex h-12 items-center justify-center rounded-md border border-zinc-300 text-sm font-semibold transition hover:border-zinc-950 hover:bg-zinc-50"
+                    onClick={() => {
+                      setAuthError("");
+                      setPasswordlessSetupOpen(true);
+                    }}
+                    type="button"
+                  >
+                    패스워드리스 설정
+                  </button>
                 )}
                 {authUser.role === "admin" && (
                   <Link
@@ -507,6 +539,11 @@ export function StoreShell({ children }: { children: ReactNode }) {
                           onClick={() => {
                             setLoginMethod(method);
                             setAuthError("");
+                            // 등록/해제를 위해 비밀번호 로그인으로 왔다가 다시 바꾸면 그 요청은 취소
+                            if (passwordlessSetupRequested) {
+                              setPasswordlessSetupRequested(false);
+                              setAuthNotice("");
+                            }
                           }}
                           type="button"
                         >
@@ -562,6 +599,22 @@ export function StoreShell({ children }: { children: ReactNode }) {
                       >
                         {authError}
                       </p>
+                    )}
+                    {loginMethod === "passwordless" && (
+                      <button
+                        className="mt-5 text-xs font-semibold text-zinc-600 underline underline-offset-4 hover:text-zinc-950"
+                        disabled={authPending}
+                        onClick={() => {
+                          // 등록·해제는 로그인한 회원만 가능 → 먼저 비밀번호로 본인 확인
+                          setLoginMethod("password");
+                          setPasswordlessSetupRequested(true);
+                          setAuthError("");
+                          setAuthNotice("패스워드리스를 등록하거나 해제하려면 먼저 이메일과 비밀번호로 로그인해 주세요.");
+                        }}
+                        type="button"
+                      >
+                        패스워드리스 등록/해제
+                      </button>
                     )}
                     <div className="my-6 flex items-center gap-4 text-[11px] text-zinc-400">
                       <span className="h-px flex-1 bg-zinc-200" />

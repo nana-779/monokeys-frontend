@@ -43,7 +43,7 @@ type DeliveryFields = {
 /** 전화번호 포맷 및 배송 입력값 검증 책임 캡슐화 */
 class DeliveryValidator {
   static sanitizeRecipientName(raw: string) {
-    return raw.replace(/\s+/g, '').slice(0, RECIPIENT_NAME_MAX_LENGTH)
+    return raw.slice(0, RECIPIENT_NAME_MAX_LENGTH)
   }
 
   static sanitizeDetailAddress(raw: string) {
@@ -69,12 +69,12 @@ class DeliveryValidator {
     agreedRequiredTerms: boolean
   }) {
     const email = fields.email.trim()
-    const recipientName = this.sanitizeRecipientName(fields.recipientName)
+    const recipientName = this.sanitizeRecipientName(fields.recipientName).trim()
     const phone = this.sanitizePhone(fields.phone)
     const postalCode = fields.postalCode.trim()
     const roadAddress = fields.roadAddress.trim()
     const detailAddress = this.sanitizeDetailAddress(fields.detailAddress).trim()
-    const isValidPhone = phone.startsWith('010') && phone.length == 11
+    const isValidPhone = phone.startsWith('010') && phone.length === 11
 
     let hint = ''
     if (!email) hint = '주문자 이메일을 입력해 주세요.'

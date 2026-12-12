@@ -22,6 +22,14 @@ import {
   REQUIRE_LOGIN_EVENT,
   type RequireLoginDetail,
 } from "@/features/auth/login-prompt";
+import {
+  requestPasswordlessLogin,
+  type PasswordlessLoginStart,
+} from "@/features/auth/passwordless-api";
+import {
+  PASSWORDLESS_LOGIN_FAILED,
+  PasswordlessWaiting,
+} from "@/features/auth/passwordless-waiting";
 import { useCart } from "@/features/cart/cart-provider";
 import { AuthCheckingContext, WithdrawalSessionContext } from "@/features/user/withdrawal-session";
 import { WishlistProvider } from "@/features/wishlist/wishlist-provider";
@@ -62,6 +70,13 @@ export function StoreShell({ children }: { children: ReactNode }) {
   const [authPending, setAuthPending] = useState(false);
   const [authError, setAuthError] = useState("");
   const [authNotice, setAuthNotice] = useState("");
+  // AUTH-009 로그인 방식 (비밀번호 / 패스워드리스)
+  const [loginMethod, setLoginMethod] = useState<"password" | "passwordless">("password");
+  // 패스워드리스 승인을 기다리는 중인 요청 (있으면 로그인 폼 대신 대기 화면을 보여 줌)
+  const [passwordlessWaiting, setPasswordlessWaiting] = useState<{
+    email: string;
+    start: PasswordlessLoginStart;
+  } | null>(null);
   const [agreements, setAgreements] = useState({
     marketing: false,
     privacy: false,
@@ -194,6 +209,10 @@ export function StoreShell({ children }: { children: ReactNode }) {
       setAuthError("올바른 이메일 형식으로 입력해 주세요.");
       return;
     }
+    if (loginMethod === "passwordless") {
+      await startPasswordlessLogin(email);
+      return;
+    }
     if (!password) {
       setAuthError("비밀번호를 입력해 주세요.");
       return;
@@ -224,6 +243,43 @@ export function StoreShell({ children }: { children: ReactNode }) {
     } finally {
       setAuthPending(false);
     }
+  };
+
+  // AUTH-009 패스워드리스 로그인 요청: 회원 앱으로 승인 요청을 보내고 대기 화면으로 바꿈
+  const startPasswordlessLogin = async (email: string) => {
+    setAuthError("");
+    setAuthPending(true);
+    try {
+      const start = await requestPasswordlessLogin(email);
+      setAuthNotice("");
+      setPasswordlessWaiting({ email, start });
+    } catch (error) {
+      if (error instanceof ApiRequestError && error.status === 401) {
+        setAuthError(PASSWORDLESS_LOGIN_FAILED);
+      } else if (error instanceof ApiRequestError && error.status === 429) {
+        // 같은 이메일 30초 제한은 남은 초(Retry-After)가 오고, 로그인 잠금은 서버 문구만 옴
+        setAuthError(
+          error.retryAfterSeconds !== undefined
+            ? `${Math.max(1, error.retryAfterSeconds)}초 후 다시 시도해 주세요.`
+            : error.message || "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.",
+        );
+      } else {
+        setAuthError("잠시 후 다시 시도해 주세요.");
+      }
+    } finally {
+      setAuthPending(false);
+    }
+  };
+
+  // 패스워드리스 승인 완료: 일반 로그인 성공과 같게 사용자 상태 반영
+  const completePasswordlessLogin = (user: AppUser) => {
+    setPasswordlessWaiting(null);
+    setAuthUser(user);
+    setAuthError("");
+    setAuthNotice("");
+    refreshCart();
+    setSessionVersion(v => v + 1);
+    setAuthOpen(false);
   };
 
   // 로그아웃: 로그아웃 API 호출 → 사용자 상태 초기화 → 메인으로 이동
@@ -405,6 +461,17 @@ export function StoreShell({ children }: { children: ReactNode }) {
                 {authPending ? "로그아웃 중…" : "로그아웃"}
               </button>
             </>
+          ) : passwordlessWaiting ? (
+            <PasswordlessWaiting
+              email={passwordlessWaiting.email}
+              key={passwordlessWaiting.start.pendingToken}
+              onApproved={completePasswordlessLogin}
+              onFinish={(message) => {
+                setPasswordlessWaiting(null);
+                setAuthError(message);
+              }}
+              start={passwordlessWaiting.start}
+            />
           ) : (
             <form
               className="flex min-h-0 flex-1 flex-col"
@@ -422,8 +489,35 @@ export function StoreShell({ children }: { children: ReactNode }) {
                         {authNotice}
                       </div>
                     )}
+                    {/* AUTH-009 로그인 방식 전환 */}
+                    <div className="mb-6 grid grid-cols-2 rounded-full border border-zinc-300 p-1 text-xs font-semibold">
+                      {(
+                        [
+                          ["password", "비밀번호"],
+                          ["passwordless", "패스워드리스"],
+                        ] as const
+                      ).map(([method, label]) => (
+                        <button
+                          aria-pressed={loginMethod === method}
+                          className={`h-9 rounded-full transition ${
+                            loginMethod === method ? "bg-zinc-950 text-white" : "text-zinc-500 hover:text-zinc-950"
+                          }`}
+                          disabled={authPending}
+                          key={method}
+                          onClick={() => {
+                            setLoginMethod(method);
+                            setAuthError("");
+                          }}
+                          type="button"
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
                     <p className="mb-7 text-sm leading-6 text-zinc-500">
-                      이메일과 비밀번호를 입력해 로그인해 주세요.
+                      {loginMethod === "password"
+                        ? "이메일과 비밀번호를 입력해 로그인해 주세요."
+                        : "이메일을 입력한 뒤 휴대폰 앱에서 로그인을 승인해 주세요."}
                     </p>
                     <label
                       className="block text-xs font-semibold tracking-[0.12em]"
@@ -449,12 +543,15 @@ export function StoreShell({ children }: { children: ReactNode }) {
                     </label>
                     <input
                       autoComplete="current-password"
-                      className="mt-3 h-13 w-full rounded-full border border-zinc-300 px-5 text-sm outline-none transition focus:border-zinc-950"
-                      disabled={authPending}
+                      className="mt-3 h-13 w-full rounded-full border border-zinc-300 px-5 text-sm outline-none transition focus:border-zinc-950 disabled:bg-zinc-100 disabled:text-zinc-400"
+                      // 패스워드리스 로그인은 비밀번호를 쓰지 않으므로 입력칸을 막음
+                      disabled={authPending || loginMethod === "passwordless"}
                       id="password"
                       maxLength={128}
                       name="password"
-                      placeholder="비밀번호를 입력하세요"
+                      placeholder={
+                        loginMethod === "password" ? "비밀번호를 입력하세요" : "패스워드리스 로그인은 비밀번호가 필요 없습니다"
+                      }
                       required
                       type="password"
                     />

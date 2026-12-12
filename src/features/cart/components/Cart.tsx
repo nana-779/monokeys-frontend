@@ -256,7 +256,7 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   const targetId = product.cartItemId ?? product.manualBuildId ?? product.autoBuildId ?? product.productId;
-  const isMaxStock = product.quantity >= product.stockQuantity;
+  const isMaxStock = product.quantity >= Math.min(product.stockQuantity, 999);
   const isBuild = Boolean(product.manualBuildId || product.autoBuildId || product.buildType);
   const isCustomKeycap = Boolean(!isBuild && product.customDesignData);
   const isAutoBuild = product.buildType === "AUTO" || Boolean(product.autoBuildId);

@@ -26,11 +26,12 @@ const QUANTITY_COALESCE_MS = 150;
 
 export function ProductCartProvider({ children }: { children: ReactNode }) {
   const [products, setProducts] = useState<ProductType[]>([]);
-  const [cartLoading, setCartLoading] = useState(false);
+  // 초기 인증 확인 및 로그인 시 장바구니 조회가 끝나기 전까지 로딩 상태를 유지합니다.
+  const [cartLoading, setCartLoading] = useState(true);
   const lastFetchedAtRef = useRef(0);
   const productsRef = useRef<ProductType[]>([]);
-  const rawStockMapRef = useRef<Map<number, number>>(new Map());
-  const desiredQtyByIdRef = useRef<Map<number, number>>(new Map());
+  const rawStockMapRef = useRef(new Map<number, number>());
+  const desiredQtyByIdRef = useRef(new Map<number, number>());
   const inFlightIdsRef = useRef<Set<number>>(new Set());
   const mutationSeqRef = useRef(0);
 
@@ -313,6 +314,7 @@ export function ProductCartProvider({ children }: { children: ReactNode }) {
       value={{
         products,
         cartLoading,
+        setCartLoading,
         handleUpdateCount,
         handleRemoveProduct,
         handleAddCart,

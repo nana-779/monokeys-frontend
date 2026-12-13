@@ -41,7 +41,7 @@ const KAKAO_LOGIN_FAILED =
   "일시적인 오류로 카카오 로그인을 이용할 수 없습니다. 잠시 후 다시 시도하거나 이메일로 로그인해 주세요.";
 
 export function StoreShell({ children }: { children: ReactNode }) {
-  const { products, cartLoading, refreshCart, setProducts } = useContext(ProductCartContext);
+  const { products, cartLoading, setCartLoading, refreshCart, setProducts } = useContext(ProductCartContext);
   // 헤더 장바구니 개수: 상품 종류(줄) 수가 아니라 담긴 수량의 합계
   const cartCount = useMemo(
     () => products.reduce((sum, p) => sum + p.quantity, 0),
@@ -68,7 +68,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
   });
   const [navVisible, setNavVisible] = useState(true);
 
-  // 현재 쿠키로 회원을 확인하고 로그인된 경우에만 장바구니를 동기화하며, 다른 탭 변경 시 상태를 비운다.
+  // 현재 쿠키로 회원을 확인하고 로그인된 경우에만 장바구니를 동기화하며, 비로그인 확인 시 cartLoading을 해제한다.
   useEffect(() => {
     let revision = 0;
     const checkSession = async () => {
@@ -79,14 +79,16 @@ export function StoreShell({ children }: { children: ReactNode }) {
         setAuthUser(user);
         setSessionVersion(v => v + 1);
         if (user) {
-          void refreshCart();
+          await refreshCart();
         } else {
           setProducts([]);
+          setCartLoading(false);
         }
       } catch {
         if (current === revision) {
           setAuthUser(null);
           setProducts([]);
+          setCartLoading(false);
         }
       } finally {
         if (current === revision) setAuthChecking(false);
@@ -95,6 +97,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
     const onSessionChange = (event: StorageEvent) => {
       if (event.key !== AUTH_SESSION_STORAGE_KEY || !event.newValue?.startsWith("changing:")) return;
       setAuthChecking(true);
+      setCartLoading(true);
       setAuthUser(null);
       setProducts([]);
       closeCart();
@@ -106,7 +109,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
       revision++;
       window.removeEventListener("storage", onSessionChange);
     };
-  }, [closeCart, refreshCart, setProducts]);
+  }, [closeCart, refreshCart, setCartLoading, setProducts]);
 
   useEffect(() => {
     setNavVisible(true);
@@ -164,6 +167,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
       setAuthUser(null);
       setSessionVersion(v => v + 1);
       setProducts([]);
+      setCartLoading(false);
       closeCart();
       setAuthError("");
       setAuthMode("login");
@@ -172,7 +176,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
     };
     window.addEventListener(REQUIRE_LOGIN_EVENT, onRequireLogin);
     return () => window.removeEventListener(REQUIRE_LOGIN_EVENT, onRequireLogin);
-  }, [closeCart, setProducts]);
+  }, [closeCart, setCartLoading, setProducts]);
 
   const openAccount = () => {
     if (authChecking) return;
@@ -212,7 +216,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
       setAuthUser(user);
       setAuthNotice("");
       // 로그인한 회원의 장바구니를 서버에서 다시 불러와 헤더 개수에 반영
-      refreshCart();
+      void refreshCart();
       setSessionVersion(v => v + 1);
       setAuthOpen(false);
     } catch (error) {
@@ -241,6 +245,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
       setAuthUser(null);
       // 로그아웃하면 화면에 남아 있던 장바구니(헤더 개수 포함)를 비움
       setProducts([]);
+      setCartLoading(false);
       setAuthOpen(false);
       router.replace("/");
     } catch {
@@ -264,6 +269,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
               setAuthError("");
               closeCart();
               clearCart();
+              setCartLoading(false);
             },
             updateUser: (user: AppUser) => {
               setAuthUser(user);
@@ -273,6 +279,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
               setSessionVersion(v => v + 1);
               // 로그아웃과 같이 화면의 장바구니만 비웁니다. (clearCart는 서버 장바구니까지 삭제)
               setProducts([]);
+              setCartLoading(false);
               closeCart();
               setAuthError("");
               setAuthMode("login");
@@ -280,7 +287,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
             },
           }
         : null,
-    [authUser, sessionVersion, closeCart, clearCart, setProducts],
+    [authUser, sessionVersion, closeCart, clearCart, setCartLoading, setProducts],
   );
 
   return (

@@ -256,17 +256,24 @@ export function ProductCartProvider({ children }: { children: ReactNode }) {
       targetProduct,
       rawStockMapRef.current,
     );
-    let finalQuantity = Math.max(1, newQuantity);
-    const isDecreasingOverStock =
-      newQuantity < targetProduct.quantity && targetProduct.quantity > maxAllowed;
+    
+    const maxStock = Math.max(0, Math.min(maxAllowed, 999));
+    if (newQuantity > targetProduct.quantity && maxStock <= 0) {
+      alert("남은 재고가 없어 수량을 더 늘릴 수 없습니다.");
+      return;
+    }
 
-    if (!isDecreasingOverStock && newQuantity > maxAllowed) {
-      if (maxAllowed <= 0) {
-        alert("남은 재고가 없어 수량을 더 늘릴 수 없습니다.");
-        return;
+    const isDecreasingOverStock = newQuantity < targetProduct.quantity && targetProduct.quantity > maxStock;
+
+    let finalQuantity = Math.max(1, Math.min(newQuantity, maxStock));
+
+    if (!isDecreasingOverStock && newQuantity > maxStock) {
+      if (maxAllowed < 999 && maxAllowed < newQuantity) {
+        alert(`재고 수를 초과할 수 없습니다. (최대 ${maxAllowed}개)`);
+      } else {
+        alert(`최대 ${maxStock}개까지 담을 수 있습니다.`);
       }
-      alert(`재고 수를 초과할 수 없습니다. (최대 ${maxAllowed}개)`);
-      finalQuantity = maxAllowed;
+      finalQuantity = maxStock;
     }
 
     if (finalQuantity === targetProduct.quantity) {

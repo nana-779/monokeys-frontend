@@ -175,6 +175,16 @@ export function CheckoutForm() {
   }, [paymentFlow])
 
   useEffect(() => {
+    const handleOnline = () => {
+      if (payment.phase === 'cleanupFailed') {
+        void paymentFlow.retryCancellation()
+      }
+    }
+    window.addEventListener('online', handleOnline)
+    return () => window.removeEventListener('online', handleOnline)
+  }, [payment.phase, paymentFlow])
+
+  useEffect(() => {
     let active = true
     void Promise.allSettled([getCurrentUser(), getMyAddresses()]).then(([userRes, addrRes]) => {
       if (!active) return
@@ -254,6 +264,16 @@ export function CheckoutForm() {
   const handleSelectCustomInput = () => {
     setSelectedAddressTab('custom')
     applyDeliveryFields({})
+  }
+
+  const handleResetPaymentState = () => {
+    try {
+      sessionStorage.removeItem(PENDING_ORDER_KEY)
+      sessionStorage.removeItem(PAYMENT_HANDOFF_ORDER_KEY)
+    } catch { /* ignore */ }
+    setMessage('')
+    paymentFlow.reset()
+    setPreviewRevision((revision) => revision + 1)
   }
 
   const validation = DeliveryValidator.validate({
@@ -666,6 +686,7 @@ export function CheckoutForm() {
           payment={payment}
           canPay={canPay}
           onRetryCancellation={() => void paymentFlow.retryCancellation()}
+          onResetPayment={handleResetPaymentState}
         />
       </form>
 
@@ -820,6 +841,7 @@ function OrderSummarySidebar({
   payment,
   canPay,
   onRetryCancellation,
+  onResetPayment,
 }: {
   selectedItems: CartSelectedItem[]
   cartLoading: boolean
@@ -831,6 +853,7 @@ function OrderSummarySidebar({
   payment: CheckoutPaymentState
   canPay: boolean
   onRetryCancellation: () => void
+  onResetPayment: () => void
 }) {
   const isPreparing = payment.phase === 'creating' || payment.phase === 'settingAmount' || payment.phase === 'handedOff'
   const showOrderHistoryLink = ['cleanupFailed', 'unknownOrder', 'unknownPayment', 'handedOff'].includes(payment.phase)
@@ -912,7 +935,16 @@ function OrderSummarySidebar({
         </button>
       )}
       {showOrderHistoryLink && (
-        <Link href="/mypage/orders" className="mt-3 block text-sm underline">주문 내역 확인</Link>
+        <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
+          <Link href="/mypage/orders" className="underline">주문 내역 확인</Link>
+          <button
+            type="button"
+            className="font-medium text-zinc-700 underline hover:text-black"
+            onClick={onResetPayment}
+          >
+            결제 상태 초기화
+          </button>
+        </div>
       )}
       <button
         className="mt-7 h-14 w-full rounded-md bg-black text-sm font-semibold text-white transition hover:bg-zinc-800 disabled:cursor-not-allowed disabled:opacity-30"

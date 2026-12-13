@@ -211,6 +211,10 @@ export function createCheckoutPaymentFlow(deps: {
     async retryCancellation() {
       if (phase === 'cleanupFailed') await cancel('결제 대기 주문 취소 재시도', '결제를 취소했습니다.')
     },
+    reset(message?: string) {
+      left = false
+      clear(message)
+    },
     async leave() {
       left = true
       if (phase === 'review' || phase === 'settingAmount') {

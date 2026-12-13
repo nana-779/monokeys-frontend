@@ -27,7 +27,6 @@ import { AuthCheckingContext, WithdrawalSessionContext } from "@/features/user/w
 import { WishlistProvider } from "@/features/wishlist/wishlist-provider";
 import { API_BASE_URL, ApiRequestError, AUTH_SESSION_STORAGE_KEY } from "@/lib/api-client";
 import { ProductCartContext } from "@/features/cart/components/CartContext";
-import { ProductType } from "@/features/cart/interface/Product";
 
 type AppUser = ApiUser;
 
@@ -69,19 +68,26 @@ export function StoreShell({ children }: { children: ReactNode }) {
   });
   const [navVisible, setNavVisible] = useState(true);
 
-  // 현재 쿠키로 회원을 확인하고 다른 탭에서 인증이 바뀌면 이전 화면 상태를 비운다.
+  // 현재 쿠키로 회원을 확인하고 로그인된 경우에만 장바구니를 동기화하며, 다른 탭 변경 시 상태를 비운다.
   useEffect(() => {
     let revision = 0;
-    const checkSession = async (syncCart = false) => {
+    const checkSession = async () => {
       const current = ++revision;
       try {
         const { user } = await getCurrentUser();
         if (current !== revision) return;
         setAuthUser(user);
         setSessionVersion(v => v + 1);
-        if (syncCart && user) void refreshCart();
+        if (user) {
+          void refreshCart();
+        } else {
+          setProducts([]);
+        }
       } catch {
-        if (current === revision) setAuthUser(null);
+        if (current === revision) {
+          setAuthUser(null);
+          setProducts([]);
+        }
       } finally {
         if (current === revision) setAuthChecking(false);
       }
@@ -92,7 +98,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
       setAuthUser(null);
       setProducts([]);
       closeCart();
-      void checkSession(true);
+      void checkSession();
     };
     window.addEventListener("storage", onSessionChange);
     void checkSession();

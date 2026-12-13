@@ -311,6 +311,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
       <div
         className={`fixed inset-0 z-[60] transition ${authOpen ? "pointer-events-auto" : "pointer-events-none"}`}
         aria-hidden={!authOpen}
+        inert={!authOpen}
       >
         <button
           aria-label="Close account panel"

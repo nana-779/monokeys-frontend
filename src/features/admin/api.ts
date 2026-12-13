@@ -84,6 +84,7 @@ async function readResponse<T>(response: Response): Promise<T> {
 export async function createAdminProduct(
   input: AdminProductInput,
   image?: File,
+  detailImages: File[] = [],
 ): Promise<number> {
   const body = new FormData();
   body.append(
@@ -91,6 +92,7 @@ export async function createAdminProduct(
     new Blob([JSON.stringify(input)], { type: "application/json" }),
   );
   if (image) body.append("image", image);
+  for (const file of detailImages) body.append("detailImages", file);
   const response = await csrfFetch(`${API_BASE_URL}/api/admin/products`, {
     method: "POST",
     credentials: "include",

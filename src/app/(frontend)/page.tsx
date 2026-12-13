@@ -84,7 +84,7 @@ export default async function HomePage() {
       <section className="mx-auto w-[min(80%,1440px)] py-24 max-lg:w-[92%]">
         <div className="mb-10 flex items-end justify-between">
           <div>
-            <p className="mb-3 text-xs font-semibold tracking-[0.2em] text-zinc-500">
+            <p className="mb-3 text-xs font-semibold tracking-[0.2em] text-zinc-600">
               CURATED ESSENTIALS
             </p>
             <h2 className="text-4xl font-medium tracking-[-0.045em]">베스트셀러</h2>
@@ -105,7 +105,7 @@ export default async function HomePage() {
             ))}
           </div>
         ) : (
-          <div className="rounded-xl border border-dashed border-zinc-300 py-24 text-center text-sm text-zinc-500">
+          <div className="rounded-xl border border-dashed border-zinc-300 py-24 text-center text-sm text-zinc-600">
             등록된 상품이 없습니다.
           </div>
         )}
@@ -113,7 +113,7 @@ export default async function HomePage() {
 
       <section className="bg-zinc-100 py-24">
         <div className="mx-auto w-[min(80%,1440px)] max-lg:w-[92%]">
-          <p className="mb-3 text-xs font-semibold tracking-[0.2em] text-zinc-500">
+          <p className="mb-3 text-xs font-semibold tracking-[0.2em] text-zinc-600">
             SHOP BY CATEGORY
           </p>
           <h2 className="mb-12 text-4xl font-medium tracking-[-0.045em]">카테고리별 보기</h2>
@@ -126,8 +126,8 @@ export default async function HomePage() {
               >
                 <span className="text-[10px] font-semibold tracking-[0.18em]">0{index + 1}</span>
                 <h3 className="mt-3 text-2xl font-medium tracking-[-0.04em]">{category.label}</h3>
-                <p className="mt-5 mb-6 break-keep text-sm leading-relaxed text-zinc-500">{category.detail}</p>
-                <ArrowIcon className="mt-auto size-5 shrink-0 self-end text-zinc-500 transition-transform group-hover:translate-x-1" />
+                <p className="mt-5 mb-6 break-keep text-sm leading-relaxed text-zinc-600">{category.detail}</p>
+                <ArrowIcon className="mt-auto size-5 shrink-0 self-end text-zinc-600 transition-transform group-hover:translate-x-1" />
               </Link>
             ))}
           </div>
@@ -141,7 +141,7 @@ export default async function HomePage() {
               집중의 시간을 위한 커스텀 키보드 스튜디오
             </p>
           </div>
-          <p className="text-xs tracking-widest text-zinc-500 max-sm:mt-10">© 2026 MONO / KEYS</p>
+          <p className="text-xs tracking-widest text-zinc-400 max-sm:mt-10">© 2026 MONO / KEYS</p>
         </div>
       </footer>
     </>

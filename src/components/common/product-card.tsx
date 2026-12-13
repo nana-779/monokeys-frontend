@@ -72,7 +72,7 @@ export function ProductCard({
           className={`group/meta flex min-w-0 items-baseline justify-between gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-950${soldOutOpacity}`}
           href={`/products/${product.id}`}
         >
-          <p className="truncate origin-left text-[11px] text-zinc-500 transition duration-200">
+          <p className="truncate origin-left text-[11px] text-zinc-600 transition duration-200">
             {product.brand}
             {product.subCategoryName ? ` · ${product.subCategoryName}` : ''}
           </p>

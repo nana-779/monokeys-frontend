@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { ApiRequestError, apiRequest, csrfFetch, fetchCsrfToken } from './api-client'
+import { API_BASE_URL, ApiRequestError, apiRequest, csrfFetch, fetchCsrfToken } from './api-client'
 
 async function withMockedBrowserFetch(mockFetch: typeof fetch, fn: () => Promise<void>) {
   const originalFetch = globalThis.fetch
@@ -193,7 +193,7 @@ test('csrfFetch도 CSRF 토큰 오류(403)이면 토큰을 새로 받아 한 번
       await fetchCsrfToken() // 오래된 토큰(stale-token)을 먼저 보관
       calls.length = 0
 
-      const res = await csrfFetch('http://localhost:8080/api/admin/products/1', {
+      const res = await csrfFetch(`${API_BASE_URL}/api/admin/products/1`, {
         method: 'PATCH',
         credentials: 'include',
         body: new FormData(),

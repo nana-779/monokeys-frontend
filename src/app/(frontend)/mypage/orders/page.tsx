@@ -49,10 +49,10 @@ export default function MyOrdersPage() {
       )}
       <div className="mt-3 flex flex-wrap items-center gap-3">
         <Link
-          href="/"
+          href={session ? "/mypage" : "/"}
           className="inline-flex items-center justify-center rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-900 transition hover:bg-neutral-50"
         >
-          메인 화면으로 돌아가기
+          {session ? "마이페이지" : "메인 화면으"}로 돌아가기
         </Link>
       </div>
     </section>

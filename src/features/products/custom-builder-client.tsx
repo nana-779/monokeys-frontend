@@ -101,6 +101,12 @@ function mapStoreProductToBuilderProduct(item: StoreProduct): Product {
   }
 }
 
+function isSwitchCompatibleWithPcb(switchPart: Product, pcb: Product | null): boolean {
+  if (!pcb || !switchPart.pin) return true
+  const pins = pcb.supportPins && pcb.supportPins.length > 0 ? pcb.supportPins : [3, 5]
+  return pins.includes(switchPart.pin)
+}
+
 interface ManualSelectionState {
   housing: Product | null
   pcb: Product | null
@@ -210,13 +216,7 @@ export function CustomBuilderClient({
 
   // 2. 호환 스위치: 선택된 기판의 supportPins 규격 만족 (기판 없으면 전체 허용)
   const compatibleSwitches = useMemo(
-    () =>
-      manualSelection.pcb
-        ? allSwitches.filter((sw) => {
-          const pins = manualSelection.pcb?.supportPins || [3, 5]
-          return sw.pin ? pins.includes(sw.pin) : true
-        })
-        : allSwitches,
+    () => allSwitches.filter((sw) => isSwitchCompatibleWithPcb(sw, manualSelection.pcb)),
     [allSwitches, manualSelection.pcb],
   )
 
@@ -250,6 +250,13 @@ export function CustomBuilderClient({
       if (category === 'housing') {
         if (prev.pcb && prev.pcb.layout !== product.layout) {
           next.pcb = null
+        }
+      }
+
+      // 기판 변경 시 규격 재검증 (새 기판의 supportPins와 맞지 않는 스위치 선택 해제)
+      if (category === 'pcb') {
+        if (prev.switchPart && !isSwitchCompatibleWithPcb(prev.switchPart, product)) {
+          next.switchPart = null
         }
       }
 
@@ -549,7 +556,7 @@ export function CustomBuilderClient({
             <div className="mx-auto max-w-3xl">
               {surveyStep <= 4 ? (
                 <div className="rounded-2xl border border-zinc-200 bg-white p-10 shadow-sm">
-                  <div className="mb-6 flex items-center justify-between text-xs text-zinc-400">
+                  <div className="mb-6 flex items-center justify-between text-xs text-zinc-600">
                     <span className="font-semibold tracking-widest text-zinc-950">
                       QUESTION 0{surveyStep} / 04
                     </span>
@@ -841,14 +848,14 @@ export function CustomBuilderClient({
                                   src={item.thumbnailUrl}
                                 />
                               ) : (
-                                <div className="flex h-full w-full items-center justify-center text-xs text-zinc-400">
+                                <div className="flex h-full w-full items-center justify-center text-xs text-zinc-600">
                                   이미지 없음
                                 </div>
                               )
                             }
                           </div>
                           <div className="min-w-0 flex-1">
-                            <span className="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">
+                            <span className="text-[10px] font-semibold tracking-wider text-zinc-600 uppercase">
                               {label}
                             </span>
                             <h4 className="truncate text-sm font-semibold text-zinc-900">
@@ -1028,7 +1035,7 @@ export function CustomBuilderClient({
                               src={item.thumbnailUrl}
                             />
                           ) : (
-                            <div className="flex h-full w-full items-center justify-center text-xs text-zinc-400">
+                            <div className="flex h-full w-full items-center justify-center text-xs text-zinc-600">
                               이미지 없음
                             </div>
                           )}
@@ -1047,7 +1054,7 @@ export function CustomBuilderClient({
                         </div>
 
                         <div className="p-4">
-                          <p className="text-[10px] font-semibold tracking-wider text-zinc-400 uppercase">
+                          <p className="text-[10px] font-semibold tracking-wider text-zinc-600 uppercase">
                             {item.subCategoryName || item.categoryId}
                           </p>
                           <h4 className="mt-1 truncate text-sm font-semibold text-zinc-900">
@@ -1090,7 +1097,7 @@ export function CustomBuilderClient({
                             {part ? (
                               `${part.name}${extra || ''}`
                             ) : (
-                              <span className="text-zinc-400">선택 대기</span>
+                              <span className="text-zinc-600">선택 대기</span>
                             )}
                           </span>
                         </div>

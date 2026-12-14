@@ -198,7 +198,12 @@ export function ProductDetailStory({
   galleryImages,
 }: {
   product: StoreProduct;
-  galleryImages: Array<{ id: string | number; url: string; alt: string }>;
+  galleryImages: Array<{
+    id: string | number;
+    url: string;
+    alt: string;
+    imageRole?: string | null;
+  }>;
 }) {
   const [activeSectionId, setActiveSectionId] = useState<string | null>(null);
   const sectionsRef = useRef<HTMLDivElement>(null);
@@ -342,12 +347,7 @@ export function ProductDetailStory({
 
             <div className="grid grid-cols-2 items-start gap-6 max-md:grid-cols-1">
               {extraImages.map((img, idx) => {
-                const galleryIndex = galleryImages.length > 1 ? idx + 1 : idx;
-                const isMountedPreview = isMountedKeycapPreview(
-                  product,
-                  galleryIndex,
-                  galleryImages.length,
-                );
+                const isMountedPreview = isMountedKeycapPreview(product, img);
                 const isFeaturedFirst = idx === 0 && extraImages.length === 3;
 
                 return (

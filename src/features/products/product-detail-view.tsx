@@ -58,12 +58,14 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
       id: index + 1,
       url,
       alt: product.name,
+      imageRole: null,
     }));
 
   const images = rawImages.map((image, index) => ({
     id: image?.id ?? index + 1,
     url: image!.url as string,
     alt: image?.alt || `${product.name} 이미지 ${index + 1}`,
+    imageRole: image?.imageRole ?? null,
   }));
 
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
@@ -71,11 +73,7 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
   const safeImageIndex =
     images.length > 0 ? selectedImageIndex % images.length : 0;
   const currentImage = images[safeImageIndex];
-  const isMountedPreview = isMountedKeycapPreview(
-    product,
-    safeImageIndex,
-    images.length,
-  );
+  const isMountedPreview = isMountedKeycapPreview(product, currentImage);
   const categoryName = getCategoryDisplayName(product);
   const summarySpecs = getProductSummarySpecs(product);
 
@@ -269,8 +267,7 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
                 const isSelected = safeImageIndex === index;
                 const isThumbMountedPreview = isMountedKeycapPreview(
                   product,
-                  index,
-                  images.length,
+                  image,
                 );
                 return (
                   <button

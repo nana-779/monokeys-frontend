@@ -45,7 +45,7 @@ export default async function ProductsPage({
   return (
     <section className="mx-auto w-[min(80%,1440px)] py-20 max-lg:w-[92%]">
       <div className="mb-12 max-w-3xl">
-        <p className="mb-3 text-xs font-semibold tracking-[0.2em] text-zinc-500">
+        <p className="mb-3 text-xs font-semibold tracking-[0.2em] text-zinc-600">
           THE FULL COLLECTION
         </p>
         <h1 className="text-5xl font-medium leading-[1.08] tracking-[-0.05em] max-md:text-3xl">
@@ -55,6 +55,7 @@ export default async function ProductsPage({
           하우징, 기판, 스위치, 키캡까지 원하는 조합을 한눈에 살펴보세요.
         </p>
       </div>
+      <h2 className="sr-only">상품 목록</h2>
       <Suspense fallback={<ProductGridSkeleton withToolbar />}>
         <ProductGrid
           initialCategories={initialCategories}

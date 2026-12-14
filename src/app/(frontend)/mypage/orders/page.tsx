@@ -16,7 +16,7 @@ function LoginPrompt() {
   }
 
   return (
-    <div className="space-y-3">
+    <div className="space-y-5">
       <p className="text-sm text-neutral-600">
         주문 내역을 보려면 <strong className="font-semibold text-neutral-900">로그인</strong>이 필요합니다.
       </p>
@@ -47,8 +47,11 @@ export default function MyOrdersPage() {
       ) : (
         <LoginPrompt />
       )}
-      <div className="mt-6">
-        <Link href="/" className="inline-block rounded-md border border-neutral-200 px-4 py-2 text-sm">
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Link
+          href="/"
+          className="inline-flex items-center justify-center rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-900 transition hover:bg-neutral-50"
+        >
           메인 화면으로 돌아가기
         </Link>
       </div>

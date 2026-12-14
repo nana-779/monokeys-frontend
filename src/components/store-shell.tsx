@@ -539,6 +539,11 @@ export function StoreShell({ children }: { children: ReactNode }) {
                           onClick={() => {
                             setLoginMethod(method);
                             setAuthError("");
+                            // 패스워드리스로 바꾸면 자동완성 등으로 채워진 비밀번호를 비움 (막힌 칸에 값이 남아 보이지 않게)
+                            const passwordInput = document.getElementById("password");
+                            if (method === "passwordless" && passwordInput instanceof HTMLInputElement) {
+                              passwordInput.value = "";
+                            }
                             // 등록/해제를 위해 비밀번호 로그인으로 왔다가 다시 바꾸면 그 요청은 취소
                             if (passwordlessSetupRequested) {
                               setPasswordlessSetupRequested(false);
@@ -572,29 +577,29 @@ export function StoreShell({ children }: { children: ReactNode }) {
                       required
                       type="email"
                     />
-                    {/* 패스워드리스 로그인은 비밀번호를 쓰지 않으므로 입력칸을 숨김
-                        (비활성화만 하면 브라우저 자동완성으로 비밀번호가 채워진 채 보여 헷갈림) */}
-                    {loginMethod === "password" && (
-                      <>
-                        <label
-                          className="mt-6 block text-xs font-semibold tracking-[0.12em]"
-                          htmlFor="password"
-                        >
-                          비밀번호
-                        </label>
-                        <input
-                          autoComplete="current-password"
-                          className="mt-3 h-13 w-full rounded-full border border-zinc-300 px-5 text-sm outline-none transition focus:border-zinc-950"
-                          disabled={authPending}
-                          id="password"
-                          maxLength={128}
-                          name="password"
-                          placeholder="비밀번호를 입력하세요"
-                          required
-                          type="password"
-                        />
-                      </>
-                    )}
+                    {/* 패스워드리스 로그인은 비밀번호를 쓰지 않으므로 입력칸을 회색으로 막음
+                        자동완성으로 채워진 값은 방식을 바꿀 때 비우고, 자동완성 배경색도 회색으로 덮음 */}
+                    <label
+                      className={`mt-6 block text-xs font-semibold tracking-[0.12em] ${
+                        loginMethod === "passwordless" ? "text-zinc-400" : ""
+                      }`}
+                      htmlFor="password"
+                    >
+                      비밀번호
+                    </label>
+                    <input
+                      autoComplete={loginMethod === "password" ? "current-password" : "off"}
+                      className="mt-3 h-13 w-full rounded-full border border-zinc-300 px-5 text-sm outline-none transition focus:border-zinc-950 disabled:cursor-not-allowed disabled:border-zinc-200 disabled:bg-zinc-100 disabled:text-zinc-400 disabled:shadow-[inset_0_0_0_1000px_#f4f4f5] disabled:placeholder:text-zinc-400"
+                      disabled={authPending || loginMethod === "passwordless"}
+                      id="password"
+                      maxLength={128}
+                      name="password"
+                      placeholder={
+                        loginMethod === "password" ? "비밀번호를 입력하세요" : "패스워드리스 로그인은 비밀번호가 필요 없습니다"
+                      }
+                      required
+                      type="password"
+                    />
                     {authError && (
                       <p
                         className="mt-5 text-sm leading-6 text-red-700"
@@ -605,7 +610,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
                     )}
                     {loginMethod === "passwordless" && (
                       <button
-                        className="mt-5 text-xs font-semibold text-zinc-600 underline underline-offset-4 hover:text-zinc-950"
+                        className="mt-7 block text-xs font-semibold text-zinc-600 underline underline-offset-4 hover:text-zinc-950"
                         disabled={authPending}
                         onClick={() => {
                           // 등록·해제는 로그인한 회원만 가능 → 먼저 비밀번호로 본인 확인
@@ -619,30 +624,35 @@ export function StoreShell({ children }: { children: ReactNode }) {
                         패스워드리스 등록/해제
                       </button>
                     )}
-                    <div className="my-6 flex items-center gap-4 text-[11px] text-zinc-400">
-                      <span className="h-px flex-1 bg-zinc-200" />
-                      소셜 로그인
-                      <span className="h-px flex-1 bg-zinc-200" />
-                    </div>
-                    <div className="space-y-3">
-                      {/* AUTH-007 카카오 로그인: fetch가 아니라 페이지 이동으로 백엔드에 보냄
-                          (백엔드가 state 쿠키를 저장한 뒤 카카오 로그인 화면으로 다시 이동시키기 때문) */}
-                      <a
-                        aria-disabled={authPending}
-                        className={`flex h-13 w-full items-center justify-center gap-3 rounded-md bg-[#fee500] text-sm font-medium text-[#191919] transition hover:brightness-95 ${
-                          authPending ? "pointer-events-none opacity-40" : ""
-                        }`}
-                        href={`${API_BASE_URL}/api/auth/kakao`}
-                        // 일반 로그인 요청 중에는 키보드(Tab → Enter)로도 이동하지 못하게 막음
-                        onClick={(event) => {
-                          if (authPending) event.preventDefault();
-                        }}
-                        tabIndex={authPending ? -1 : undefined}
-                      >
-                        <span className="font-bold">K</span>
-                        카카오로 로그인
-                      </a>
-                    </div>
+                    {/* 소셜(카카오) 로그인은 비밀번호 방식에서만 표시 (카카오 회원은 패스워드리스를 쓸 수 없음) */}
+                    {loginMethod === "password" && (
+                      <>
+                        <div className="my-6 flex items-center gap-4 text-[11px] text-zinc-400">
+                          <span className="h-px flex-1 bg-zinc-200" />
+                          소셜 로그인
+                          <span className="h-px flex-1 bg-zinc-200" />
+                        </div>
+                        <div className="space-y-3">
+                          {/* AUTH-007 카카오 로그인: fetch가 아니라 페이지 이동으로 백엔드에 보냄
+                              (백엔드가 state 쿠키를 저장한 뒤 카카오 로그인 화면으로 다시 이동시키기 때문) */}
+                          <a
+                            aria-disabled={authPending}
+                            className={`flex h-13 w-full items-center justify-center gap-3 rounded-md bg-[#fee500] text-sm font-medium text-[#191919] transition hover:brightness-95 ${
+                              authPending ? "pointer-events-none opacity-40" : ""
+                            }`}
+                            href={`${API_BASE_URL}/api/auth/kakao`}
+                            // 일반 로그인 요청 중에는 키보드(Tab → Enter)로도 이동하지 못하게 막음
+                            onClick={(event) => {
+                              if (authPending) event.preventDefault();
+                            }}
+                            tabIndex={authPending ? -1 : undefined}
+                          >
+                            <span className="font-bold">K</span>
+                            카카오로 로그인
+                          </a>
+                        </div>
+                      </>
+                    )}
                   </>
                 ) : (
                   <>

@@ -75,7 +75,12 @@ export function PasswordlessSetup({ onClose }: { onClose: () => void }) {
     }
   }, []);
 
+  // 개발 모드(Strict Mode)는 처음 열 때 이 코드를 두 번 실행하는데,
+  // QR을 두 번 발급하면 앞의 QR이 무효가 되므로 처음 한 번만 발급
+  const startedRef = useRef(false);
   useEffect(() => {
+    if (startedRef.current) return;
+    startedRef.current = true;
     void load();
   }, [load]);
 

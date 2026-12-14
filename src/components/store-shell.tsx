@@ -572,26 +572,29 @@ export function StoreShell({ children }: { children: ReactNode }) {
                       required
                       type="email"
                     />
-                    <label
-                      className="mt-6 block text-xs font-semibold tracking-[0.12em]"
-                      htmlFor="password"
-                    >
-                      비밀번호
-                    </label>
-                    <input
-                      autoComplete="current-password"
-                      className="mt-3 h-13 w-full rounded-full border border-zinc-300 px-5 text-sm outline-none transition focus:border-zinc-950 disabled:bg-zinc-100 disabled:text-zinc-400"
-                      // 패스워드리스 로그인은 비밀번호를 쓰지 않으므로 입력칸을 막음
-                      disabled={authPending || loginMethod === "passwordless"}
-                      id="password"
-                      maxLength={128}
-                      name="password"
-                      placeholder={
-                        loginMethod === "password" ? "비밀번호를 입력하세요" : "패스워드리스 로그인은 비밀번호가 필요 없습니다"
-                      }
-                      required
-                      type="password"
-                    />
+                    {/* 패스워드리스 로그인은 비밀번호를 쓰지 않으므로 입력칸을 숨김
+                        (비활성화만 하면 브라우저 자동완성으로 비밀번호가 채워진 채 보여 헷갈림) */}
+                    {loginMethod === "password" && (
+                      <>
+                        <label
+                          className="mt-6 block text-xs font-semibold tracking-[0.12em]"
+                          htmlFor="password"
+                        >
+                          비밀번호
+                        </label>
+                        <input
+                          autoComplete="current-password"
+                          className="mt-3 h-13 w-full rounded-full border border-zinc-300 px-5 text-sm outline-none transition focus:border-zinc-950"
+                          disabled={authPending}
+                          id="password"
+                          maxLength={128}
+                          name="password"
+                          placeholder="비밀번호를 입력하세요"
+                          required
+                          type="password"
+                        />
+                      </>
+                    )}
                     {authError && (
                       <p
                         className="mt-5 text-sm leading-6 text-red-700"

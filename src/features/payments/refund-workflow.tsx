@@ -135,7 +135,7 @@ export function RefundWorkflow({ orderNumber, compact = false, shipping = false 
   if (row?.status && !requests.some(request => request.id === row.id)) requests.unshift(row)
 
   return <div className={compact ? 'grid w-full min-w-0 justify-items-center gap-2 break-words text-sm' : 'space-y-5 text-sm text-zinc-900'}>
-    {error && <p role="alert">{error}</p>}
+    {error && <p className="text-red-600" role="alert">{error}</p>}
     {requests.map(request => (
       <div key={request.id} className="grid justify-items-center gap-1">
         <p role="status">{request.type === 'CANCELLATION' && request.status === 'COMPLETED'

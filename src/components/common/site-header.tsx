@@ -323,14 +323,19 @@ export function SiteHeader({
               SEARCH
             </button>
             <button className={`whitespace-nowrap ${button_interaction}`} onClick={onOpenCart} type="button">
-              CART{' '}
-              {cartLoading ? (
-                <span
-                  aria-label="장바구니 수량 확인 중"
-                  className="mk-skeleton-strong inline-block h-[0.95em] w-6 rounded-xs align-[-0.12em]"
-                />
-              ) : (
-                <span aria-label={`${cartCount} items`}>({cartCount})</span>
+              CART
+              {user && (
+                <>
+                  {' '}
+                  {cartLoading ? (
+                    <span
+                      aria-label="장바구니 수량 확인 중"
+                      className="mk-skeleton-strong inline-block h-[0.95em] w-6 rounded-xs align-[-0.12em]"
+                    />
+                  ) : (
+                    <span aria-label={`${cartCount} items`}>({cartCount})</span>
+                  )}
+                </>
               )}
             </button>
             {authChecking ? (

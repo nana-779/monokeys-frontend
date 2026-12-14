@@ -21,6 +21,8 @@ export type PasswordlessLoginResult = { status: PasswordlessLoginStatus; user: A
 export type PasswordlessRegistration = {
   qr: string // QR 이미지 (data:image/png;base64,...)
   expiresIn: number // QR 유효 시간(초)
+  serverUrl: string // QR을 찍지 못할 때 앱의 "등록정보 직접 입력"에 넣는 서버 URL
+  registerKey: string // 직접 입력용 등록 코드
 }
 
 // ===== 로그인 (로그인 전) =====

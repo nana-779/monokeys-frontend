@@ -15,7 +15,7 @@ const DEFAULT_QR_SECONDS = 180;
 
 type View =
   | { kind: "loading" }
-  | { kind: "qr"; qr: string; deadline: number }
+  | { kind: "qr"; qr: string; deadline: number; serverUrl: string; registerKey: string }
   | { kind: "qrExpired" }
   | { kind: "registered" }
   | { kind: "message"; text: string; error: boolean };
@@ -35,6 +35,34 @@ function isQrImage(qr: string) {
 
 function formatRemaining(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+// QR을 찍지 못할 때 앱에 직접 입력할 값 한 줄 (복사 버튼 포함)
+function CopyRow({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+  if (!value) return null;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      // 복사가 막힌 브라우저에서는 값을 직접 보고 입력하면 됨
+    }
+  };
+  return (
+    <div className="flex items-center justify-between gap-3 border-b border-zinc-100 py-2 text-left text-xs last:border-b-0">
+      <span className="shrink-0 font-semibold text-zinc-500">{label}</span>
+      <span className="min-w-0 flex-1 break-all text-right font-medium text-zinc-800">{value}</span>
+      <button
+        className="shrink-0 rounded-full border border-zinc-300 px-3 py-1 font-semibold text-zinc-700 transition hover:border-zinc-950"
+        onClick={copy}
+        type="button"
+      >
+        {copied ? "복사됨" : "복사"}
+      </button>
+    </div>
+  );
 }
 
 export function PasswordlessSetup({ onClose }: { onClose: () => void }) {
@@ -68,7 +96,13 @@ export function PasswordlessSetup({ onClose }: { onClose: () => void }) {
       }
       const seconds = registration.expiresIn > 0 ? registration.expiresIn : DEFAULT_QR_SECONDS;
       setRemaining(seconds);
-      setView({ kind: "qr", qr: registration.qr, deadline: Date.now() + seconds * 1000 });
+      setView({
+        kind: "qr",
+        qr: registration.qr,
+        deadline: Date.now() + seconds * 1000,
+        serverUrl: registration.serverUrl,
+        registerKey: registration.registerKey,
+      });
     } catch (error) {
       if (!activeRef.current) return;
       setView({ kind: "message", text: errorText(error), error: true });
@@ -156,6 +190,15 @@ export function PasswordlessSetup({ onClose }: { onClose: () => void }) {
                 남은 시간 <strong className="tabular-nums">{formatRemaining(remaining)}</strong>
               </p>
             </div>
+            {(view.serverUrl || view.registerKey) && (
+              <div className="mt-4 rounded-lg border border-zinc-200 px-4 py-2">
+                <p className="py-1 text-xs leading-5 text-zinc-500">
+                  QR을 찍을 수 없으면 앱의 &quot;등록정보 직접 입력&quot;에 아래 값을 입력해 주세요.
+                </p>
+                <CopyRow label="서버 URL" value={view.serverUrl} />
+                <CopyRow label="등록 코드" value={view.registerKey} />
+              </div>
+            )}
             <p className="mt-6 text-xs leading-5 text-zinc-500">
               등록이 끝나면 이 화면이 자동으로 바뀝니다.
             </p>

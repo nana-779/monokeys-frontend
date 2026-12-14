@@ -289,7 +289,7 @@ export function ProductDetailStory({
         {/* 01. 제품 스토리 & 카테고리 핵심 특징 */}
         <section className="scroll-mt-40 space-y-10" id="detail-story">
           <div className="max-w-3xl">
-            <p className="text-xs font-semibold tracking-[0.22em] text-zinc-400">
+            <p className="text-xs font-semibold tracking-[0.22em] text-zinc-600">
               {story.eyebrow}
             </p>
             <h2 className="mt-3 text-3xl font-medium tracking-[-0.04em] text-zinc-950 max-md:text-2xl">
@@ -306,7 +306,7 @@ export function ProductDetailStory({
                 className="rounded-2xl border border-zinc-200 bg-zinc-50/70 p-7 transition hover:border-zinc-300 hover:bg-white"
                 key={item.badge}
               >
-                <span className="text-[11px] font-bold tracking-[0.18em] text-zinc-400">
+                <span className="text-[11px] font-bold tracking-[0.18em] text-zinc-600">
                   {item.badge}
                 </span>
                 <h3 className="mt-3 text-lg font-semibold tracking-[-0.02em] text-zinc-950">
@@ -325,14 +325,14 @@ export function ProductDetailStory({
           <section className="mt-24 scroll-mt-40 space-y-6" id="detail-gallery">
             <div className="flex items-end justify-between border-b border-zinc-200 pb-4">
               <div>
-                <p className="text-xs font-semibold tracking-[0.2em] text-zinc-400">
+                <p className="text-xs font-semibold tracking-[0.2em] text-zinc-600">
                   DETAIL GALLERY
                 </p>
                 <h2 className="mt-1.5 text-2xl font-medium tracking-[-0.03em]">
                   클로즈업 디테일 컷
                 </h2>
               </div>
-              <span className="text-xs text-zinc-400">
+              <span className="text-xs text-zinc-600">
                 {extraImages.length}컷 상세 보기
               </span>
             </div>
@@ -364,7 +364,7 @@ export function ProductDetailStory({
         <section className="mt-24 scroll-mt-40 space-y-6" id="detail-specs">
           <div className="flex items-end justify-between border-b border-zinc-200 pb-4">
             <div>
-              <p className="text-xs font-semibold tracking-[0.2em] text-zinc-400">
+              <p className="text-xs font-semibold tracking-[0.2em] text-zinc-600">
                 SPECIFICATIONS &amp; COMPATIBILITY
               </p>
               <h2 className="mt-1.5 text-2xl font-medium tracking-[-0.03em] text-zinc-950">
@@ -376,7 +376,7 @@ export function ProductDetailStory({
           <div className="grid grid-cols-2 gap-8 max-lg:grid-cols-1">
             <div className="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-white p-8">
               <div>
-                <p className="text-xs font-semibold tracking-[0.2em] text-zinc-400">
+                <p className="text-xs font-semibold tracking-[0.2em] text-zinc-600">
                   PRODUCT SPECS
                 </p>
                 <h3 className="mt-2 text-xl font-medium tracking-[-0.03em] text-zinc-950">
@@ -398,7 +398,7 @@ export function ProductDetailStory({
               </div>
 
               <div className="mt-8 border-t border-zinc-200 pt-6">
-                <p className="text-xs font-semibold tracking-[0.2em] text-zinc-400">
+                <p className="text-xs font-semibold tracking-[0.2em] text-zinc-600">
                   IN THE BOX
                 </p>
                 <h4 className="mt-1.5 text-base font-medium tracking-[-0.02em] text-zinc-950">
@@ -419,7 +419,7 @@ export function ProductDetailStory({
 
             <div className="flex flex-col justify-between rounded-2xl border border-zinc-200 bg-zinc-50/70 p-8">
               <div>
-                <p className="text-xs font-semibold tracking-[0.2em] text-zinc-400">
+                <p className="text-xs font-semibold tracking-[0.2em] text-zinc-600">
                   {compatibilityGuide.eyebrow}
                 </p>
                 <h3 className="mt-2 text-xl font-medium tracking-[-0.03em] text-zinc-950">
@@ -462,7 +462,7 @@ export function ProductDetailStory({
         {/* 04. 배송 및 교환/반품 안내 */}
         <section className="mt-24 scroll-mt-40" id="detail-shipping">
           <div className="rounded-2xl border border-zinc-200 bg-zinc-50/50 p-8">
-            <p className="text-xs font-semibold tracking-[0.2em] text-zinc-400">
+            <p className="text-xs font-semibold tracking-[0.2em] text-zinc-600">
               DELIVERY &amp; POLICY
             </p>
             <h3 className="mt-2 text-xl font-medium tracking-[-0.03em]">

@@ -22,6 +22,12 @@ export type AdminProductInput = {
   keycapMaterial: string | null;
 };
 
+export type AdminProductImageItem = {
+  imageId: number;
+  imageUrl: string;
+  displayOrder: number;
+};
+
 export type AdminProductRecord = Omit<AdminProductInput, "thumbnailUrl"> & {
   productId: number;
   categoryName: string;
@@ -29,6 +35,7 @@ export type AdminProductRecord = Omit<AdminProductInput, "thumbnailUrl"> & {
   thumbnailUrl: string | null;
   active: boolean;
   createdAt: string;
+  detailImages?: AdminProductImageItem[];
 };
 
 // 관리자 상품 전체 조회
@@ -65,6 +72,7 @@ export type AdminProductUpdateInput = Omit<
   active: boolean;
   categoryId?: string;
   isWireless?: boolean;
+  deleteDetailImageIds?: number[];
 };
 
 async function readResponse<T>(response: Response): Promise<T> {
@@ -106,6 +114,7 @@ export async function updateAdminProduct(
   productId: string,
   input: AdminProductUpdateInput,
   image?: File,
+  detailImages: File[] = [],
 ): Promise<AdminProductRecord> {
   const body = new FormData();
   body.append(
@@ -113,6 +122,7 @@ export async function updateAdminProduct(
     new Blob([JSON.stringify(input)], { type: "application/json" }),
   );
   if (image) body.append("image", image);
+  for (const file of detailImages) body.append("detailImages", file);
   const response = await csrfFetch(
     `${API_BASE_URL}/api/admin/products/${encodeURIComponent(productId)}`,
     { method: "PATCH", body, credentials: "include" },

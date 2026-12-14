@@ -260,6 +260,22 @@ function SubcategorySelect({
   );
 }
 
+const ADMIN_IMAGE_ACCEPT = ".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp";
+const MAX_DETAIL_IMAGES = 9;
+
+function validateAdminImageFile(file: File): string {
+  if (
+    !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+    !/\.(jpe?g|png|webp)$/i.test(file.name)
+  ) {
+    return "JPG, JPEG, PNG, WEBP 이미지 파일만 선택할 수 있습니다.";
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    return "이미지 용량은 5MB 이하만 업로드할 수 있습니다.";
+  }
+  return "";
+}
+
 function ProductForm({
   categories,
   mode,
@@ -301,19 +317,6 @@ function ProductForm({
     };
   }, []);
 
-  const imageError = (file: File) => {
-    if (
-      !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
-      !/\.(jpe?g|png|webp)$/i.test(file.name)
-    ) {
-      return "JPG, JPEG, PNG, WEBP 이미지 파일만 선택할 수 있습니다.";
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      return "이미지 용량은 5MB 이하만 업로드할 수 있습니다.";
-    }
-    return "";
-  };
-
   const handleImages = (files: FileList | null) => {
     const selected = Array.from(files ?? []);
     if (!selected.length || submitting) return;
@@ -322,9 +325,9 @@ function ProductForm({
       return;
     }
     for (const file of selected) {
-      const error = imageError(file);
-      if (error) {
-        setError(error);
+      const validationError = validateAdminImageFile(file);
+      if (validationError) {
+        setError(validationError);
         return;
       }
     }
@@ -848,9 +851,25 @@ function EditProductForm({
   const [imagePreview, setImagePreview] = useState<string | null>(
     product.thumbnailUrl,
   );
+  const existingDetailImages = [...(product.detailImages ?? [])].sort(
+    (a, b) => a.displayOrder - b.displayOrder || a.imageId - b.imageId,
+  );
+  const [deletedDetailImageIds, setDeletedDetailImageIds] = useState<number[]>(
+    [],
+  );
+  const [replacedDetailImages, setReplacedDetailImages] = useState<
+    Record<number, { file: File; previewUrl: string; name: string }>
+  >({});
+  const [addedDetailImages, setAddedDetailImages] = useState<
+    { id: string; file: File; previewUrl: string; name: string }[]
+  >([]);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
+  const detailInputRef = useRef<HTMLInputElement>(null);
+  const replaceInputRef = useRef<HTMLInputElement>(null);
+  const replaceTargetIdRef = useRef<number | null>(null);
+  const detailPreviewUrls = useRef(new Set<string>());
 
   useEffect(
     () => () => {
@@ -858,6 +877,14 @@ function EditProductForm({
     },
     [imagePreview],
   );
+
+  useEffect(() => {
+    const urls = detailPreviewUrls.current;
+    return () => {
+      urls.forEach((url) => URL.revokeObjectURL(url));
+      urls.clear();
+    };
+  }, []);
 
   const [categoryValue, setCategoryValue] = useState(product.parentCategoryId);
   const originalSubcategoryId =
@@ -868,21 +895,130 @@ function EditProductForm({
 
   const selectImage = (file?: File) => {
     if (!file) return;
-    const validType = ["image/jpeg", "image/png", "image/webp"].includes(
-      file.type,
-    );
-    const validExtension = /\.(jpe?g|png|webp)$/i.test(file.name);
-    if (!validType || !validExtension) {
-      setError("JPG, JPEG, PNG, WEBP 이미지 파일만 선택할 수 있습니다.");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setError("이미지 용량은 5MB 이하만 업로드할 수 있습니다.");
+    const validationError = validateAdminImageFile(file);
+    if (validationError) {
+      setError(validationError);
       return;
     }
     setError("");
     setImage(file);
     setImagePreview(URL.createObjectURL(file));
+  };
+
+  const remainingExistingCount = existingDetailImages.filter(
+    (img) => !deletedDetailImageIds.includes(img.imageId),
+  ).length;
+  const projectedDetailCount = remainingExistingCount + addedDetailImages.length;
+
+  const trackDetailPreviewUrl = (file: File) => {
+    const url = URL.createObjectURL(file);
+    detailPreviewUrls.current.add(url);
+    return url;
+  };
+
+  const releaseDetailPreviewUrl = (url: string) => {
+    URL.revokeObjectURL(url);
+    detailPreviewUrls.current.delete(url);
+  };
+
+  const toggleDeleteDetailImage = (imageId: number) => {
+    const replacement = replacedDetailImages[imageId];
+    if (replacement) {
+      releaseDetailPreviewUrl(replacement.previewUrl);
+      setReplacedDetailImages((current) => {
+        const next = { ...current };
+        delete next[imageId];
+        return next;
+      });
+    }
+    setDeletedDetailImageIds((current) => {
+      if (current.includes(imageId)) {
+        if (projectedDetailCount >= MAX_DETAIL_IMAGES) {
+          setError(
+            `상세 이미지는 최대 ${MAX_DETAIL_IMAGES}장까지만 등록할 수 있습니다.`,
+          );
+          return current;
+        }
+        setError("");
+        return current.filter((id) => id !== imageId);
+      }
+      setError("");
+      return [...current, imageId];
+    });
+  };
+
+  const replaceExistingDetailImage = (imageId: number, file?: File) => {
+    if (!file || submitting) return;
+    const validationError = validateAdminImageFile(file);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+    const isCurrentlyDeleted = deletedDetailImageIds.includes(imageId);
+    if (isCurrentlyDeleted && projectedDetailCount >= MAX_DETAIL_IMAGES) {
+      setError(
+        `상세 이미지는 최대 ${MAX_DETAIL_IMAGES}장까지만 등록할 수 있습니다.`,
+      );
+      return;
+    }
+    const existingReplacement = replacedDetailImages[imageId];
+    if (existingReplacement) {
+      releaseDetailPreviewUrl(existingReplacement.previewUrl);
+    }
+    const previewUrl = trackDetailPreviewUrl(file);
+    setDeletedDetailImageIds((current) => current.filter((id) => id !== imageId));
+    setReplacedDetailImages((current) => ({
+      ...current,
+      [imageId]: { file, previewUrl, name: file.name },
+    }));
+    setError("");
+  };
+
+  const cancelReplaceDetailImage = (imageId: number) => {
+    const existingReplacement = replacedDetailImages[imageId];
+    if (!existingReplacement) return;
+    releaseDetailPreviewUrl(existingReplacement.previewUrl);
+    setReplacedDetailImages((current) => {
+      const next = { ...current };
+      delete next[imageId];
+      return next;
+    });
+    setError("");
+  };
+
+  const addDetailFiles = (files: FileList | null) => {
+    const selected = Array.from(files ?? []);
+    if (!selected.length || submitting) return;
+    if (projectedDetailCount + selected.length > MAX_DETAIL_IMAGES) {
+      setError(
+        `대표 이미지를 포함해 최대 10장(상세 최대 ${MAX_DETAIL_IMAGES}장)까지 등록할 수 있습니다.`,
+      );
+      return;
+    }
+    for (const file of selected) {
+      const validationError = validateAdminImageFile(file);
+      if (validationError) {
+        setError(validationError);
+        return;
+      }
+    }
+    const nextItems = selected.map((file) => ({
+      id: `${file.name}-${file.size}-${Math.random().toString(36).slice(2)}`,
+      file,
+      previewUrl: trackDetailPreviewUrl(file),
+      name: file.name,
+    }));
+    setAddedDetailImages((current) => [...current, ...nextItems]);
+    setError("");
+  };
+
+  const removeAddedDetailImage = (itemId: string) => {
+    setAddedDetailImages((current) => {
+      const target = current.find((item) => item.id === itemId);
+      if (target) releaseDetailPreviewUrl(target.previewUrl);
+      return current.filter((item) => item.id !== itemId);
+    });
+    setError("");
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -910,6 +1046,15 @@ function EditProductForm({
       return;
     }
 
+    const replacedIds = existingDetailImages
+      .map((img) => img.imageId)
+      .filter((id) => Boolean(replacedDetailImages[id]));
+    const deleteDetailImageIds = [...deletedDetailImageIds, ...replacedIds];
+    const detailImageFiles = [
+      ...replacedIds.map((id) => replacedDetailImages[id].file),
+      ...addedDetailImages.map((item) => item.file),
+    ];
+
     const input: AdminProductUpdateInput = {
       ...(categoryChanged ? { categoryId: subcategoryId } : {}),
       name: name.trim(),
@@ -926,6 +1071,7 @@ function EditProductForm({
       switchPin: spec.switchPin ? Number(spec.switchPin) : null,
       switchType: spec.switchType || null,
       keycapMaterial: spec.keycapMaterial || null,
+      ...(deleteDetailImageIds.length > 0 ? { deleteDetailImageIds } : {}),
     };
 
     setSubmitting(true);
@@ -935,6 +1081,7 @@ function EditProductForm({
         String(product.productId),
         input,
         image,
+        detailImageFiles,
       );
       onComplete(updated);
     } catch (requestError) {
@@ -1210,7 +1357,7 @@ function EditProductForm({
             {image && (
               <button
                 type="button"
-                className="mt-2 text-xs text-zinc-500 underline"
+                className="mt-2 text-xs text-zinc-600 underline"
                 onClick={() => {
                   setImage(undefined);
                   setImagePreview(product.thumbnailUrl);
@@ -1221,6 +1368,200 @@ function EditProductForm({
               </button>
             )}
           </Field>
+        </div>
+
+        <div className="mt-6 border-t border-zinc-200 pt-6">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-sm font-semibold text-zinc-900">
+                상세 이미지 관리 ({projectedDetailCount}/{MAX_DETAIL_IMAGES})
+              </p>
+              <p className="mt-0.5 text-xs text-zinc-600">
+                기존 상세 이미지를 개별 교체·삭제하거나 새 이미지를 추가할 수 있습니다. 교체·추가된 이미지는 저장 시 기존 유지 이미지 뒤 순서로 반영됩니다.
+              </p>
+            </div>
+            <button
+              type="button"
+              disabled={submitting || projectedDetailCount >= MAX_DETAIL_IMAGES}
+              onClick={() => detailInputRef.current?.click()}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-zinc-300 bg-white px-3.5 text-xs font-semibold text-zinc-800 transition hover:bg-zinc-50 disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Icon name="plus" size={14} />
+              상세 이미지 추가
+            </button>
+          </div>
+
+          <input
+            ref={detailInputRef}
+            className="hidden"
+            type="file"
+            accept={ADMIN_IMAGE_ACCEPT}
+            multiple
+            disabled={submitting}
+            onChange={(event) => {
+              addDetailFiles(event.target.files);
+              event.target.value = "";
+            }}
+          />
+          <input
+            ref={replaceInputRef}
+            className="hidden"
+            type="file"
+            accept={ADMIN_IMAGE_ACCEPT}
+            disabled={submitting}
+            onChange={(event) => {
+              const targetId = replaceTargetIdRef.current;
+              const file = event.target.files?.[0];
+              if (targetId !== null && file) {
+                replaceExistingDetailImage(targetId, file);
+              }
+              replaceTargetIdRef.current = null;
+              event.target.value = "";
+            }}
+          />
+
+          {existingDetailImages.length === 0 && addedDetailImages.length === 0 ? (
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => detailInputRef.current?.click()}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={(event) => {
+                event.preventDefault();
+                addDetailFiles(event.dataTransfer.files);
+              }}
+              className="flex min-h-28 w-full flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 px-4 py-5 text-center transition hover:border-zinc-500 hover:bg-zinc-100/50"
+            >
+              <span className="text-sm font-medium text-zinc-700">
+                등록된 상세 이미지가 없습니다. 클릭하거나 파일을 끌어와 추가하세요.
+              </span>
+              <span className="mt-1 text-xs text-zinc-600">
+                JPG, PNG, WEBP · 장당 최대 5MB · 상세 최대 {MAX_DETAIL_IMAGES}장
+              </span>
+            </button>
+          ) : (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-5">
+              {existingDetailImages.map((img, idx) => {
+                const isDeleted = deletedDetailImageIds.includes(img.imageId);
+                const replacement = replacedDetailImages[img.imageId];
+                const previewSrc = replacement ? replacement.previewUrl : img.imageUrl;
+
+                return (
+                  <div
+                    key={img.imageId}
+                    className={`flex flex-col overflow-hidden rounded-lg border bg-white ${
+                      isDeleted
+                        ? "border-red-300 bg-red-50/40"
+                        : replacement
+                          ? "border-zinc-900"
+                          : "border-zinc-200"
+                    }`}
+                  >
+                    <div className="relative aspect-square bg-zinc-100">
+                      <img
+                        src={previewSrc}
+                        alt={`${product.name} 상세 이미지 ${idx + 1}`}
+                        className={`h-full w-full object-cover transition ${
+                          isDeleted ? "opacity-35 grayscale" : ""
+                        }`}
+                        decoding="async"
+                        loading="lazy"
+                      />
+                      <span
+                        className={`absolute left-1.5 top-1.5 rounded px-1.5 py-0.5 text-[11px] font-medium text-white ${
+                          isDeleted
+                            ? "bg-red-700"
+                            : replacement
+                              ? "bg-zinc-900"
+                              : "bg-zinc-950/75"
+                        }`}
+                      >
+                        {isDeleted
+                          ? "삭제 예정"
+                          : replacement
+                            ? "교체 예정"
+                            : `상세 ${idx + 1}`}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-1 border-t border-zinc-200 p-1.5">
+                      {replacement ? (
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          aria-label={`상세 이미지 ${idx + 1} 교체 취소`}
+                          onClick={() => cancelReplaceDetailImage(img.imageId)}
+                          className="flex-1 rounded border border-zinc-300 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50"
+                        >
+                          교체 취소
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          aria-label={`상세 이미지 ${idx + 1} 교체`}
+                          onClick={() => {
+                            replaceTargetIdRef.current = img.imageId;
+                            replaceInputRef.current?.click();
+                          }}
+                          className="flex-1 rounded border border-zinc-300 bg-white px-2 py-1 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50"
+                        >
+                          교체
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        disabled={submitting}
+                        aria-label={
+                          isDeleted
+                            ? `상세 이미지 ${idx + 1} 삭제 취소`
+                            : `상세 이미지 ${idx + 1} 삭제`
+                        }
+                        onClick={() => toggleDeleteDetailImage(img.imageId)}
+                        className={`flex-1 rounded border px-2 py-1 text-[11px] font-medium ${
+                          isDeleted
+                            ? "border-zinc-300 bg-white text-zinc-700 hover:bg-zinc-50"
+                            : "border-red-200 bg-red-50 text-red-700 hover:bg-red-100"
+                        }`}
+                      >
+                        {isDeleted ? "복구" : "삭제"}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+
+              {addedDetailImages.map((item, idx) => (
+                <div
+                  key={item.id}
+                  className="flex flex-col overflow-hidden rounded-lg border border-zinc-900 bg-white"
+                >
+                  <div className="relative aspect-square bg-zinc-100">
+                    <img
+                      src={item.previewUrl}
+                      alt={item.name}
+                      className="h-full w-full object-cover"
+                      decoding="async"
+                      loading="lazy"
+                    />
+                    <span className="absolute left-1.5 top-1.5 rounded bg-zinc-900 px-1.5 py-0.5 text-[11px] font-medium text-white">
+                      새 이미지 {idx + 1}
+                    </span>
+                  </div>
+                  <div className="flex items-center border-t border-zinc-200 p-1.5">
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      aria-label={`새 상세 이미지 ${item.name} 삭제`}
+                      onClick={() => removeAddedDetailImage(item.id)}
+                      className="w-full rounded border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-medium text-red-700 hover:bg-red-100"
+                    >
+                      추가 취소
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       </FormSection>
 
@@ -1693,6 +2034,25 @@ function ProductDetailDialog({
             src={product.thumbnailUrl}
             alt={product.name}
           />
+        )}
+        {product.detailImages && product.detailImages.length > 0 && (
+          <div className="mb-5">
+            <p className="mb-2 text-xs font-medium text-zinc-600">
+              상세 이미지 ({product.detailImages.length}장)
+            </p>
+            <div className="flex flex-wrap gap-2.5">
+              {product.detailImages.map((img, idx) => (
+                <img
+                  key={img.imageId}
+                  className="h-20 w-20 rounded-lg border border-zinc-200 object-cover"
+                  decoding="async"
+                  loading="lazy"
+                  src={img.imageUrl}
+                  alt={`${product.name} 상세 이미지 ${idx + 1}`}
+                />
+              ))}
+            </div>
+          </div>
         )}
         <dl className="grid gap-x-8 sm:grid-cols-2">
           {rows.map(([label, value]) => (

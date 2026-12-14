@@ -9,6 +9,7 @@ import { useEffect, useState } from 'react'
 import { Skeleton } from '@/components/common/skeleton'
 import { RefundPageSkeleton } from '@/features/orders/order-skeletons'
 import { apiRequest } from '@/lib/api-client'
+import { CustomBuildThumbnail } from '@/components/common/custom-build-thumbnail'
 
 export const labels = {
   PENDING_APPROVAL: '승인 대기 중', REQUESTED: '환불 처리 중', COMPLETED: '환불 완료',
@@ -181,54 +182,74 @@ export function RefundWorkflow({ orderNumber, compact = false, shipping = false 
               checked={options.length > 0 && options.every(item => quantities[item.orderItemId] === item.quantity)}
               onChange={e => setQuantities(e.target.checked
                 ? Object.fromEntries(options.map(item => [item.orderItemId, item.quantity])) : {})} />전체 선택</label>
-            {options.map(item => (
+            {options.map(item => {
+              const matchedItem = orderItems.find(product => product.orderItemId === item.orderItemId)
+              const parts = Array.isArray(matchedItem?.parts) ? matchedItem.parts : []
+              const isBuild = parts.length > 0
 
-              // 개당 환불액으로 단어 수정, 부품별 환불 불가는 조립대행이 적용된 키보드를 반품할 때만 표시
-              <div key={item.orderItemId} className="flex items-center gap-3 py-3">
-                <label className="flex min-w-0 flex-1 items-center gap-3">
-                  <input type="checkbox" className="accent-black" checked={!!quantities[item.orderItemId]}
-                    onChange={e => setQuantities({ ...quantities, [item.orderItemId]: e.target.checked ? 1 : 0 })} />
-                  <ProductImage src={orderItems.find(product => product.orderItemId === item.orderItemId)?.thumbnailUrl}
-                    alt={item.name} className="h-14 w-16 shrink-0 rounded object-cover" />
-                  <span className="min-w-0 space-y-1">
-                    <strong className="block break-words">{item.name}</strong>
-                    <span className="block text-xs text-zinc-600">
-                      개당 환불액 {item.unitRefund.toLocaleString()}원 · 신청 가능 {item.quantity}개
+              return (
+                <div key={item.orderItemId} className="flex items-center gap-3 py-3">
+                  <label className="flex min-w-0 flex-1 items-center gap-3">
+                    <input
+                      type="checkbox"
+                      className="accent-black"
+                      checked={!!quantities[item.orderItemId]}
+                      onChange={e => setQuantities({ ...quantities, [item.orderItemId]: e.target.checked ? 1 : 0 })}
+                    />
+                    {isBuild ? (
+                      <CustomBuildThumbnail
+                        parts={parts}
+                        fallbackUrl={matchedItem?.thumbnailUrl}
+                        alt={item.name}
+                        className="h-14 w-16 shrink-0 rounded border border-zinc-200 object-cover"
+                      />
+                    ) : (
+                      <ProductImage
+                        src={matchedItem?.thumbnailUrl}
+                        alt={item.name}
+                        className="h-14 w-16 shrink-0 rounded object-cover"
+                      />
+                    )}
+                    <span className="min-w-0 space-y-1">
+                      <strong className="block break-words">{item.name}</strong>
+                      <span className="block text-xs text-zinc-600">
+                        개당 환불액 {item.unitRefund.toLocaleString()}원 · 신청 가능 {item.quantity}개
                       </span>
-                    <span className="block break-all text-xs text-zinc-500">주문번호 {orderNumber}</span>
-                    {!cancellation && typeof item.assemblyFee === 'number' && (
-                      <span className="block text-xs">
-                        완제품 단위 반품 · 부품별 환불 불가 · 불량/오배송만 가능 · 대당 조립대행비 {item.assemblyFee.toLocaleString()}원 포함
-                        </span>)}
-                  </span>
-                </label>
-                {!!quantities[item.orderItemId] && (
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    aria-label={item.name + ' 환불 수량'}
-                    className="w-14 rounded border border-zinc-300 p-2"
-                    value={editingQty?.id === item.orderItemId ? editingQty.text : quantities[item.orderItemId]}
-                    onChange={e => {
-                      const text = e.currentTarget.value
-                      if (/^[0-9]*$/.test(text)) setEditingQty({ id: item.orderItemId, text })
-                    }}
-                    // 편집 중에는 빈칸을 허용하고, 입력을 마치면 1부터 신청 가능 수량 사이로 확정합니다.
-                    onBlur={e => {
-                      const quantity = Math.min(item.quantity, Math.max(1, Number(e.currentTarget.value)))
-                      setQuantities(current => ({ ...current, [item.orderItemId]: quantity }))
-                      setEditingQty(null)
-                    }}
-                    onKeyDown={e => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault()
-                        e.currentTarget.blur()
-                      }
-                    }}
-                  />
-                )}
-              </div>
-            ))}
+                      <span className="block break-all text-xs text-zinc-500">주문번호 {orderNumber}</span>
+                      {!cancellation && typeof item.assemblyFee === 'number' && (
+                        <span className="block text-xs">
+                          완제품 단위 반품 · 부품별 환불 불가 · 불량/오배송만 가능 · 대당 조립대행비 {item.assemblyFee.toLocaleString()}원 포함
+                        </span>
+                      )}
+                    </span>
+                  </label>
+                  {!!quantities[item.orderItemId] && (
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      aria-label={item.name + ' 환불 수량'}
+                      className="w-14 rounded border border-zinc-300 p-2"
+                      value={editingQty?.id === item.orderItemId ? editingQty.text : quantities[item.orderItemId]}
+                      onChange={e => {
+                        const text = e.currentTarget.value
+                        if (/^[0-9]*$/.test(text)) setEditingQty({ id: item.orderItemId, text })
+                      }}
+                      onBlur={e => {
+                        const quantity = Math.min(item.quantity, Math.max(1, Number(e.currentTarget.value)))
+                        setQuantities(current => ({ ...current, [item.orderItemId]: quantity }))
+                        setEditingQty(null)
+                      }}
+                      onKeyDown={e => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          e.currentTarget.blur()
+                        }
+                      }}
+                    />
+                  )}
+                </div>
+              )
+            })}
           </fieldset>
           <div className="space-y-5 border-t border-zinc-200 pt-5">
             <label className="block font-semibold">{cancellation ? '취소 사유' : '반품 사유'}

@@ -17,7 +17,9 @@ function LoginPrompt() {
 
   return (
     <div className="space-y-3">
-      <p className="text-sm text-neutral-600">주문 내역을 보려면 로그인이 필요합니다.</p>
+      <p className="text-sm text-neutral-600">
+        주문 내역을 보려면 <strong className="font-semibold text-neutral-900">로그인</strong>이 필요합니다.
+      </p>
       <button
         type="button"
         onClick={handleOpenLogin}

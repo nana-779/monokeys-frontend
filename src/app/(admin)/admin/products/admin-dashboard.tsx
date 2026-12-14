@@ -188,7 +188,7 @@ function Field({
         {required && <span className="text-zinc-900">*</span>}
       </label>
       {children}
-      {hint && <p className="mt-1.5 text-xs text-zinc-400">{hint}</p>}
+      {hint && <p className="mt-1.5 text-xs text-zinc-600">{hint}</p>}
     </div>
   );
 }
@@ -214,7 +214,7 @@ function FormSection({
           <h2 className="text-base font-bold tracking-[-0.01em] text-zinc-900">
             {title}
           </h2>
-          <p className="mt-0.5 text-sm text-zinc-400">{description}</p>
+          <p className="mt-0.5 text-sm text-zinc-600">{description}</p>
         </div>
       </div>
       <div className="p-6">{children}</div>
@@ -512,7 +512,7 @@ function ProductForm({
         description="선택한 카테고리에 맞는 규격과 소재를 입력해 주세요."
       >
         {!selectedCategory ? (
-          <p className="text-sm text-zinc-400">
+          <p className="text-sm text-zinc-600">
             먼저 기본 정보에서 상품 카테고리를 선택해 주세요.
           </p>
         ) : (
@@ -746,11 +746,11 @@ function ProductForm({
           </span>
           <span className="text-sm font-semibold text-zinc-700">
             클릭하여 업로드{" "}
-            <span className="font-normal text-zinc-400">
+            <span className="font-normal text-zinc-600">
               또는 이미지를 여기로 끌어오세요
             </span>
           </span>
-          <span className="mt-1.5 text-xs text-zinc-400">
+          <span className="mt-1.5 text-xs text-zinc-600">
             JPG, PNG, WEBP · 장당 최대 5MB · 총 1~10장 · 첫 사진이 대표 이미지입니다
           </span>
         </button>
@@ -1574,7 +1574,7 @@ function ProductList({
                 ? "등록된 상품이 없습니다"
                 : "조건에 맞는 상품이 없습니다"}
             </h3>
-            <p className="mt-2 max-w-sm text-sm leading-6 text-zinc-400">
+            <p className="mt-2 max-w-sm text-sm leading-6 text-zinc-600">
               {products.length === 0
                 ? "Spring Boot API에 상품을 연결하면 이곳에서 목록을 확인하고 관리할 수 있습니다."
                 : "선택한 카테고리와 판매 상태에 해당하는 상품이 없습니다."}
@@ -1591,7 +1591,7 @@ function ProductList({
           </div>
         )
       )}
-      <div className="flex items-center justify-between border-t border-zinc-100 px-5 py-4 text-xs text-zinc-400">
+      <div className="flex items-center justify-between border-t border-zinc-100 px-5 py-4 text-xs text-zinc-600">
         <span>
           전체 {products.length}개 중 {filteredProducts.length}개 표시 · {safePage + 1} / {totalPages} 페이지
         </span>
@@ -1667,7 +1667,7 @@ function ProductDetailDialog({
       >
         <div className="mb-5 flex items-start justify-between">
           <div>
-            <p className="text-xs font-semibold text-zinc-400">
+            <p className="text-xs font-semibold text-zinc-600">
               상품 상세 정보
             </p>
             <h2
@@ -1697,7 +1697,7 @@ function ProductDetailDialog({
         <dl className="grid gap-x-8 sm:grid-cols-2">
           {rows.map(([label, value]) => (
             <div key={label} className="border-b border-zinc-100 py-3">
-              <dt className="text-xs font-medium text-zinc-400">{label}</dt>
+              <dt className="text-xs font-medium text-zinc-600">{label}</dt>
               <dd className="mt-1 whitespace-pre-wrap text-sm text-zinc-800">
                 {value}
               </dd>
@@ -1938,25 +1938,25 @@ export default function AdminDashboard({
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <Link
-          aria-label="MONO / KEYS 홈페이지"
-          className="flex h-[72px] items-center border-b border-zinc-100 px-6 transition hover:bg-zinc-50 focus-visible:outline-2 focus-visible:-outline-offset-2"
-          href="/"
-        >
+        <div className="relative flex h-[72px] items-center border-b border-zinc-100 px-6 transition hover:bg-zinc-50">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-900 text-white shadow-[0_5px_14px_rgba(0,0,0,0.12)]">
             <Icon name="box" size={20} strokeWidth={2} />
           </div>
           <div className="ml-3">
-            <div className="text-[15px] font-extrabold tracking-[-0.03em] text-zinc-900">
+            <Link
+              aria-label="MONO / KEYS 스토어 홈페이지"
+              className="text-[15px] font-extrabold tracking-[-0.03em] text-zinc-900 after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2"
+              href="/"
+            >
               MONO / KEYS
-            </div>
-            <div className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-400">
+            </Link>
+            <div className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-600">
               관리자 콘솔
             </div>
           </div>
-        </Link>
+        </div>
         <nav className="flex-1 px-3 py-6">
-          <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-400">
+          <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-600">
             상품 관리
           </p>
           {[
@@ -2005,7 +2005,7 @@ export default function AdminDashboard({
             </span>
             <div className="min-w-0">
               <p className="truncate text-xs font-bold text-zinc-700">관리자</p>
-              <p className="mt-0.5 truncate text-[11px] text-zinc-400">
+              <p className="mt-0.5 truncate text-[11px] text-zinc-600">
                 상품 관리자
               </p>
             </div>
@@ -2023,7 +2023,7 @@ export default function AdminDashboard({
             >
               <Icon name="menu" />
             </button>
-            <div className="hidden items-center gap-2 text-xs text-zinc-400 sm:flex">
+            <div className="hidden items-center gap-2 text-xs text-zinc-600 sm:flex">
               <span>관리자</span>
               <Icon name="chevron" size={13} />
               <span className="font-medium text-zinc-600">{view === "refunds" ? "취소/반품 관리" : view === "orders" ? "주문/배송 관리" : "상품"}</span>

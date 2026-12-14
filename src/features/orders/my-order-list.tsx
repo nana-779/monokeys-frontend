@@ -28,6 +28,43 @@ type OrderListState =
   | { status: 'error'; loginRequired: boolean }
   | { status: 'ready'; orders: MyOrder[]; reviewSummaries: OrderReviewSummary[] }
 
+function OrderItemsSummaryCell({
+  items,
+  alignedWithOrderNumber,
+}: {
+  items: MyOrder['items']
+  alignedWithOrderNumber?: boolean
+}) {
+  const [expanded, setExpanded] = useState(false)
+
+  if (!items.length) return null
+
+  const extraCount = items.length - 1
+  const displayedItems = expanded || extraCount === 0 ? items : [items[0]]
+
+  return (
+    <div className="space-y-1.5">
+      <OrderItems items={displayedItems} alignedWithOrderNumber={alignedWithOrderNumber} />
+      {extraCount > 0 && (
+        <div className={alignedWithOrderNumber ? 'flex flex-wrap items-center gap-2 sm:pl-[6rem]' : 'flex flex-wrap items-center gap-2'}>
+          {!expanded && (
+            <span className="text-xs text-neutral-600">
+              외 <strong className="font-semibold text-neutral-800">{extraCount}개 상품</strong>
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => setExpanded((prev) => !prev)}
+            className="text-xs font-medium text-neutral-500 underline underline-offset-4 transition hover:text-neutral-900"
+          >
+            {expanded ? '접기' : `다른 상품 ${extraCount}개 보기`}
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
 export function MyOrderList() {
   const [state, setState] = useState<OrderListState>({ status: 'loading' })
   const [attempt, setAttempt] = useState(0)
@@ -119,7 +156,7 @@ export function MyOrderList() {
                   </h2>
                   <div className="grid grid-cols-2 items-center gap-x-3 gap-y-3 sm:grid-cols-[1fr_1fr_6rem_7rem] lg:grid-cols-[minmax(0,1fr)_6rem_5rem_6rem_7rem]">
                     <div className="col-span-full min-w-0 lg:col-span-1">
-                      <OrderItems items={order.items} alignedWithOrderNumber />
+                      <OrderItemsSummaryCell items={order.items} alignedWithOrderNumber />
                     </div>
                     <div className="text-center text-xs text-neutral-600">
                       <p>총 결제금액</p>

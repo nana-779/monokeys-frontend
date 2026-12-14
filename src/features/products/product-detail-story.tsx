@@ -7,7 +7,10 @@ import {
   getProductCompatibilityGuide,
   getProductDetailSpecs,
   isBareboneProduct,
+  isMountedKeycapPreview,
   isSolderPcbProduct,
+  MOUNTED_KEYCAP_PREVIEW_BADGE,
+  MOUNTED_KEYCAP_PREVIEW_CAPTION,
 } from "@/features/products/product-specs";
 import { ProductReviewSection } from "@/features/reviews/product-review-section";
 import type { StoreProduct } from "@/lib/store-shared";
@@ -337,25 +340,59 @@ export function ProductDetailStory({
               </span>
             </div>
 
-            <div className="grid grid-cols-2 gap-6 max-md:grid-cols-1">
-              {extraImages.map((img, idx) => (
-                <div
-                  className={`relative overflow-hidden rounded-2xl bg-zinc-100 ${
-                    idx === 0 && extraImages.length === 3
-                      ? "col-span-2 aspect-video max-md:col-span-1 max-md:aspect-4/3"
-                      : "aspect-4/3"
-                  }`}
-                  key={img.id || idx}
-                >
-                  <Image
-                    alt={img.alt || `${product.name} 상세 이미지 ${idx + 1}`}
-                    className="object-cover transition duration-700 hover:scale-[1.03]"
-                    fill
-                    sizes="(max-width: 768px) 92vw, 45vw"
-                    src={img.url}
-                  />
-                </div>
-              ))}
+            <div className="grid grid-cols-2 items-start gap-6 max-md:grid-cols-1">
+              {extraImages.map((img, idx) => {
+                const galleryIndex = galleryImages.length > 1 ? idx + 1 : idx;
+                const isMountedPreview = isMountedKeycapPreview(
+                  product,
+                  galleryIndex,
+                  galleryImages.length,
+                );
+                const isFeaturedFirst = idx === 0 && extraImages.length === 3;
+
+                return (
+                  <figure
+                    className={`overflow-hidden rounded-2xl bg-zinc-100 ${
+                      isFeaturedFirst ? "col-span-2 max-md:col-span-1" : ""
+                    }`}
+                    key={img.id || idx}
+                  >
+                    <div
+                      className={`relative overflow-hidden ${
+                        isFeaturedFirst
+                          ? "aspect-video max-md:aspect-4/3"
+                          : "aspect-4/3"
+                      }`}
+                    >
+                      <Image
+                        alt={
+                          img.alt || `${product.name} 상세 이미지 ${idx + 1}`
+                        }
+                        className="object-cover transition duration-700 hover:scale-[1.03]"
+                        fill
+                        sizes="(max-width: 768px) 92vw, 45vw"
+                        src={img.url}
+                      />
+                      {isMountedPreview && (
+                        <span className="pointer-events-none absolute left-4 top-4 rounded-full bg-zinc-950/80 px-3 py-1 text-[11px] font-semibold tracking-tight text-white shadow-sm backdrop-blur">
+                          {MOUNTED_KEYCAP_PREVIEW_BADGE}
+                        </span>
+                      )}
+                    </div>
+                    {isMountedPreview && (
+                      <figcaption className="border-t border-zinc-200 bg-zinc-50 px-4 py-3 text-xs leading-relaxed text-zinc-700">
+                        <span className="font-semibold text-zinc-900">
+                          {MOUNTED_KEYCAP_PREVIEW_BADGE}
+                        </span>
+                        <span aria-hidden="true" className="mx-1.5 text-zinc-400">
+                          ·
+                        </span>
+                        {MOUNTED_KEYCAP_PREVIEW_CAPTION}
+                      </figcaption>
+                    )}
+                  </figure>
+                );
+              })}
             </div>
           </section>
         )}

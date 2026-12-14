@@ -24,6 +24,9 @@ const CustomKeycapEditorView = dynamic(
 import {
   getCategoryDisplayName,
   getProductSummarySpecs,
+  isMountedKeycapPreview,
+  MOUNTED_KEYCAP_PREVIEW_BADGE,
+  MOUNTED_KEYCAP_PREVIEW_NOTE,
 } from "@/features/products/product-specs";
 import {
   formatPrice,
@@ -68,6 +71,11 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
   const safeImageIndex =
     images.length > 0 ? selectedImageIndex % images.length : 0;
   const currentImage = images[safeImageIndex];
+  const isMountedPreview = isMountedKeycapPreview(
+    product,
+    safeImageIndex,
+    images.length,
+  );
   const categoryName = getCategoryDisplayName(product);
   const summarySpecs = getProductSummarySpecs(product);
 
@@ -240,6 +248,18 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
                 품절
               </span>
             )}
+
+            {/* 키캡 마지막 컷 장착 예시 안내 */}
+            {isMountedPreview && (
+              <div className="pointer-events-none absolute left-3 top-3 max-w-[calc(100%-5.5rem)] rounded-lg bg-zinc-950/80 px-3 py-1.5 text-white shadow-sm backdrop-blur">
+                <p className="text-[11px] font-semibold tracking-tight">
+                  {MOUNTED_KEYCAP_PREVIEW_BADGE}
+                </p>
+                <p className="mt-0.5 text-[10px] leading-snug text-zinc-200">
+                  {MOUNTED_KEYCAP_PREVIEW_NOTE}
+                </p>
+              </div>
+            )}
           </div>
 
           {/* 썸네일 리스트 */}
@@ -247,9 +267,14 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
             <div className="mt-4 grid grid-cols-4 gap-3 sm:grid-cols-6">
               {images.slice(0, 8).map((image, index) => {
                 const isSelected = safeImageIndex === index;
+                const isThumbMountedPreview = isMountedKeycapPreview(
+                  product,
+                  index,
+                  images.length,
+                );
                 return (
                   <button
-                    aria-label={`${product.name} ${index + 1}번 이미지`}
+                    aria-label={`${product.name} ${index + 1}번 이미지${isThumbMountedPreview ? `, ${MOUNTED_KEYCAP_PREVIEW_BADGE}` : ""}`}
                     aria-pressed={isSelected}
                     className={`relative aspect-square overflow-hidden rounded-md bg-zinc-100 transition ${isSelected
                         ? "ring-2 ring-zinc-950 ring-offset-2"
@@ -266,6 +291,11 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
                       sizes="15vw"
                       src={image.url}
                     />
+                    {isThumbMountedPreview && (
+                      <span className="pointer-events-none absolute inset-x-1 bottom-1 rounded bg-zinc-950/80 px-1 py-0.5 text-center text-[10px] font-medium leading-tight text-white">
+                        장착 예시
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -413,11 +443,16 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
               )}
             </div>
 
-            <div className="mt-4 flex items-center gap-4 text-xs text-zinc-300">
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-xs text-zinc-300">
               <span className="font-medium text-white">{product.name}</span>
               {images.length > 1 && (
                 <span className="rounded-full bg-white/10 px-3 py-1">
                   {safeImageIndex + 1} / {images.length}
+                </span>
+              )}
+              {isMountedPreview && (
+                <span className="rounded-full bg-white/15 px-3 py-1 text-zinc-100">
+                  {MOUNTED_KEYCAP_PREVIEW_BADGE} · {MOUNTED_KEYCAP_PREVIEW_NOTE}
                 </span>
               )}
             </div>

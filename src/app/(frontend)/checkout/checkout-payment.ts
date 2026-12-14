@@ -118,6 +118,11 @@ export function createCheckoutPaymentFlow(deps: {
       const code = typeof error === 'object' && error !== null && 'code' in error && typeof error.code === 'string'
         ? error.code
         : undefined
+      if (phase === 'handedOff' && (!code || !definitivePaymentErrors.has(code))) {
+        deps.remember(`${currentOrder}:${approvalPending}`)
+        change({ phase: 'unknownPayment', message: unknownPaymentMessage })
+        return
+      }
       if (code) cleanupCode = code
       const message = deps.errorMessage(error)
       await cancel(message, message, left)

@@ -292,32 +292,56 @@ function ProductForm({
   });
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const handleImages = (files: FileList | null) => {
-    const file = files?.[0];
-    if (!file) return;
+  const previewUrls = useRef(new Set<string>());
+  useEffect(() => {
+    const urls = previewUrls.current;
+    return () => {
+      urls.forEach(url => URL.revokeObjectURL(url));
+      urls.clear();
+    };
+  }, []);
+
+  const imageError = (file: File) => {
     if (
       !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
       !/\.(jpe?g|png|webp)$/i.test(file.name)
     ) {
-      setError("JPG, JPEG, PNG, WEBP 이미지 파일만 선택할 수 있습니다.");
-      return;
+      return "JPG, JPEG, PNG, WEBP 이미지 파일만 선택할 수 있습니다.";
     }
     if (file.size > 5 * 1024 * 1024) {
-      setError("이미지 용량은 5MB 이하만 업로드할 수 있습니다.");
+      return "이미지 용량은 5MB 이하만 업로드할 수 있습니다.";
+    }
+    return "";
+  };
+
+  const handleImages = (files: FileList | null) => {
+    const selected = Array.from(files ?? []);
+    if (!selected.length || submitting) return;
+    if (images.length + selected.length > 10) {
+      setError("대표 이미지를 포함해 최대 10장까지 등록할 수 있습니다.");
       return;
     }
-    setError("");
-    setImages((current) => {
-      current.forEach((image) => URL.revokeObjectURL(image.url));
-      return [{ name: file.name, url: URL.createObjectURL(file), file }];
+    for (const file of selected) {
+      const error = imageError(file);
+      if (error) {
+        setError(error);
+        return;
+      }
+    }
+    const previews = selected.map(file => {
+      const url = URL.createObjectURL(file);
+      previewUrls.current.add(url);
+      return { file, name: file.name, url };
     });
+    setImages(current => [...current, ...previews]);
+    setError("");
   };
 
   const removeImage = (index: number) => {
-    setImages((current) => {
-      URL.revokeObjectURL(current[index].url);
-      return current.filter((_, itemIndex) => itemIndex !== index);
-    });
+    const url = images[index].url;
+    URL.revokeObjectURL(url);
+    previewUrls.current.delete(url);
+    setImages(current => current.filter(image => image.url !== url));
   };
 
   const formatNumber = (value: string) =>
@@ -330,6 +354,10 @@ function ProductForm({
       return;
     }
 
+    if (!images.length) {
+      setError("상품 이미지를 1장 이상 선택해 주세요.");
+      return;
+    }
     const form = event.currentTarget;
     const formData = new FormData(form);
     const name = String(formData.get("name") ?? "").trim();
@@ -371,7 +399,7 @@ function ProductForm({
     setError("");
     setSubmitting(true);
     try {
-      const productId = await createAdminProduct(input, images[0]?.file);
+      const productId = await createAdminProduct(input, images[0]?.file, images.slice(1).map(image => image.file));
       onComplete(`상품이 정상적으로 등록되었습니다. 상품 번호: ${productId}`);
       form.reset();
       setPrice("");
@@ -386,7 +414,8 @@ function ProductForm({
         switchType: null,
         keycapMaterial: null,
       });
-      images.forEach((image) => URL.revokeObjectURL(image.url));
+      previewUrls.current.forEach(url => URL.revokeObjectURL(url));
+      previewUrls.current.clear();
       setImages([]);
     } catch (requestError) {
       setError(
@@ -695,7 +724,12 @@ function ProductForm({
           className="hidden"
           type="file"
           accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-          onChange={(event) => handleImages(event.target.files)}
+          multiple
+          disabled={submitting}
+          onChange={(event) => {
+            handleImages(event.target.files);
+            event.target.value = "";
+          }}
         />
         <button
           className="group flex min-h-40 w-full flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 px-6 text-center transition hover:border-zinc-600 hover:bg-zinc-100/40"
@@ -717,15 +751,15 @@ function ProductForm({
             </span>
           </span>
           <span className="mt-1.5 text-xs text-zinc-400">
-            JPG, PNG, WEBP · 최대 5MB · 대표 썸네일 이미지 1개
+            JPG, PNG, WEBP · 장당 최대 5MB · 총 1~10장 · 첫 사진이 대표 이미지입니다
           </span>
         </button>
         {images.length > 0 && (
-          <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <div className="mt-4 flex flex-wrap gap-3">
             {images.map((image, index) => (
               <div
-                key={`${image.name}-${index}`}
-                className="group relative aspect-square overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50"
+                key={image.url}
+                className="group relative size-24 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50"
               >
                 <img
                   className="h-full w-full object-cover"
@@ -734,7 +768,11 @@ function ProductForm({
                   src={image.url}
                   alt={image.name}
                 />
+                <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-xs text-white">
+                  {index === 0 ? "대표" : `상세 ${index}`}
+                </span>
                 <button
+                  disabled={submitting}
                   aria-label={`이미지 ${image.name} 삭제`}
                   className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-md bg-zinc-950/75 text-white opacity-0 backdrop-blur transition hover:bg-red-600 group-hover:opacity-100"
                   type="button"

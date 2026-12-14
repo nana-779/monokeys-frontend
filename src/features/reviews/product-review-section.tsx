@@ -221,10 +221,10 @@ export function ProductReviewSection({
           {state.data.reviews.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-zinc-300 bg-zinc-50/40 px-6 py-12 text-center">
               <p className="text-sm font-medium text-zinc-700">
-                {photoOnly ? '아직 사진이 첨부된 리뷰가 없습니다.' : '아직 등록된 실구매자 리뷰가 없습니다.'}
+                {photoOnly ? '등록된 사진 리뷰가 아직 없습니다.' : '등록된 리뷰가 아직 없습니다.'}
               </p>
               <p className="mt-1 text-xs text-zinc-500">
-                구매 확정 후 첫 번째 실구매 리뷰를 남겨보세요.
+                {photoOnly ? "제품의 실물 사진과 함께 첫 번째 리뷰를 남겨보세요!" : "첫 번째 리뷰를 남기고 다른 분들께 경험을 공유해 보세요!"}
               </p>
             </div>
           ) : (

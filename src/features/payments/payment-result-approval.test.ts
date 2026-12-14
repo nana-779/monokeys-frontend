@@ -4,6 +4,7 @@ import { confirmationReview, createResultFlow, CONFIRMATION_TIMEOUT_MS, resultBu
 import { ConfirmationError, createPaymentConfirmationClient } from './payment-confirmation'
 import type { ResultState } from './payment-result-flow'
 import type { ApprovalRequest } from './payment-result'
+import { API_BASE_URL } from '@/lib/api-client'
 
 const order = { orderId: 'dev_' + 'a'.repeat(32), orderName: '테스트', amount: 10000, currency: 'KRW' as const, status: 'PENDING' as const }
 const params = () => new URLSearchParams({ orderId: order.orderId, amount: '10000', paymentKey: 'fixture_only' })
@@ -143,7 +144,7 @@ test('detached or throwing subscriber cannot cancel approval or corrupt its fina
 
 test('concrete backend envelope client and success flow integrate using only fake transport', async () => {
   let count = 0
-  const confirm = createPaymentConfirmationClient('http://localhost:8080', async (_url, init) => {
+  const confirm = createPaymentConfirmationClient(`${API_BASE_URL}`, async (_url, init) => {
     assert.deepEqual(JSON.parse(init.body as string), { paymentKey: 'fixture_only', orderId: order.orderId, amount: 10000 })
     count++
     return count === 1

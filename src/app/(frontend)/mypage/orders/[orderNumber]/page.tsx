@@ -384,10 +384,12 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
               )}
             </div>
             {reviewActionError && <p role="alert" className="text-xs text-red-700">{reviewActionError}</p>}
-            <OrderItems
-              items={order.items}
-              renderItemAction={order.orderStatus === 'CONFIRMED' ? renderItemReviewAction : undefined}
-            />
+            <div className="max-h-[322px] overflow-y-auto pr-1">
+              <OrderItems
+                items={order.items}
+                renderItemAction={order.orderStatus === 'CONFIRMED' ? renderItemReviewAction : undefined}
+              />
+            </div>
           </div>
           {editorTarget && (
             <ReviewEditorModal

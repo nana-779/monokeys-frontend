@@ -57,9 +57,15 @@ export async function generateMetadata({
     }
   } catch (err) {
     if (err instanceof ApiRequestError && err.status === 404) {
-      return { title: '상품을 찾을 수 없습니다 | MONO / KEYS' }
+      return {
+        title: '상품을 찾을 수 없습니다 | MONO / KEYS',
+        description: '요청하신 상품 정보를 찾을 수 없습니다. MONO / KEYS 스토어에서 다른 커스텀 키보드 파츠를 확인해 보세요.',
+      }
     }
-    return { title: '상품 상세 | MONO / KEYS' }
+    return {
+      title: '상품 상세 | MONO / KEYS',
+      description: '기판, 스위치, 키캡과 액세서리로 완성하는 나만의 키보드. MONO / KEYS 상품 상세 페이지입니다.',
+    }
   }
 }
 

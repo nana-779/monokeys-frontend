@@ -1,9 +1,33 @@
 'use client'
 
 import Link from 'next/link'
+import { REQUIRE_LOGIN_EVENT, type RequireLoginDetail } from '@/features/auth/login-prompt'
 import { MyOrderList } from '@/features/orders/my-order-list'
 import { MyOrderListSkeleton } from '@/features/orders/order-skeletons'
 import { useAuthChecking, useWithdrawalSession } from '@/features/user/withdrawal-session'
+
+function LoginPrompt() {
+  function handleOpenLogin() {
+    window.dispatchEvent(
+      new CustomEvent<RequireLoginDetail>(REQUIRE_LOGIN_EVENT, {
+        detail: { message: '주문 내역을 확인하려면 로그인이 필요합니다.' },
+      }),
+    )
+  }
+
+  return (
+    <div className="space-y-3">
+      <p className="text-sm text-neutral-600">주문 내역을 보려면 로그인이 필요합니다.</p>
+      <button
+        type="button"
+        onClick={handleOpenLogin}
+        className="inline-flex items-center justify-center rounded-md bg-neutral-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-neutral-800"
+      >
+        로그인하기
+      </button>
+    </div>
+  )
+}
 
 // 로그인 세션별로 주문 목록을 분리해 계정이 바뀌면 이전 회원의 화면 상태를 비웁니다.
 export default function MyOrdersPage() {
@@ -19,13 +43,13 @@ export default function MyOrdersPage() {
       ) : authChecking ? (
         <MyOrderListSkeleton />
       ) : (
-        <p className="text-sm">
-          주문 내역을 보려면 <Link href="/?login=1" className="underline">로그인</Link>해 주세요.
-        </p>
+        <LoginPrompt />
       )}
-      <Link href="/mypage" className="mt-6 inline-block rounded-md border border-neutral-200 px-4 py-2 text-sm">
-        마이페이지로 돌아가기
-      </Link>
+      <div className="mt-6">
+        <Link href="/" className="inline-block rounded-md border border-neutral-200 px-4 py-2 text-sm">
+          메인 화면으로 돌아가기
+        </Link>
+      </div>
     </section>
   )
 }

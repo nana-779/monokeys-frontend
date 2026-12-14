@@ -295,6 +295,8 @@ function ProductImages({ editing = false, primaryOnly = false, images, setImages
     return "";
   };
 
+  const missingPrimary = editing && images[0]?.imageId !== undefined;
+
   const handleImages = (files: FileList | null, replaceIndex?: number) => {
     const selected = Array.from(files ?? []);
     if (!selected.length || submitting) return;
@@ -322,7 +324,8 @@ function ProductImages({ editing = false, primaryOnly = false, images, setImages
       return { file, name: file.name, url };
     });
     if (replaceIndex === undefined) {
-      setImages([...images, ...previews]);
+      // 기존 상세 사진은 그대로 두고 처음 추가한 한 장만 대표로 보냅니다.
+      setImages(missingPrimary ? [previews[0], ...images, ...previews.slice(1)] : [...images, ...previews]);
     } else {
       const old = images[replaceIndex];
       if (previewUrls.current.delete(old.url)) URL.revokeObjectURL(old.url);
@@ -343,7 +346,9 @@ function ProductImages({ editing = false, primaryOnly = false, images, setImages
       <FormSection
         number="04"
         title="상품 이미지"
-        description={primaryOnly
+        description={missingPrimary
+          ? "대표 이미지가 없습니다. 상품 정보만 저장하거나, 대표 사진을 먼저 추가한 뒤 상세 사진을 편집하세요."
+          : primaryOnly
           ? "현재 서버에서는 대표 이미지만 교체할 수 있습니다. 상세 사진 편집은 백엔드 업데이트 후 사용할 수 있습니다."
           : editing
           ? "사진을 클릭해 교체하거나 ×를 눌러 상세 사진을 삭제하세요. 새 상세 사진은 맨 뒤에 추가됩니다."
@@ -375,7 +380,7 @@ function ProductImages({ editing = false, primaryOnly = false, images, setImages
             <Icon name="upload" size={19} />
           </span>
           <span className="text-sm font-semibold text-zinc-700">
-            {primaryOnly ? "대표 이미지 선택" : editing && images.length ? "상세 이미지 추가" : "클릭하여 업로드"}{" "}
+            {primaryOnly || missingPrimary ? "대표 이미지 선택" : editing && images.length ? "상세 이미지 추가" : "클릭하여 업로드"}{" "}
             <span className="font-normal text-zinc-600">
               또는 이미지를 여기로 끌어오세요
             </span>
@@ -392,12 +397,12 @@ function ProductImages({ editing = false, primaryOnly = false, images, setImages
                 className="group relative size-24 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 focus-within:ring-2 focus-within:ring-zinc-800"
               >
                 <ProductImage src={image.url} alt={image.name} className="h-full w-full object-cover" />
-                {editing && (
+                {editing && !missingPrimary && (
                   <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/50 text-xs font-semibold text-white opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
                     교체
                   </span>
                 )}
-                {editing ? (
+                {!missingPrimary && (editing ? (
                   <input
                     type="file"
                     accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
@@ -417,11 +422,11 @@ function ProductImages({ editing = false, primaryOnly = false, images, setImages
                     disabled={submitting || index === 0}
                     onClick={() => setImages([image, ...images.filter(item => item !== image)])}
                   />
-                )}
+                ))}
                 <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-xs text-white">
-                  {index === 0 ? "대표" : `상세 ${index}`}
+                  {missingPrimary ? `상세 ${index + 1}` : index === 0 ? "대표" : `상세 ${index}`}
                 </span>
-                {(!editing || index > 0) && <button
+                {!missingPrimary && (!editing || index > 0) && <button
                   disabled={submitting}
                   aria-label={`이미지 ${image.name} 삭제`}
                   className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-md bg-zinc-950/75 text-white backdrop-blur transition hover:bg-red-600"
@@ -941,15 +946,15 @@ function EditProductForm({
       setError("대표 이미지를 포함해 1~10장을 선택해 주세요.");
       return;
     }
-    if (images[0].imageId !== undefined) {
-      setError("첫 번째 사진을 클릭해 대표 이미지를 지정해 주세요.");
-      return;
-    }
     const deleteDetailImageIds = primaryOnly ? undefined : product.detailImages
       ?.map(photo => photo.imageId)
       .filter(id => !images.some(photo => photo.imageId === id));
+    if (images[0].imageId !== undefined && (deleteDetailImageIds?.length || images.some(photo => photo.file))) {
+      setError("상세 사진을 변경하려면 대표 이미지를 먼저 추가해 주세요.");
+      return;
+    }
     const input: AdminProductUpdateInput = {
-      deleteDetailImageIds,
+      ...(deleteDetailImageIds?.length ? { deleteDetailImageIds } : {}),
       ...(categoryChanged ? { categoryId: subcategoryId } : {}),
       name: name.trim(),
       basePrice,

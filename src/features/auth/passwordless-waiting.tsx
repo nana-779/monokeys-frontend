@@ -16,6 +16,9 @@ const POLL_INTERVAL_MS = 2000;
 export const PASSWORDLESS_LOGIN_FAILED = "이메일 또는 비밀번호가 올바르지 않습니다.";
 const REJECTED_MESSAGE = "로그인이 거절되었습니다.";
 const EXPIRED_MESSAGE = "승인 시간이 지났습니다. 다시 시도해 주세요.";
+// 앱에서 거절하면 인증서버가 요청을 바로 끝내서, 서빙 API는 "거절(C)" 대신 "시간 초과"로 답할 때가 있음
+// 대기 시간이 남았는데 시간 초과로 오면 거절했을 가능성이 커서 두 경우를 함께 안내
+const ENDED_EARLY_MESSAGE = "로그인이 거절되었거나 요청이 만료되었습니다. 다시 시도해 주세요.";
 
 type Props = {
   email: string;
@@ -80,7 +83,8 @@ export function PasswordlessWaiting({ email, start, onApproved, onFinish }: Prop
           return;
         }
         if (result.status === "EXPIRED") {
-          finish(() => callbacks.current.onFinish(EXPIRED_MESSAGE));
+          const endedEarly = Date.now() < deadline - 2000;
+          finish(() => callbacks.current.onFinish(endedEarly ? ENDED_EARLY_MESSAGE : EXPIRED_MESSAGE));
           return;
         }
       } catch (error) {
@@ -136,15 +140,14 @@ export function PasswordlessWaiting({ email, start, onApproved, onFinish }: Prop
         <p className="mt-6 text-xs leading-5 text-zinc-500">
           알림이 오지 않으면 앱을 열고 새로고침해 주세요.
         </p>
-      </div>
-      <div className="mt-4 shrink-0">
+        {/* 로그인 폼으로 돌아가기: 기다리던 로그인 요청은 취소함 */}
         <button
-          className="flex h-14 w-full items-center justify-center rounded-md border border-zinc-300 text-sm font-semibold text-zinc-800 transition hover:border-zinc-950 hover:bg-zinc-50 disabled:opacity-40"
+          className="mt-8 flex h-12 w-full items-center justify-center rounded-md border border-zinc-300 text-sm font-semibold text-zinc-800 transition hover:border-zinc-950 hover:bg-zinc-50 disabled:opacity-40"
           disabled={cancelling}
           onClick={cancel}
           type="button"
         >
-          {cancelling ? "취소 중…" : "취소"}
+          {cancelling ? "취소 중…" : "← 로그인 화면으로"}
         </button>
       </div>
     </div>

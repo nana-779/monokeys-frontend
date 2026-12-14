@@ -385,16 +385,18 @@ export function CheckoutForm() {
       customDesignData: item.customDesignData,
       quantity: item.quantity,
     }))
-    const MAX_FIRST_ITEM_LENGTH = 15
+    const MAX_ORDER_NAME_LENGTH = 25 // 결제창 한 줄에 안전하게 들어가는 전체 최대 길이
 
     const rawFirstName = (selectedItems[0]?.name || '주문 상품').trim()
-    const shortFirstName = rawFirstName.length > MAX_FIRST_ITEM_LENGTH
-      ? `${rawFirstName.slice(0, MAX_FIRST_ITEM_LENGTH).trimEnd()}...`
-      : rawFirstName
+    const suffix = selectedItems.length > 1 ? ` 외 ${selectedItems.length - 1}건` : ''
+    const availableNameLength = Math.max(4, MAX_ORDER_NAME_LENGTH - suffix.length)
 
-    const orderName = selectedItems.length > 1
-      ? `${shortFirstName} 외 ${selectedItems.length - 1}건`
-      : shortFirstName
+    const shortFirstName =
+      rawFirstName.length > availableNameLength
+        ? `${rawFirstName.slice(0, Math.max(1, availableNameLength - 3)).trimEnd()}...`
+        : rawFirstName
+
+    const orderName = `${shortFirstName}${suffix}`
     const prepared = readyWidget
     const ensureWidgetIsCurrent = () => {
       if (readyWidgetRef.current !== prepared) throw new Error('결제 위젯이 변경되었습니다.')

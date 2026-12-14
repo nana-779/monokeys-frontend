@@ -435,13 +435,14 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
           <div id="Cart-Count-Setting">
             <button
               id="Cart-Count-Minus"
+              aria-label={`${product.name || "상품"} 수량 감소`}
               className={`${product.quantity > 1 ? "on" : "off"}`}
               type="button"
               tabIndex={-1}
               disabled={product.quantity <= 1}
               onClick={() => handleUpdateCount(targetId, product.quantity - 1)}
             >
-              <svg width="10" height="1" viewBox="0 0 10 1" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <svg aria-hidden="true" width="10" height="1" viewBox="0 0 10 1" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M0 0.5H9.33333" stroke="currentColor" />
               </svg>
             </button>
@@ -450,13 +451,14 @@ function ListItem({ product, checked, onToggleSelect }: ListItemProps) {
             </div>
             <button
               id="Cart-Count-Plus"
+              aria-label={`${product.name || "상품"} 수량 증가`}
               className={`${!isMaxStock ? "on" : "off"}`}
               type="button"
               tabIndex={-1}
               disabled={isMaxStock}
               onClick={() => handleUpdateCount(targetId, product.quantity + 1)}
             >
-              <svg width="10" height="10" viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <svg aria-hidden="true" width="10" height="10" viewBox="0 0 10 10" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M0 4.66667H4.66667M4.66667 4.66667H9.33333M4.66667 4.66667V0M4.66667 4.66667V9.33333" stroke="currentColor" />
               </svg>
             </button>

@@ -387,7 +387,8 @@ export function CheckoutForm() {
     }))
     const MAX_ORDER_NAME_LENGTH = 25 // 결제창 한 줄에 안전하게 들어가는 전체 최대 길이
 
-    const rawFirstName = (selectedItems[0]?.name || '주문 상품').trim()
+    const trimmedFirstName = (selectedItems[0]?.name ?? '').trim()
+    const rawFirstName = trimmedFirstName || '주문 상품'
     const suffix = selectedItems.length > 1 ? ` 외 ${selectedItems.length - 1}건` : ''
     const availableNameLength = Math.max(4, MAX_ORDER_NAME_LENGTH - suffix.length)
 

@@ -888,7 +888,7 @@ function OrderSummarySidebar({
           상품 수량 조절 및 삭제는 장바구니에서 변경할 수 있습니다.
         </p>
       )}
-      <div className="my-6 divide-y divide-zinc-200 border-y border-zinc-200">
+      <div className="my-6 max-h-[360px] divide-y divide-zinc-200 border-y border-zinc-200 overflow-y-auto border-y border-zinc-200 pr-1">
         {cartLoading && !selectedItems.length ? (
           <div aria-busy="true" aria-label="주문 상품 요약을 불러오는 중입니다" className="divide-y divide-zinc-200" role="status">
             {[0, 1].map((idx) => (

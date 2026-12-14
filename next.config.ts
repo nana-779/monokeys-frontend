@@ -43,7 +43,7 @@ const securityHeaders = [
       "img-src 'self' data: blob: https://images.unsplash.com",
       "font-src 'self' data:",
       "connect-src 'self'",
-      "frame-src 'self'",
+      "frame-src 'self' https://*.tosspayments.com https://toss.im https://*.toss.im",
       "object-src 'none'",
       "base-uri 'self'",
       "frame-ancestors 'self'",
@@ -53,6 +53,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  htmlLimitedBots: /.*/,
   turbopack: { root: path.resolve(dirname) },
   output: 'standalone',
   images: {

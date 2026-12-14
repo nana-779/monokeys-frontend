@@ -36,6 +36,8 @@ const NO_REFRESH_PATHS = [
   "/api/auth/email/send",
   "/api/auth/email/verify",
   "/api/users/signup",
+  // AUTH-009 패스워드리스 로그인 요청·결과 확인·취소는 로그인 전 경로라 401을 재발급으로 해결하지 않습니다.
+  "/api/auth/passwordless/",
 ];
 
 // 백엔드/RDS 일시 지연으로 화면 스켈레톤이 무한 정지하지 않도록 기본 요청 타임아웃을 제한합니다.
@@ -167,6 +169,15 @@ function writeSessionRevision(revision: string) {
     // 브라우저 탭 간 순서만 공유한다. 토큰이나 회원 정보는 저장하지 않는다.
     window.localStorage.setItem(AUTH_SESSION_STORAGE_KEY, revision);
   } catch {}
+}
+
+// 쿠키 변경 경로(apiRequest의 changesCookies) 밖에서 로그인이 끝났을 때 다른 탭에 세션이 바뀌었다고 알립니다.
+// 패스워드리스 결과 확인은 2초마다 보내는 요청이라 매번 쿠키 변경으로 다루지 않고, 승인됐을 때만 이 함수를 부릅니다. (AUTH-009)
+export function markAuthSessionChanged() {
+  if (typeof window === "undefined") return;
+  const transition = `${Date.now()}-${Math.random()}`;
+  writeSessionRevision(`changing:${transition}`);
+  writeSessionRevision(transition);
 }
 
 function withAuthCookieLock<T>(operation: () => Promise<T>): Promise<T> {

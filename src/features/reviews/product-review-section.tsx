@@ -102,7 +102,7 @@ export function ProductReviewSection({
     <div ref={sectionRef} className={compact ? 'space-y-6' : 'space-y-8'}>
       <div className="flex flex-wrap items-end justify-between gap-4 border-b border-zinc-200 pb-4">
         <div>
-          <p className="text-xs font-semibold tracking-[0.2em] text-zinc-400">CUSTOMER REVIEWS</p>
+          <p className="text-xs font-semibold tracking-[0.2em] text-zinc-600">CUSTOMER REVIEWS</p>
           <h2 className="mt-1.5 text-2xl font-medium tracking-[-0.03em] text-zinc-950">
             실구매자 리뷰
           </h2>
@@ -145,7 +145,7 @@ export function ProductReviewSection({
                 <span className="text-4xl font-semibold tracking-tight tabular-nums text-zinc-950">
                   {state.data.totalCount > 0 ? state.data.averageRating.toFixed(1) : '0.0'}
                 </span>
-                <span className="text-sm text-zinc-400">/ 5.0</span>
+                <span className="text-sm text-zinc-600">/ 5.0</span>
               </div>
               <div className="mt-2">
                 <StarRatingDisplay rating={state.data.averageRating} size="md" />
@@ -246,11 +246,11 @@ export function ProductReviewSection({
                         </span>
                       )}
                       {review.edited && (
-                        <span className="text-[11px] font-medium text-zinc-400">(수정됨)</span>
+                        <span className="text-[11px] font-medium text-zinc-600">(수정됨)</span>
                       )}
                     </div>
 
-                    <div className="flex items-center gap-3 text-xs text-zinc-400">
+                    <div className="flex items-center gap-3 text-xs text-zinc-600">
                       <time dateTime={review.createdAt}>{formatReviewDate(review.createdAt)}</time>
                       {review.mine && (
                         <div className="flex items-center gap-2">
@@ -263,7 +263,7 @@ export function ProductReviewSection({
                               수정
                             </button>
                           ) : (
-                            <span className="text-[11px] text-zinc-400">
+                            <span className="text-[11px] text-zinc-600">
                               {review.edited ? '수정 완료 (1/1회)' : '수정 기한 만료'}
                             </span>
                           )}
@@ -304,7 +304,7 @@ export function ProductReviewSection({
                   )}
 
                   {review.mine && review.canEdit && (
-                    <p className="text-[11px] text-zinc-400">
+                    <p className="text-[11px] text-zinc-600">
                       {formatReviewDeadline(review.editDeadline)}까지 1회 수정 가능 (별점 제외)
                     </p>
                   )}

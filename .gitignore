@@ -25,3 +25,6 @@ logs/
 /.opencode-skills/
 
 .env.local
+
+# Use pnpm only (pnpm-lock.yaml). Do not commit npm lock files.
+package-lock.json

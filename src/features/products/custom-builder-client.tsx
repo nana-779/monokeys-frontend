@@ -101,6 +101,12 @@ function mapStoreProductToBuilderProduct(item: StoreProduct): Product {
   }
 }
 
+function isSwitchCompatibleWithPcb(switchPart: Product, pcb: Product | null): boolean {
+  if (!pcb || !switchPart.pin) return true
+  const pins = pcb.supportPins && pcb.supportPins.length > 0 ? pcb.supportPins : [3, 5]
+  return pins.includes(switchPart.pin)
+}
+
 interface ManualSelectionState {
   housing: Product | null
   pcb: Product | null
@@ -210,13 +216,7 @@ export function CustomBuilderClient({
 
   // 2. 호환 스위치: 선택된 기판의 supportPins 규격 만족 (기판 없으면 전체 허용)
   const compatibleSwitches = useMemo(
-    () =>
-      manualSelection.pcb
-        ? allSwitches.filter((sw) => {
-          const pins = manualSelection.pcb?.supportPins || [3, 5]
-          return sw.pin ? pins.includes(sw.pin) : true
-        })
-        : allSwitches,
+    () => allSwitches.filter((sw) => isSwitchCompatibleWithPcb(sw, manualSelection.pcb)),
     [allSwitches, manualSelection.pcb],
   )
 
@@ -250,6 +250,13 @@ export function CustomBuilderClient({
       if (category === 'housing') {
         if (prev.pcb && prev.pcb.layout !== product.layout) {
           next.pcb = null
+        }
+      }
+
+      // 기판 변경 시 규격 재검증 (새 기판의 supportPins와 맞지 않는 스위치 선택 해제)
+      if (category === 'pcb') {
+        if (prev.switchPart && !isSwitchCompatibleWithPcb(prev.switchPart, product)) {
+          next.switchPart = null
         }
       }
 

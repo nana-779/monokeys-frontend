@@ -82,6 +82,17 @@ export function StoreShell({ children }: { children: ReactNode }) {
   const [passwordlessSetupRequested, setPasswordlessSetupRequested] = useState(false);
   // 로그인한 상태에서 패널에 패스워드리스 설정 화면을 보여 주는지
   const [passwordlessSetupOpen, setPasswordlessSetupOpen] = useState(false);
+  // 패스워드리스 대기 화면에서 로그인 폼으로 돌아올 때 입력했던 이메일을 다시 채워 두기 위한 값
+  const [lastPasswordlessEmail, setLastPasswordlessEmail] = useState("");
+  // 같은 이메일 30초 제한에 걸렸을 때 다시 요청할 수 있을 때까지 남은 초 (0이면 안내 없음)
+  const [passwordlessRetryIn, setPasswordlessRetryIn] = useState(0);
+
+  // 30초 제한 안내의 남은 시간을 1초씩 줄이고, 0이 되면 안내가 사라짐
+  useEffect(() => {
+    if (passwordlessRetryIn <= 0) return;
+    const timer = window.setTimeout(() => setPasswordlessRetryIn(seconds => seconds - 1), 1000);
+    return () => window.clearTimeout(timer);
+  }, [passwordlessRetryIn]);
   const [agreements, setAgreements] = useState({
     marketing: false,
     privacy: false,
@@ -262,6 +273,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
   // AUTH-009 패스워드리스 로그인 요청: 회원 앱으로 승인 요청을 보내고 대기 화면으로 바꿈
   const startPasswordlessLogin = async (email: string) => {
     setAuthError("");
+    setPasswordlessRetryIn(0);
     setAuthPending(true);
     try {
       const start = await requestPasswordlessLogin(email);
@@ -271,12 +283,13 @@ export function StoreShell({ children }: { children: ReactNode }) {
       if (error instanceof ApiRequestError && error.status === 401) {
         setAuthError(PASSWORDLESS_LOGIN_FAILED);
       } else if (error instanceof ApiRequestError && error.status === 429) {
-        // 같은 이메일 30초 제한은 남은 초(Retry-After)가 오고, 로그인 잠금은 서버 문구만 옴
-        setAuthError(
-          error.retryAfterSeconds !== undefined
-            ? `${Math.max(1, error.retryAfterSeconds)}초 후 다시 시도해 주세요.`
-            : error.message || "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.",
-        );
+        // 같은 이메일 30초 제한은 남은 초(Retry-After)가 와서 카운트다운으로 안내하고,
+        // 로그인 잠금은 남은 초 없이 서버 문구만 옴
+        if (error.retryAfterSeconds !== undefined) {
+          setPasswordlessRetryIn(Math.max(1, error.retryAfterSeconds));
+        } else {
+          setAuthError(error.message || "로그인 시도가 너무 많습니다. 잠시 후 다시 시도해 주세요.");
+        }
       } else {
         setAuthError("잠시 후 다시 시도해 주세요.");
       }
@@ -291,7 +304,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
     setAuthUser(user);
     setAuthError("");
     setAuthNotice("");
-    refreshCart();
+    void refreshCart();
     setSessionVersion(v => v + 1);
     setAuthOpen(false);
   };
@@ -499,6 +512,8 @@ export function StoreShell({ children }: { children: ReactNode }) {
               key={passwordlessWaiting.start.pendingToken}
               onApproved={completePasswordlessLogin}
               onFinish={(message) => {
+                // 다시 시도하기 쉽도록 입력했던 이메일을 폼에 남겨 둠
+                setLastPasswordlessEmail(passwordlessWaiting.email);
                 setPasswordlessWaiting(null);
                 setAuthError(message);
               }}
@@ -570,6 +585,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
                     <input
                       autoComplete="email"
                       className="mt-3 h-13 w-full rounded-full border border-zinc-300 px-5 text-sm outline-none transition focus:border-zinc-950"
+                      defaultValue={lastPasswordlessEmail}
                       disabled={authPending}
                       id="email"
                       name="email"
@@ -606,6 +622,12 @@ export function StoreShell({ children }: { children: ReactNode }) {
                         role="alert"
                       >
                         {authError}
+                      </p>
+                    )}
+                    {loginMethod === "passwordless" && passwordlessRetryIn > 0 && !authError && (
+                      <p className="mt-5 text-sm leading-6 text-red-700" role="alert">
+                        보안을 위해 같은 이메일은 30초에 한 번만 요청할 수 있습니다.{" "}
+                        <strong className="tabular-nums">{passwordlessRetryIn}초</strong> 후 다시 시도해 주세요.
                       </p>
                     )}
                     {loginMethod === "passwordless" && (

@@ -385,8 +385,19 @@ export function CheckoutForm() {
       customDesignData: item.customDesignData,
       quantity: item.quantity,
     }))
-    const firstItemName = selectedItems[0]?.name || '주문 상품'
-    const orderName = selectedItems.length > 1 ? `${firstItemName} 외 ${selectedItems.length - 1}건` : firstItemName
+    const MAX_ORDER_NAME_LENGTH = 25 // 결제창 한 줄에 안전하게 들어가는 전체 최대 길이
+
+    const trimmedFirstName = (selectedItems[0]?.name ?? '').trim()
+    const rawFirstName = trimmedFirstName || '주문 상품'
+    const suffix = selectedItems.length > 1 ? ` 외 ${selectedItems.length - 1}건` : ''
+    const availableNameLength = Math.max(4, MAX_ORDER_NAME_LENGTH - suffix.length)
+
+    const shortFirstName =
+      rawFirstName.length > availableNameLength
+        ? `${rawFirstName.slice(0, Math.max(1, availableNameLength - 3)).trimEnd()}...`
+        : rawFirstName
+
+    const orderName = `${shortFirstName}${suffix}`
     const prepared = readyWidget
     const ensureWidgetIsCurrent = () => {
       if (readyWidgetRef.current !== prepared) throw new Error('결제 위젯이 변경되었습니다.')
@@ -877,7 +888,7 @@ function OrderSummarySidebar({
           상품 수량 조절 및 삭제는 장바구니에서 변경할 수 있습니다.
         </p>
       )}
-      <div className="my-6 divide-y divide-zinc-200 border-y border-zinc-200">
+      <div className="my-6 max-h-[360px] divide-y divide-zinc-200 border-y border-zinc-200 overflow-y-auto border-y border-zinc-200 pr-1">
         {cartLoading && !selectedItems.length ? (
           <div aria-busy="true" aria-label="주문 상품 요약을 불러오는 중입니다" className="divide-y divide-zinc-200" role="status">
             {[0, 1].map((idx) => (

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
+import { useCallback, useRef, useState, type Dispatch, type ReactNode, type SetStateAction } from "react";
 import { ProductType } from "../interface/Product";
 import { ProductCartContext } from "./CartContext";
 import {
@@ -26,11 +26,12 @@ const QUANTITY_COALESCE_MS = 150;
 
 export function ProductCartProvider({ children }: { children: ReactNode }) {
   const [products, setProducts] = useState<ProductType[]>([]);
+  // 초기 인증 확인 및 로그인 시 장바구니 조회가 끝나기 전까지 로딩 상태를 유지합니다.
   const [cartLoading, setCartLoading] = useState(true);
   const lastFetchedAtRef = useRef(0);
   const productsRef = useRef<ProductType[]>([]);
-  const rawStockMapRef = useRef<Map<number, number>>(new Map());
-  const desiredQtyByIdRef = useRef<Map<number, number>>(new Map());
+  const rawStockMapRef = useRef(new Map<number, number>());
+  const desiredQtyByIdRef = useRef(new Map<number, number>());
   const inFlightIdsRef = useRef<Set<number>>(new Set());
   const mutationSeqRef = useRef(0);
 
@@ -60,6 +61,7 @@ export function ProductCartProvider({ children }: { children: ReactNode }) {
   // 장바구니 목록 조회 (중간에 더 최신 로컬 변경이 일어나면 구형 응답 폐기)
   const refreshCart = useCallback(async () => {
     const startSeq = mutationSeqRef.current;
+    setCartLoading(true);
     try {
       const list = await getCartApi();
       if (mutationSeqRef.current !== startSeq) {
@@ -87,10 +89,6 @@ export function ProductCartProvider({ children }: { children: ReactNode }) {
     }
     await refreshCart();
   }, [cartLoading, refreshCart]);
-
-  useEffect(() => {
-    refreshCart();
-  }, [refreshCart]);
 
   const flushQuantityQueue = useCallback(
     async (id: number) => {
@@ -256,7 +254,7 @@ export function ProductCartProvider({ children }: { children: ReactNode }) {
       targetProduct,
       rawStockMapRef.current,
     );
-    
+
     const maxStock = Math.max(0, Math.min(maxAllowed, 999));
     if (newQuantity > targetProduct.quantity && maxStock <= 0) {
       alert("남은 재고가 없어 수량을 더 늘릴 수 없습니다.");
@@ -316,6 +314,7 @@ export function ProductCartProvider({ children }: { children: ReactNode }) {
       value={{
         products,
         cartLoading,
+        setCartLoading,
         handleUpdateCount,
         handleRemoveProduct,
         handleAddCart,

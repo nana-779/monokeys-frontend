@@ -866,14 +866,14 @@ function OrderSummarySidebar({
           <button
             type="button"
             onClick={openCart}
-            className="text-xs font-medium text-zinc-500 underline underline-offset-4 transition hover:text-zinc-950"
+            className="text-xs font-medium text-zinc-600 underline underline-offset-4 transition hover:text-zinc-950"
           >
             장바구니 수정
           </button>
         )}
       </div>
       {selectedItems.length > 0 && (
-        <p className="mt-1.5 text-xs text-zinc-500">
+        <p className="mt-1.5 text-xs text-zinc-600">
           상품 수량 조절 및 삭제는 장바구니에서 변경할 수 있습니다.
         </p>
       )}
@@ -898,7 +898,7 @@ function OrderSummarySidebar({
               <CheckoutOrderItem key={item.cartItemId ?? `${item.productId}-${index}`} item={item} />
             ))}
             {!selectedItems.length && (
-              <p className="py-8 text-center text-sm text-zinc-500">
+              <p className="py-8 text-center text-sm text-zinc-600">
                 선택된 상품이 없습니다. 장바구니에서 주문할 상품을 선택해 주세요.
               </p>
             )}
@@ -907,11 +907,11 @@ function OrderSummarySidebar({
       </div>
       <dl className="space-y-3 text-sm">
         <div className="flex justify-between">
-          <dt className="text-zinc-500">상품 금액</dt>
+          <dt className="text-zinc-600">상품 금액</dt>
           <dd className="tabular-nums">{formatPrice(subtotal)}</dd>
         </div>
         <div className="flex justify-between">
-          <dt className="text-zinc-500">배송비</dt>
+          <dt className="text-zinc-600">배송비</dt>
           <dd className="tabular-nums">{formatPrice(shipping)}</dd>
         </div>
         <div className="flex justify-between border-t border-zinc-300 pt-4 text-lg">
@@ -920,7 +920,7 @@ function OrderSummarySidebar({
         </div>
       </dl>
       {checkoutMessage && (
-        <p className="mt-5 text-sm text-red-600" role="alert">
+        <p className="mt-5 text-sm text-red-700" role="alert">
           {checkoutMessage}
         </p>
       )}
@@ -1095,7 +1095,7 @@ function PostcodeModal({
         <button
           type="button"
           onClick={onClose}
-          className="text-2xl leading-none text-zinc-400 hover:text-black"
+          className="text-2xl leading-none text-zinc-600 hover:text-black"
           aria-label="닫기"
         >
           &times;
@@ -1133,7 +1133,7 @@ function CheckoutOrderItem({ item }: { item: CartSelectedItem }) {
             loading="lazy"
           />
         ) : (
-          <div className="flex size-16 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-zinc-100 text-[10px] text-zinc-400">
+          <div className="flex size-16 shrink-0 items-center justify-center rounded-md border border-zinc-200 bg-zinc-100 text-[10px] text-zinc-600">
             이미지 없음
           </div>
         )}
@@ -1148,7 +1148,7 @@ function CheckoutOrderItem({ item }: { item: CartSelectedItem }) {
                 <span className="inline-flex items-center rounded border border-zinc-300 bg-white px-1.5 py-0.5 text-[10px] font-medium text-zinc-700">
                   {isAutoBuild ? '자동 추천' : '수동 조립'}
                 </span>
-                <span className="text-[11px] text-zinc-500">
+                <span className="text-[11px] text-zinc-600">
                   {item.includeAssembly ? '조립 대행' : '직접 조립'}
                 </span>
               </>
@@ -1163,8 +1163,8 @@ function CheckoutOrderItem({ item }: { item: CartSelectedItem }) {
             )}
           </div>
           <p className="truncate font-medium text-zinc-900">{item.name}</p>
-          <p className="text-xs text-zinc-500 tabular-nums">수량: {item.quantity}개</p>
-          {item.optionLabel && <p className="truncate text-xs text-zinc-400">{item.optionLabel}</p>}
+          <p className="text-xs text-zinc-600 tabular-nums">수량: {item.quantity}개</p>
+          {item.optionLabel && <p className="truncate text-xs text-zinc-600">{item.optionLabel}</p>}
           {isBuild && (
             <div className="pt-1">
               <button

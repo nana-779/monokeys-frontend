@@ -1938,23 +1938,23 @@ export default function AdminDashboard({
           sidebarOpen ? "translate-x-0" : "-translate-x-full"
         }`}
       >
-        <Link
-          aria-label="MONO / KEYS 관리자 콘솔 홈페이지"
-          className="flex h-[72px] items-center border-b border-zinc-100 px-6 transition hover:bg-zinc-50 focus-visible:outline-2 focus-visible:-outline-offset-2"
-          href="/"
-        >
+        <div className="relative flex h-[72px] items-center border-b border-zinc-100 px-6 transition hover:bg-zinc-50">
           <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-zinc-900 text-white shadow-[0_5px_14px_rgba(0,0,0,0.12)]">
             <Icon name="box" size={20} strokeWidth={2} />
           </div>
           <div className="ml-3">
-            <div className="text-[15px] font-extrabold tracking-[-0.03em] text-zinc-900">
+            <Link
+              aria-label="MONO / KEYS 스토어 홈페이지"
+              className="text-[15px] font-extrabold tracking-[-0.03em] text-zinc-900 after:absolute after:inset-0 focus-visible:outline-2 focus-visible:outline-offset-2"
+              href="/"
+            >
               MONO / KEYS
-            </div>
+            </Link>
             <div className="mt-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-zinc-600">
               관리자 콘솔
             </div>
           </div>
-        </Link>
+        </div>
         <nav className="flex-1 px-3 py-6">
           <p className="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-zinc-600">
             상품 관리

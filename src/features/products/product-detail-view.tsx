@@ -188,7 +188,7 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
                 />
               </button>
             ) : (
-              <div className="absolute inset-0 grid place-items-center text-xs tracking-[0.14em] text-zinc-400">
+              <div className="absolute inset-0 grid place-items-center text-xs tracking-[0.14em] text-zinc-600">
                 이미지 준비 중
               </div>
             )}

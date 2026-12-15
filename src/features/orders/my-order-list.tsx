@@ -81,9 +81,13 @@ class OrderSummaryItemResolver {
     private readonly items: MyOrder['items'],
     private readonly workflow: Workflow | null | undefined,
   ) {
-    const hasAvailableOptions = Boolean(
-      workflow?.availableType && Array.isArray(workflow.options),
+    const hasRefundHistory = Boolean(
+      (workflow?.activeRequests && workflow.activeRequests.length > 0) ||
+        (workflow?.selected && workflow.selected.length > 0) ||
+        (workflow?.status && !EXCLUDED_REFUND_STATUSES.has(workflow.status)),
     )
+    const hasAvailableOptions =
+      Array.isArray(workflow?.options) && (workflow.options.length > 0 || hasRefundHistory)
 
     if (hasAvailableOptions) {
       this.remainingByItemId = new Map(
@@ -137,6 +141,8 @@ class OrderSummaryItemResolver {
     if (this.workflow?.selected?.some((sel) => sel.orderItemId === itemId)) {
       return this.workflow.type ?? 'CANCELLATION'
     }
+    if (this.workflow?.type) return this.workflow.type
+    if (this.workflow?.availableType === 'RETURN') return 'RETURN'
     return 'CANCELLATION'
   }
 
@@ -434,7 +440,8 @@ export function MyOrderList() {
                 order.deliveryStatus ?? '',
               )
               const canShowRefundWorkflow =
-                order.paymentStatus === 'PAID' || order.paymentStatus === 'CANCELLED'
+                order.orderStatus !== 'CANCELLED' &&
+                (order.paymentStatus === 'PAID' || order.paymentStatus === 'CANCELLED')
 
               return (
                 <li key={order.orderNumber} className="space-y-3 px-2 py-4">

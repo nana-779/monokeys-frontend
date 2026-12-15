@@ -81,9 +81,13 @@ class OrderRefundAnalyzer {
   constructor(workflow: Workflow | null) {
     this.workflow = workflow
 
-    const hasAvailableOptions = Boolean(
-      workflow?.availableType && Array.isArray(workflow.options),
+    const hasRefundHistory = Boolean(
+      (workflow?.activeRequests && workflow.activeRequests.length > 0) ||
+        (workflow?.selected && workflow.selected.length > 0) ||
+        (workflow?.status && !EXCLUDED_REFUND_STATUSES.has(workflow.status)),
     )
+    const hasAvailableOptions =
+      Array.isArray(workflow?.options) && (workflow.options.length > 0 || hasRefundHistory)
 
     if (hasAvailableOptions) {
       this.remainingQtyByItemId = new Map(
@@ -142,6 +146,8 @@ class OrderRefundAnalyzer {
     if (this.workflow?.selected?.some((sel) => sel.orderItemId === itemId)) {
       return this.workflow.type ?? 'CANCELLATION'
     }
+    if (this.workflow?.type) return this.workflow.type
+    if (this.workflow?.availableType === 'RETURN') return 'RETURN'
     return 'CANCELLATION'
   }
 

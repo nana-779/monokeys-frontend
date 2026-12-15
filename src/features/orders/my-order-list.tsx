@@ -81,9 +81,7 @@ class OrderSummaryItemResolver {
     private readonly items: MyOrder['items'],
     private readonly workflow: Workflow | null | undefined,
   ) {
-    const hasAvailableOptions = Boolean(
-      workflow?.availableType && Array.isArray(workflow.options),
-    )
+    const hasAvailableOptions = Array.isArray(workflow.options)
 
     if (hasAvailableOptions) {
       this.remainingByItemId = new Map(

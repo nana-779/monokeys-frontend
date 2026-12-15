@@ -81,9 +81,7 @@ class OrderRefundAnalyzer {
   constructor(workflow: Workflow | null) {
     this.workflow = workflow
 
-    const hasAvailableOptions = Boolean(
-      workflow?.availableType && Array.isArray(workflow.options),
-    )
+    const hasAvailableOptions = Array.isArray(workflow?.options)
 
     if (hasAvailableOptions) {
       this.remainingQtyByItemId = new Map(

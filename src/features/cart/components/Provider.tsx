@@ -59,9 +59,11 @@ export function ProductCartProvider({ children }: { children: ReactNode }) {
   );
 
   // 장바구니 목록 조회 (중간에 더 최신 로컬 변경이 일어나면 구형 응답 폐기)
-  const refreshCart = useCallback(async () => {
+  const refreshCart = useCallback(async (silent = false) => {
     const startSeq = mutationSeqRef.current;
-    setCartLoading(true);
+    if (!silent) {
+      setCartLoading(true);
+    }
     try {
       const list = await getCartApi();
       if (mutationSeqRef.current !== startSeq) {
@@ -73,7 +75,9 @@ export function ProductCartProvider({ children }: { children: ReactNode }) {
       setProducts(normalized);
       lastFetchedAtRef.current = Date.now();
     } finally {
-      setCartLoading(false);
+      if (!silent) {
+        setCartLoading(false);
+      }
     }
   }, []);
 
@@ -113,7 +117,7 @@ export function ProductCartProvider({ children }: { children: ReactNode }) {
       }
 
       if (failed || (inFlightIdsRef.current.size === 0 && desiredQtyByIdRef.current.size === 0)) {
-        await refreshCart();
+        await refreshCart(true);
       }
     },
     [refreshCart],
@@ -295,7 +299,7 @@ export function ProductCartProvider({ children }: { children: ReactNode }) {
     commitProducts(productsRef.current.filter((p) => !isTargetItem(p, id)));
     await removeCartItemApi(id);
     if (inFlightIdsRef.current.size === 0 && desiredQtyByIdRef.current.size === 0) {
-      await refreshCart();
+      await refreshCart(true);
     }
   }
 

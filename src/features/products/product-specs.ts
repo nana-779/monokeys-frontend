@@ -1,4 +1,4 @@
-import { formatPrice, isProductSoldOut, type StoreProduct } from '@/lib/store-shared'
+import { formatPrice, isProductSoldOut, type StoreMedia, type StoreProduct } from '@/lib/store-shared'
 
 export interface ProductSpecRow {
   label: string
@@ -26,6 +26,23 @@ const SWITCH_TYPE_LABELS: Record<string, string> = {
   click: '클릭 (Clicky)',
   clicky: '클릭 (Clicky)',
 }
+
+/** 일반 키캡 세트(커스텀 키캡 제외) 중 DB 역할이 MOUNTED_PREVIEW인 상세 이미지를 판별합니다. */
+export function isMountedKeycapPreview(
+  product: StoreProduct,
+  image?: Pick<StoreMedia, 'imageRole'> | null,
+): boolean {
+  return (
+    product.category === 'keycaps' &&
+    product.categoryId !== 'keycap-custom' &&
+    image?.imageRole === 'MOUNTED_PREVIEW'
+  )
+}
+
+export const MOUNTED_KEYCAP_PREVIEW_BADGE = '실제 키보드 장착 예시'
+export const MOUNTED_KEYCAP_PREVIEW_NOTE = '키캡 단품 구성 · 하우징/스위치 미포함'
+export const MOUNTED_KEYCAP_PREVIEW_CAPTION =
+  '실제 키보드에 장착했을 때의 예시 컷입니다. 본 상품은 키캡 단품 구성이며 하우징·스위치는 포함되지 않습니다.'
 
 export function isBareboneProduct(product: StoreProduct): boolean {
   return product.category === 'pcb' && Boolean(product.categoryId?.startsWith('kb-'))

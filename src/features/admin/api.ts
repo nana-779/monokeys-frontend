@@ -6,6 +6,15 @@ type ApiResponse<T> = {
   data: T | null;
 };
 
+export type AdminProductImageRole = "DEFAULT" | "MOUNTED_PREVIEW";
+
+export type AdminProductImageItem = {
+  imageId: number;
+  imageUrl: string;
+  displayOrder: number;
+  imageRole?: AdminProductImageRole;
+};
+
 export type AdminProductInput = {
   categoryId: string;
   name: string;
@@ -20,10 +29,14 @@ export type AdminProductInput = {
   switchPin: number | null;
   switchType: string | null;
   keycapMaterial: string | null;
+  detailImageRoles?: AdminProductImageRole[];
 };
 
-export type AdminProductRecord = Omit<AdminProductInput, "thumbnailUrl"> & {
-  detailImages?: { imageId: number; imageUrl: string; displayOrder: number }[] | null;
+export type AdminProductRecord = Omit<
+  AdminProductInput,
+  "thumbnailUrl" | "detailImageRoles"
+> & {
+  detailImages?: AdminProductImageItem[] | null;
   productId: number;
   categoryName: string;
   parentCategoryId: string;
@@ -61,10 +74,12 @@ export async function getAdminProduct(
 
 export type AdminProductUpdateInput = Omit<
   AdminProductInput,
-  "thumbnailUrl" | "categoryId" | "isWireless"
+  "thumbnailUrl" | "categoryId" | "isWireless" | "detailImageRoles"
 > & {
   active: boolean;
   deleteDetailImageIds?: number[];
+  detailImageRoles?: Record<number, AdminProductImageRole>;
+  newDetailImageRoles?: AdminProductImageRole[];
   categoryId?: string;
   isWireless?: boolean;
 };

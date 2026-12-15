@@ -32,7 +32,10 @@ export type AdminProductInput = {
   detailImageRoles?: AdminProductImageRole[];
 };
 
-export type AdminProductRecord = Omit<AdminProductInput, "thumbnailUrl"> & {
+export type AdminProductRecord = Omit<
+  AdminProductInput,
+  "thumbnailUrl" | "detailImageRoles"
+> & {
   detailImages?: AdminProductImageItem[] | null;
   productId: number;
   categoryName: string;

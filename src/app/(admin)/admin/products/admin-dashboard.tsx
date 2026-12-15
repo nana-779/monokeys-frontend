@@ -413,7 +413,7 @@ function ProductImages({ editing = false, primaryOnly = false, images, setImages
         {images.length > 0 && (
           <div className="mt-4 flex flex-wrap gap-3">
             {images.map((image, index) => {
-              const showRoleSelect = !primaryOnly && (missingPrimary || index > 0);
+              const showRoleSelect = !primaryOnly && !missingPrimary && index > 0;
               const currentRole: AdminProductImageRole = image.imageRole ?? "DEFAULT";
               const detailLabel = missingPrimary ? `상세 ${index + 1}` : `상세 ${index}`;
 
@@ -1014,11 +1014,6 @@ function EditProductForm({
     const deleteDetailImageIds = primaryOnly ? undefined : product.detailImages
       ?.map(photo => photo.imageId)
       .filter(id => !images.some(photo => photo.imageId === id));
-    if (missingPrimary && (deleteDetailImageIds?.length || images.some(photo => photo.file))) {
-      setError("상세 사진을 변경하려면 대표 이미지를 먼저 추가해 주세요.");
-      return;
-    }
-
     const activeDetailPhotos = primaryOnly ? [] : (missingPrimary ? images : images.slice(1));
     const detailImageRoles: Record<number, AdminProductImageRole> = {};
     for (const photo of activeDetailPhotos) {
@@ -1029,6 +1024,15 @@ function EditProductForm({
       if (nextRole !== originalRole) {
         detailImageRoles[photo.imageId] = nextRole;
       }
+    }
+    if (
+      missingPrimary &&
+      (deleteDetailImageIds?.length ||
+        Object.keys(detailImageRoles).length > 0 ||
+        images.some(photo => photo.file))
+    ) {
+      setError("상세 사진을 변경하려면 대표 이미지를 먼저 추가해 주세요.");
+      return;
     }
     const newDetailPhotos = activeDetailPhotos.filter(photo => Boolean(photo.file));
     const newDetailFiles = newDetailPhotos.map(photo => photo.file!);

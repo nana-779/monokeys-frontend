@@ -61,6 +61,51 @@ export function mediaFrom(value: StoreProduct['images'][number]): StoreMedia | n
   return typeof value === 'object' ? value : null
 }
 
+/**
+ * next.config.ts의 images.remotePatterns와 동일한 출처만 Next.js 이미지 최적화(/ _next/image)를 사용합니다.
+ * 미등록 외부 URL이나 data URL은 호출부에서 unoptimized로 폴백해 런타임 에러를 막습니다.
+ */
+export function isOptimizableImageSrc(
+  src: string | null | undefined,
+  nodeEnv = process.env.NODE_ENV,
+): boolean {
+  if (!src) return false
+  if (src.startsWith('/') && !src.startsWith('//')) {
+    return !src.split('?')[0].toLowerCase().endsWith('.svg')
+  }
+
+  try {
+    const parsed = new URL(src)
+    if (parsed.protocol === 'https:') {
+      if (
+        parsed.hostname === 'monokeys-uploads-2026.s3.ap-northeast-2.amazonaws.com' &&
+        parsed.pathname.startsWith('/uploads/products/') &&
+        !parsed.search
+      ) {
+        return true
+      }
+      if (parsed.hostname === 'images.unsplash.com') {
+        return true
+      }
+      if (parsed.hostname === 'api.monokeys.xyz' && parsed.pathname.startsWith('/uploads/')) {
+        return true
+      }
+    }
+    if (
+      nodeEnv !== 'production' &&
+      parsed.protocol === 'http:' &&
+      (parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1') &&
+      parsed.port === '8080' &&
+      parsed.pathname.startsWith('/uploads/')
+    ) {
+      return true
+    }
+    return false
+  } catch {
+    return false
+  }
+}
+
 // 카테고리 ID를 우선 사용하고, 기존 API 응답의 이름도 지원합니다.
 export function resolveProductCategory(
   categoryId: string | undefined,

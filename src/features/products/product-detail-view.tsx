@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import Image from "next/image";
 import Link from "next/link";
 import { CloseIcon, MinusIcon, PlusIcon } from "@/components/icons";
 import { ProductDetailSkeleton } from "@/components/common/skeleton";
+import { StoreImage } from "@/components/common/store-image";
 import { useCart } from "@/features/cart/cart-provider";
 import { ProductDetailStory } from "@/features/products/product-detail-story";
 import { WishlistButton } from "@/features/wishlist/wishlist-button";
@@ -183,7 +183,7 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
                 onClick={() => setZoomOpen(true)}
                 type="button"
               >
-                <Image
+                <StoreImage
                   alt={currentImage.alt || product.name}
                   className={`object-cover transition-all duration-300 group-hover:scale-[1.02] ${isSoldOut ? "opacity-60" : ""
                     }`}
@@ -282,7 +282,7 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
                     onClick={() => setSelectedImageIndex(index)}
                     type="button"
                   >
-                    <Image
+                    <StoreImage
                       alt={image.alt || product.name}
                       className="object-cover"
                       fill
@@ -411,7 +411,7 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
             onClick={(e) => e.stopPropagation()}
           >
             <div className="relative aspect-square w-full max-w-170 overflow-hidden rounded-2xl bg-zinc-900">
-              <Image
+              <StoreImage
                 alt={currentImage.alt || product.name}
                 className="object-contain"
                 fill

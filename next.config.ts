@@ -79,9 +79,42 @@ const nextConfig: NextConfig = {
   turbopack: { root: path.resolve(dirname) },
   output: 'standalone',
   images: {
-    loader: 'custom',
-    loaderFile: './figma-image-loader.ts',
-    unoptimized: true,
+    formats: ['image/avif', 'image/webp'],
+    dangerouslyAllowLocalIP: process.env.NODE_ENV !== 'production',
+    remotePatterns: [
+      {
+        protocol: 'https',
+        hostname: 'monokeys-uploads-2026.s3.ap-northeast-2.amazonaws.com',
+        pathname: '/uploads/products/**',
+        search: '',
+      },
+      {
+        protocol: 'https',
+        hostname: 'images.unsplash.com',
+        pathname: '/**',
+      },
+      {
+        protocol: 'https',
+        hostname: 'api.monokeys.xyz',
+        pathname: '/uploads/**',
+      },
+      ...(process.env.NODE_ENV !== 'production'
+        ? [
+            {
+              protocol: 'http' as const,
+              hostname: 'localhost',
+              port: '8080',
+              pathname: '/uploads/**',
+            },
+            {
+              protocol: 'http' as const,
+              hostname: '127.0.0.1',
+              port: '8080',
+              pathname: '/uploads/**',
+            },
+          ]
+        : []),
+    ],
   },
   allowedDevOrigins,
   env: {

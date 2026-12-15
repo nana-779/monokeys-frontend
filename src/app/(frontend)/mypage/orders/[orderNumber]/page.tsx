@@ -153,11 +153,16 @@ class OrderRefundAnalyzer {
     const refundedQty = Math.max(0, item.quantity - remainingQty)
     if (refundedQty === 0) return null
 
+    const isActiveForItem =
+      this.workflow.activeRequests?.some((req) =>
+        req.selected?.some((sel) => sel.orderItemId === item.orderItemId),
+      ) ?? false
+
     return {
       remainingQty,
       refundedQty,
       kind: this.getItemRefundKind(item.orderItemId),
-      isCompleted: this.workflow.status === 'COMPLETED',
+      isCompleted: !isActiveForItem,
     }
   }
 
@@ -862,13 +867,10 @@ function ItemReviewControl({
 
     case 'DELETED':
       return <span className="text-xs text-zinc-400">리뷰 삭제됨 (재작성 불가)</span>
-
     case 'NOT_ELIGIBLE_BUILD':
       return <span className="text-xs text-zinc-400">커스텀 빌드 (리뷰 제외)</span>
-
     case 'BLOCKED_BY_REFUND':
-      return <span className="text-xs text-zinc-400">환불 이력 (리뷰 불가)</span>
-
+      return <span className="text-xs text-zinc-400">환불 됨 (리뷰 불가)</span>
     default:
       return null
   }

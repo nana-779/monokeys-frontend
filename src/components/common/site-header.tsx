@@ -66,6 +66,7 @@ const categories: CategoryItem[] = [
       { name: '75%', href: '/products?category=pcb&subcategory=kb-75' },
       { name: '텐키리스', href: '/products?category=pcb&subcategory=kb-tkl' },
       { name: '핫스왑', href: '/products?category=pcb&subcategory=pcb-hotswap' },
+      { name: '솔더링', href: '/products?category=pcb&subcategory=pcb-solder' },
       { name: '유무선/블루투스', href: '/products?category=pcb&subcategory=pcb-wireless' },
     ],
   },

@@ -15,7 +15,7 @@ const categoryCards = [
   },
   {
     label: 'PCB',
-    detail: '배열별 베어본 키트와 정밀 기판',
+    detail: '배열·방식별로 고르는 정밀 기판 (PCB)',
     href: '/products?category=pcb',
   },
   {

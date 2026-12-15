@@ -81,7 +81,13 @@ class OrderSummaryItemResolver {
     private readonly items: MyOrder['items'],
     private readonly workflow: Workflow | null | undefined,
   ) {
-    const hasAvailableOptions = Array.isArray(workflow?.options)
+    const hasRefundHistory = Boolean(
+      (workflow?.activeRequests && workflow.activeRequests.length > 0) ||
+        (workflow?.selected && workflow.selected.length > 0) ||
+        (workflow?.status && !EXCLUDED_REFUND_STATUSES.has(workflow.status)),
+    )
+    const hasAvailableOptions =
+      Array.isArray(workflow?.options) && (workflow.options.length > 0 || hasRefundHistory)
 
     if (hasAvailableOptions) {
       this.remainingByItemId = new Map(

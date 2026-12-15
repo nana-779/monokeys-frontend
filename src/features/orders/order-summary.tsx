@@ -25,10 +25,12 @@ export function OrderItems({
   items,
   alignedWithOrderNumber = false,
   renderItemAction,
+  renderItemMeta,
 }: {
   items: MyOrder['items']
   alignedWithOrderNumber?: boolean
   renderItemAction?: (item: MyOrder['items'][number]) => ReactNode
+  renderItemMeta?: (item: MyOrder['items'][number]) => ReactNode
 }) {
   if (!items?.length) return <p className="text-sm text-neutral-600">상품 정보 없음</p>
 
@@ -51,6 +53,7 @@ export function OrderItems({
             <div className="min-w-0 break-words">
               <p className="text-sm font-semibold">{item.productName}</p>
               <p className="mt-1 text-xs text-neutral-600">{formatPrice(item.unitPrice)} · {item.quantity}개</p>
+              {renderItemMeta?.(item)}
               <BuildParts parts={item.parts} />
             </div>
           </div>

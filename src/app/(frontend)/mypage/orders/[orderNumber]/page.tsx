@@ -15,9 +15,12 @@ import { useAuthChecking, useWithdrawalSession } from '@/features/user/withdrawa
 import { apiRequest, ApiRequestError } from '@/lib/api-client'
 import { formatPrice } from '@/lib/store-shared'
 import { REQUIRE_LOGIN_EVENT, type RequireLoginDetail } from '@/features/auth/login-prompt'
+import type { Workflow } from '@/features/payments/refund-workflow'
 
 type Detail = { status: 'loading' | 'login' | 'missing' | 'error' } | { status: 'ready'; order: MyOrderDetail }
-type RefundCheckState = { status: 'verified'; refundStatus: string | null } | { status: 'failed' }
+type RefundCheckState =
+  | { status: 'verified'; refundStatus: string | null; workflow: Workflow | null }
+  | { status: 'failed' }
 type ReviewStatusState =
   | { status: 'idle' | 'loading' | 'error' }
   | { status: 'ready'; data: OrderReviewStatus }
@@ -99,8 +102,12 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
 
     void Promise.all([
       readMyOrder(orderNumber, signal),
-      apiRequest<{ data?: { status?: string | null } }>(refundPath, { signal })
-        .then((res): RefundCheckState => ({ status: 'verified', refundStatus: res.data?.status ?? null }))
+      apiRequest<{ data?: Workflow | null }>(refundPath, { signal })
+        .then((res): RefundCheckState => ({
+          status: 'verified',
+          refundStatus: res.data?.status ?? null,
+          workflow: res.data ?? null,
+        }))
         .catch((): RefundCheckState => ({ status: 'failed' })),
     ])
       .then(([order, latestRefundCheck]) => {
@@ -260,6 +267,79 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
           ? new Map(reviewState.data.items.map((item) => [item.orderItemId, item]))
           : new Map<number, OrderItemReviewStatus>()
 
+      const workflowData = refundCheck.status === 'verified' ? refundCheck.workflow : null
+      const useOptionsForRemaining = Boolean(workflowData?.availableType && Array.isArray(workflowData.options))
+      const remainingQtyByItemId = useOptionsForRemaining
+        ? new Map(workflowData!.options!.map((opt) => [opt.orderItemId, opt.quantity]))
+        : null
+
+      const refundedQtyByItemId = new Map<number, number>()
+      if (!useOptionsForRemaining && workflowData) {
+        const sources = workflowData.activeRequests?.length
+          ? workflowData.activeRequests
+          : workflowData.status && !['REJECTED', 'WITHDRAWN'].includes(workflowData.status)
+            ? [{ type: workflowData.type, status: workflowData.status, selected: workflowData.selected }]
+            : []
+        for (const req of sources) {
+          for (const sel of req.selected ?? []) {
+            refundedQtyByItemId.set(
+              sel.orderItemId,
+              (refundedQtyByItemId.get(sel.orderItemId) ?? 0) + sel.quantity,
+            )
+          }
+        }
+      }
+
+      function getRemainingQty(item: MyOrder['items'][number]) {
+        if (remainingQtyByItemId) {
+          return remainingQtyByItemId.get(item.orderItemId) ?? 0
+        }
+        const refunded = refundedQtyByItemId.get(item.orderItemId) ?? 0
+        return Math.max(0, item.quantity - refunded)
+      }
+
+      function getItemRefundKind(itemId: number): 'CANCELLATION' | 'RETURN' {
+        const activeMatch = workflowData?.activeRequests?.find((req) =>
+          req.selected?.some((sel) => sel.orderItemId === itemId),
+        )
+        if (activeMatch?.type) return activeMatch.type
+        if (workflowData?.selected?.some((sel) => sel.orderItemId === itemId)) {
+          return workflowData.type ?? 'CANCELLATION'
+        }
+        return 'CANCELLATION'
+      }
+
+      const totalPurchasedQty = order.items.reduce((sum, item) => sum + getRemainingQty(item), 0)
+      const totalCancelledQty = order.items.reduce((sum, item) => {
+        const refunded = Math.max(0, item.quantity - getRemainingQty(item))
+        return refunded > 0 && getItemRefundKind(item.orderItemId) === 'CANCELLATION' ? sum + refunded : sum
+      }, 0)
+      const totalReturnedQty = order.items.reduce((sum, item) => {
+        const refunded = Math.max(0, item.quantity - getRemainingQty(item))
+        return refunded > 0 && getItemRefundKind(item.orderItemId) === 'RETURN' ? sum + refunded : sum
+      }, 0)
+
+      function renderItemRefundMeta(item: MyOrder['items'][number]) {
+        if (!workflowData) return null
+        const remainingQty = getRemainingQty(item)
+        const refundedQty = Math.max(0, item.quantity - remainingQty)
+        if (refundedQty === 0) return null
+
+        const kind = getItemRefundKind(item.orderItemId)
+        const kindLabel = kind === 'RETURN' ? '반품' : '취소'
+        const statusDone = workflowData?.status === 'COMPLETED'
+        return (
+          <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+            <span className="rounded bg-red-50 px-2 py-0.5 font-medium text-red-700">
+              {kindLabel} {statusDone ? '완료' : '내역'} {refundedQty}개
+            </span>
+            <span className="rounded bg-neutral-100 px-2 py-0.5 font-medium text-neutral-700">
+              실제 구매 {remainingQty}개
+            </span>
+          </div>
+        )
+      }
+
       function renderItemReviewAction(item: MyOrder['items'][number]) {
         if (order.orderStatus !== 'CONFIRMED') return null
         if (reviewState.status === 'loading') {
@@ -396,7 +476,16 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
           {confirmError && <p role="alert" className="text-sm text-red-700">{confirmError}</p>}
           <div className="space-y-3 border-t border-neutral-200 pt-4">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-sm font-semibold">주문 상품</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-sm font-semibold">주문 상품</h2>
+                {workflowData && (
+                  <span className="rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-700">
+                    실제 구매 {totalPurchasedQty}개
+                    {totalCancelledQty > 0 ? ` · 취소 ${totalCancelledQty}개` : ''}
+                    {totalReturnedQty > 0 ? ` · 반품 ${totalReturnedQty}개` : ''}
+                  </span>
+                )}
+              </div>
               {reviewState.status === 'error' && (
                 <div className="flex items-center gap-2 text-xs text-red-700">
                   <span>리뷰 작성 상태를 확인하지 못했습니다.</span>
@@ -415,6 +504,7 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
               <OrderItems
                 items={order.items}
                 renderItemAction={order.orderStatus === 'CONFIRMED' ? renderItemReviewAction : undefined}
+                renderItemMeta={renderItemRefundMeta}
               />
             </div>
           </div>

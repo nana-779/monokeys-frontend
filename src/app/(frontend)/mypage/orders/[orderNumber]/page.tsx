@@ -55,11 +55,11 @@ interface OrderQuantityTotals {
   returnedQty: number
 }
 
+// 진행 중인 환불 요청만 구매 확정을 막고, 완료(COMPLETED)된 부분 환불은 남은 수량 기준으로 판단합니다.
 const BLOCKING_REFUND_STATUSES = new Set([
   'PENDING_APPROVAL',
   'REQUESTED',
   'AWAITING_RETURN',
-  'COMPLETED',
 ])
 
 const EXCLUDED_REFUND_STATUSES = new Set(['REJECTED', 'WITHDRAWN'])
@@ -184,13 +184,14 @@ class OrderRefundAnalyzer {
 }
 
 /**
- * 주문 상태, 배송 상태, 환불 검증 상태를 조합해
+ * 주문 상태, 배송 상태, 환불 검증 상태 및 남은 구매 수량을 조합해
  * 사용자가 수행할 수 있는 액션(수령 확인, 구매 확정 등) 정책을 결정합니다.
  */
 class OrderActionPolicy {
   constructor(
     private readonly order: MyOrderDetail,
     private readonly refundCheck: RefundCheckState,
+    private readonly remainingPurchasedQty: number,
   ) {}
 
   get isConfirmed(): boolean {
@@ -201,7 +202,7 @@ class OrderActionPolicy {
     return this.refundCheck.status === 'failed'
   }
 
-  /** 진행 중이거나 완료된 환불 건이 있어 구매 확정이 제한되는지 여부 */
+  /** 진행 중인 환불 건이 있어 구매 확정이 제한되는지 여부 */
   get hasBlockingRefund(): boolean {
     return (
       this.refundCheck.status === 'verified' &&
@@ -221,7 +222,7 @@ class OrderActionPolicy {
     )
   }
 
-  /** 수령 완료 후 구매 확정/반품 섹션을 노출할 수 있는 상태인지 여부 */
+  /** 수령 확인 및 배송 완료 상태의 주문인지 여부 */
   get isDeliveredAndOrdered(): boolean {
     return (
       this.order.receiptConfirmed &&
@@ -230,9 +231,14 @@ class OrderActionPolicy {
     )
   }
 
-  /** 환불 조회가 정상 완료되었고 차단 사유가 없어 구매 확정이 가능한지 여부 */
+  /** 배송 완료 + 수령 확인 + 남은 구매 수량 1개 이상 + 환불 검증 통과 시 구매 확정 가능 */
   get canPurchaseConfirm(): boolean {
-    return this.refundCheck.status === 'verified' && !this.hasBlockingRefund
+    return (
+      this.isDeliveredAndOrdered &&
+      this.remainingPurchasedQty > 0 &&
+      this.refundCheck.status === 'verified' &&
+      !this.hasBlockingRefund
+    )
   }
 }
 
@@ -509,12 +515,12 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
       )
     case 'ready': {
       const { order } = detail
-      const actionPolicy = new OrderActionPolicy(order, refundCheck)
       const refundAnalyzer = new OrderRefundAnalyzer(
         refundCheck.status === 'verified' ? refundCheck.workflow : null,
       )
-      const reviewCollection = new ReviewStatusCollection(reviewState)
       const quantityTotals = refundAnalyzer.summarizeOrderTotals(order.items)
+      const actionPolicy = new OrderActionPolicy(order, refundCheck, quantityTotals.purchasedQty)
+      const reviewCollection = new ReviewStatusCollection(reviewState)
 
       return (
         <div className="space-y-5 rounded-md border border-neutral-200 p-5">

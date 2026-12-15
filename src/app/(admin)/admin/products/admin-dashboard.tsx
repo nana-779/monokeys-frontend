@@ -10,6 +10,7 @@ import {
   updateAdminProduct,
 } from "@/features/admin/api";
 import type {
+  AdminProductImageRole,
   AdminProductInput,
   AdminProductRecord,
   AdminProductUpdateInput,
@@ -260,7 +261,18 @@ function SubcategorySelect({
   );
 }
 
-type ProductPhoto = { name: string; url: string; file?: File; imageId?: number };
+const DETAIL_IMAGE_ROLE_OPTIONS: { value: AdminProductImageRole; label: string }[] = [
+  { value: "DEFAULT", label: "일반 상세" },
+  { value: "MOUNTED_PREVIEW", label: "실제 장착 예시" },
+];
+
+type ProductPhoto = {
+  name: string;
+  url: string;
+  file?: File;
+  imageId?: number;
+  imageRole?: AdminProductImageRole;
+};
 
 function ProductImages({ editing = false, primaryOnly = false, images, setImages, submitting, setError }: {
   editing?: boolean;
@@ -318,10 +330,10 @@ function ProductImages({ editing = false, primaryOnly = false, images, setImages
         return;
       }
     }
-    const previews = selected.map(file => {
+    const previews: ProductPhoto[] = selected.map(file => {
       const url = URL.createObjectURL(file);
       previewUrls.current.add(url);
-      return { file, name: file.name, url };
+      return { file, name: file.name, url, imageRole: "DEFAULT" };
     });
     if (replaceIndex === undefined) {
       // 기존 상세 사진은 그대로 두고 처음 추가한 한 장만 대표로 보냅니다.
@@ -329,9 +341,12 @@ function ProductImages({ editing = false, primaryOnly = false, images, setImages
     } else {
       const old = images[replaceIndex];
       if (previewUrls.current.delete(old.url)) URL.revokeObjectURL(old.url);
+      const nextReplacement = replaceIndex === 0 && !missingPrimary
+        ? previews
+        : [{ ...previews[0], imageRole: old.imageRole ?? "DEFAULT" }, ...previews.slice(1)];
       const remaining = images.filter((_, index) => index !== replaceIndex);
       // 수정 API는 기존 상세 사진 뒤에 새 파일을 첨부 순서대로 저장합니다.
-      setImages(replaceIndex === 0 ? [...previews, ...remaining] : [...remaining, ...previews]);
+      setImages(replaceIndex === 0 ? [...nextReplacement, ...remaining] : [...remaining, ...nextReplacement]);
     }
     setError("");
   };
@@ -340,6 +355,12 @@ function ProductImages({ editing = false, primaryOnly = false, images, setImages
     const url = images[index].url;
     if (previewUrls.current.delete(url)) URL.revokeObjectURL(url);
     setImages(current => current.filter((_, i) => i !== index));
+  };
+
+  const updateImageRole = (index: number, nextRole: AdminProductImageRole) => {
+    setImages(current =>
+      current.map((item, idx) => (idx === index ? { ...item, imageRole: nextRole } : item)),
+    );
   };
 
   return (
@@ -391,52 +412,87 @@ function ProductImages({ editing = false, primaryOnly = false, images, setImages
         </button>
         {images.length > 0 && (
           <div className="mt-4 flex flex-wrap gap-3">
-            {images.map((image, index) => (
-              <div
-                key={image.imageId ?? image.url}
-                className="group relative size-24 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 focus-within:ring-2 focus-within:ring-zinc-800"
-              >
-                <ProductImage src={image.url} alt={image.name} className="h-full w-full object-cover" />
-                {editing && !missingPrimary && (
-                  <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/50 text-xs font-semibold text-white opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
-                    교체
-                  </span>
-                )}
-                {!missingPrimary && (editing ? (
-                  <input
-                    type="file"
-                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
-                    aria-label={`${image.name} 교체`}
-                    disabled={submitting}
-                    onChange={event => {
-                      handleImages(event.target.files, index);
-                      event.target.value = "";
-                    }}
-                  />
-                ) : (
-                  <button
-                    type="button"
-                    className="absolute inset-0"
-                    aria-label={`${image.name} 대표 이미지로 지정`}
-                    disabled={submitting || index === 0}
-                    onClick={() => setImages([image, ...images.filter(item => item !== image)])}
-                  />
-                ))}
-                <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-xs text-white">
-                  {missingPrimary ? `상세 ${index + 1}` : index === 0 ? "대표" : `상세 ${index}`}
-                </span>
-                {!missingPrimary && (!editing || index > 0) && <button
-                  disabled={submitting}
-                  aria-label={`이미지 ${image.name} 삭제`}
-                  className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-md bg-zinc-950/75 text-white backdrop-blur transition hover:bg-red-600"
-                  type="button"
-                  onClick={() => removeImage(index)}
+            {images.map((image, index) => {
+              const showRoleSelect = !primaryOnly && (missingPrimary || index > 0);
+              const currentRole: AdminProductImageRole = image.imageRole ?? "DEFAULT";
+              const detailLabel = missingPrimary ? `상세 ${index + 1}` : `상세 ${index}`;
+
+              return (
+                <div
+                  key={image.imageId ?? image.url}
+                  className="flex w-28 flex-col gap-1.5"
                 >
-                  <Icon name="close" size={14} />
-                </button>}
-              </div>
-            ))}
+                  <div className="group relative aspect-square overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 focus-within:ring-2 focus-within:ring-zinc-800">
+                    <ProductImage src={image.url} alt={image.name} className="h-full w-full object-cover" />
+                    {editing && !missingPrimary && (
+                      <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/50 text-xs font-semibold text-white opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
+                        교체
+                      </span>
+                    )}
+                    {!missingPrimary && (editing ? (
+                      <input
+                        type="file"
+                        accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                        aria-label={`${image.name} 교체`}
+                        disabled={submitting}
+                        onChange={event => {
+                          handleImages(event.target.files, index);
+                          event.target.value = "";
+                        }}
+                      />
+                    ) : (
+                      <button
+                        type="button"
+                        className="absolute inset-0"
+                        aria-label={`${image.name} 대표 이미지로 지정`}
+                        disabled={submitting || index === 0}
+                        onClick={() =>
+                          setImages([
+                            { ...image, imageRole: "DEFAULT" },
+                            ...images.filter(item => item !== image),
+                          ])
+                        }
+                      />
+                    ))}
+                    <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-xs text-white">
+                      {missingPrimary ? `상세 ${index + 1}` : index === 0 ? "대표" : `상세 ${index}`}
+                    </span>
+                    {showRoleSelect && currentRole === "MOUNTED_PREVIEW" && (
+                      <span className="pointer-events-none absolute left-1 top-1 rounded bg-zinc-950/85 px-1.5 py-0.5 text-[10px] font-medium text-white">
+                        장착 예시
+                      </span>
+                    )}
+                    {!missingPrimary && (!editing || index > 0) && <button
+                      disabled={submitting}
+                      aria-label={`이미지 ${image.name} 삭제`}
+                      className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-md bg-zinc-950/75 text-white backdrop-blur transition hover:bg-red-600"
+                      type="button"
+                      onClick={() => removeImage(index)}
+                    >
+                      <Icon name="close" size={14} />
+                    </button>}
+                  </div>
+                  {showRoleSelect && (
+                    <select
+                      aria-label={`${detailLabel} 이미지 용도`}
+                      disabled={submitting}
+                      value={currentRole}
+                      onChange={event =>
+                        updateImageRole(index, event.target.value as AdminProductImageRole)
+                      }
+                      className="w-full rounded border border-zinc-300 bg-white px-1.5 py-1 text-[11px] font-medium text-zinc-800 focus:border-zinc-900 focus:outline-none disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {DETAIL_IMAGE_ROLE_OPTIONS.map(option => (
+                        <option key={option.value} value={option.value}>
+                          {option.label}
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </FormSection>
@@ -558,6 +614,10 @@ function ProductForm({
       return;
     }
 
+    const detailPhotos = images.slice(1).filter(image => Boolean(image.file));
+    const detailImageFiles = detailPhotos.map(image => image.file!);
+    const detailImageRoles = detailPhotos.map(image => image.imageRole ?? "DEFAULT");
+
     const input: AdminProductInput = {
       categoryId: subcategoryId,
       name,
@@ -572,12 +632,13 @@ function ProductForm({
       switchPin: spec.switchPin ? Number(spec.switchPin) : null,
       switchType: spec.switchType,
       keycapMaterial: spec.keycapMaterial,
+      ...(detailImageFiles.length > 0 ? { detailImageRoles } : {}),
     };
 
     setError("");
     setSubmitting(true);
     try {
-      const productId = await createAdminProduct(input, images[0]?.file, images.slice(1).flatMap(image => image.file ?? []));
+      const productId = await createAdminProduct(input, images[0]?.file, detailImageFiles);
       onComplete(`상품이 정상적으로 등록되었습니다. 상품 번호: ${productId}`);
       form.reset();
       setPrice("");
@@ -901,10 +962,13 @@ function EditProductForm({
   // PR #92부터 관리자 목록 응답에 상세 사진도 포함됩니다.
   const primaryOnly = !Array.isArray(product.detailImages);
   const [images, setImages] = useState<ProductPhoto[]>(() => {
-    const primary = product.thumbnailUrl ? [{ url: product.thumbnailUrl, name: "대표 이미지" }] : [];
+    const primary: ProductPhoto[] = product.thumbnailUrl ? [{ url: product.thumbnailUrl, name: "대표 이미지" }] : [];
     const details = Array.isArray(product.detailImages) ? [...product.detailImages] : [];
     return [...primary, ...details.sort((a, b) => a.displayOrder - b.displayOrder).map(photo => ({
-      url: photo.imageUrl, imageId: photo.imageId, name: `상세 이미지 ${photo.displayOrder}`,
+      url: photo.imageUrl,
+      imageId: photo.imageId,
+      name: `상세 이미지 ${photo.displayOrder}`,
+      imageRole: photo.imageRole ?? "DEFAULT",
     }))];
   });
   const [submitting, setSubmitting] = useState(false);
@@ -946,15 +1010,34 @@ function EditProductForm({
       setError("대표 이미지를 포함해 1~10장을 선택해 주세요.");
       return;
     }
+    const missingPrimary = images[0].imageId !== undefined;
     const deleteDetailImageIds = primaryOnly ? undefined : product.detailImages
       ?.map(photo => photo.imageId)
       .filter(id => !images.some(photo => photo.imageId === id));
-    if (images[0].imageId !== undefined && (deleteDetailImageIds?.length || images.some(photo => photo.file))) {
+    if (missingPrimary && (deleteDetailImageIds?.length || images.some(photo => photo.file))) {
       setError("상세 사진을 변경하려면 대표 이미지를 먼저 추가해 주세요.");
       return;
     }
+
+    const activeDetailPhotos = primaryOnly ? [] : (missingPrimary ? images : images.slice(1));
+    const detailImageRoles: Record<number, AdminProductImageRole> = {};
+    for (const photo of activeDetailPhotos) {
+      if (photo.imageId === undefined) continue;
+      const originalRole =
+        product.detailImages?.find(orig => orig.imageId === photo.imageId)?.imageRole ?? "DEFAULT";
+      const nextRole = photo.imageRole ?? "DEFAULT";
+      if (nextRole !== originalRole) {
+        detailImageRoles[photo.imageId] = nextRole;
+      }
+    }
+    const newDetailPhotos = activeDetailPhotos.filter(photo => Boolean(photo.file));
+    const newDetailFiles = newDetailPhotos.map(photo => photo.file!);
+    const newDetailImageRoles = newDetailPhotos.map(photo => photo.imageRole ?? "DEFAULT");
+
     const input: AdminProductUpdateInput = {
       ...(deleteDetailImageIds?.length ? { deleteDetailImageIds } : {}),
+      ...(Object.keys(detailImageRoles).length > 0 ? { detailImageRoles } : {}),
+      ...(newDetailImageRoles.length > 0 ? { newDetailImageRoles } : {}),
       ...(categoryChanged ? { categoryId: subcategoryId } : {}),
       name: name.trim(),
       basePrice,
@@ -978,8 +1061,8 @@ function EditProductForm({
       const updated = await updateAdminProduct(
         String(product.productId),
         input,
-        images[0].file,
-        images.slice(1).flatMap(photo => photo.file ?? []),
+        missingPrimary ? undefined : images[0].file,
+        newDetailFiles,
       );
       onComplete(updated);
     } catch (requestError) {
@@ -1678,6 +1761,34 @@ function ProductDetailDialog({
             src={product.thumbnailUrl}
             alt={product.name}
           />
+        )}
+        {product.detailImages && product.detailImages.length > 0 && (
+          <div className="mb-5">
+            <p className="mb-2 text-xs font-medium text-zinc-600">
+              상세 이미지 ({product.detailImages.length}장)
+            </p>
+            <div className="flex flex-wrap gap-2.5">
+              {[...product.detailImages]
+                .sort((a, b) => a.displayOrder - b.displayOrder || a.imageId - b.imageId)
+                .map((img, idx) => (
+                  <div
+                    key={img.imageId}
+                    className="relative h-20 w-20 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50"
+                  >
+                    <ProductImage
+                      className="h-full w-full object-cover"
+                      src={img.imageUrl}
+                      alt={`${product.name} 상세 이미지 ${idx + 1}`}
+                    />
+                    {img.imageRole === "MOUNTED_PREVIEW" && (
+                      <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-zinc-950/85 px-1 py-0.5 text-[10px] font-medium text-white">
+                        장착 예시
+                      </span>
+                    )}
+                  </div>
+                ))}
+            </div>
+          </div>
         )}
         <dl className="grid gap-x-8 sm:grid-cols-2">
           {rows.map(([label, value]) => (

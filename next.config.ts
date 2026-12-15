@@ -13,6 +13,28 @@ if (publicOrigin) {
   }
 }
 
+const apiOrigin = (() => {
+  const raw = process.env.NEXT_PUBLIC_API_BASE_URL
+  if (!raw) {
+    return process.env.NODE_ENV !== 'production' ? 'http://localhost:8080' : null
+  }
+  try {
+    return new URL(raw).origin
+  } catch {
+    return null
+  }
+})()
+
+// Always retain the production API origin in CSP even if build/runtime env omits NEXT_PUBLIC_API_BASE_URL.
+const connectSources = Array.from(
+  new Set([
+    "'self'",
+    'https://api.monokeys.xyz',
+    ...(apiOrigin ? [apiOrigin] : []),
+    'https://*.tosspayments.com',
+  ]),
+).join(' ')
+
 const securityHeaders = [
   {
     key: 'X-Frame-Options',
@@ -38,12 +60,12 @@ const securityHeaders = [
     key: 'Content-Security-Policy-Report-Only',
     value: [
       "default-src 'self'",
-      "script-src 'self'",
+      "script-src 'self' https://js.tosspayments.com https://t1.kakaocdn.net",
       "style-src 'self' 'unsafe-inline'",
-      "img-src 'self' data: blob: https://images.unsplash.com",
+      "img-src 'self' data: blob: https://monokeys-uploads-2026.s3.ap-northeast-2.amazonaws.com https://images.unsplash.com",
       "font-src 'self' data:",
-      "connect-src 'self'",
-      "frame-src 'self' https://*.tosspayments.com https://toss.im https://*.toss.im",
+      `connect-src ${connectSources}`,
+      "frame-src 'self' https://*.tosspayments.com https://toss.im https://*.toss.im https://postcode.map.kakao.com",
       "object-src 'none'",
       "base-uri 'self'",
       "frame-ancestors 'self'",

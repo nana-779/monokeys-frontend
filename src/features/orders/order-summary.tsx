@@ -32,6 +32,7 @@ export function OrderItems({
 }) {
   if (!items?.length) return <p className="text-sm text-neutral-600">상품 정보 없음</p>
 
+  const img_classname = "size-20 shrink-0 rounded-sm"
   return (
     <ul className="space-y-3">
       {items.map((item) => (
@@ -42,10 +43,10 @@ export function OrderItems({
                 parts={item.parts}
                 fallbackUrl={item.thumbnailUrl}
                 alt={item.productName}
-                className="size-16 shrink-0 rounded-sm border border-zinc-200"
+                className={`${img_classname} border border-zinc-200`}
               />
             ) : (
-              <ProductImage src={item.thumbnailUrl} alt={item.productName} className="size-16 shrink-0 rounded-sm object-cover" />
+              <ProductImage src={item.thumbnailUrl} alt={item.productName} className={`${img_classname} object-cover`} />
             )}
             <div className="min-w-0 break-words">
               <p className="text-sm font-semibold">{item.productName}</p>

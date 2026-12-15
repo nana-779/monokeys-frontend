@@ -6,6 +6,15 @@ type ApiResponse<T> = {
   data: T | null;
 };
 
+export type AdminProductImageRole = "DEFAULT" | "MOUNTED_PREVIEW";
+
+export type AdminProductImageItem = {
+  imageId: number;
+  imageUrl: string;
+  displayOrder: number;
+  imageRole?: AdminProductImageRole;
+};
+
 export type AdminProductInput = {
   categoryId: string;
   name: string;
@@ -20,9 +29,14 @@ export type AdminProductInput = {
   switchPin: number | null;
   switchType: string | null;
   keycapMaterial: string | null;
+  detailImageRoles?: AdminProductImageRole[];
 };
 
-export type AdminProductRecord = Omit<AdminProductInput, "thumbnailUrl"> & {
+export type AdminProductRecord = Omit<
+  AdminProductInput,
+  "thumbnailUrl" | "detailImageRoles"
+> & {
+  detailImages?: AdminProductImageItem[] | null;
   productId: number;
   categoryName: string;
   parentCategoryId: string;
@@ -60,9 +74,12 @@ export async function getAdminProduct(
 
 export type AdminProductUpdateInput = Omit<
   AdminProductInput,
-  "thumbnailUrl" | "categoryId" | "isWireless"
+  "thumbnailUrl" | "categoryId" | "isWireless" | "detailImageRoles"
 > & {
   active: boolean;
+  deleteDetailImageIds?: number[];
+  detailImageRoles?: Record<number, AdminProductImageRole>;
+  newDetailImageRoles?: AdminProductImageRole[];
   categoryId?: string;
   isWireless?: boolean;
 };
@@ -106,6 +123,7 @@ export async function updateAdminProduct(
   productId: string,
   input: AdminProductUpdateInput,
   image?: File,
+  detailImages: File[] = [],
 ): Promise<AdminProductRecord> {
   const body = new FormData();
   body.append(
@@ -113,6 +131,7 @@ export async function updateAdminProduct(
     new Blob([JSON.stringify(input)], { type: "application/json" }),
   );
   if (image) body.append("image", image);
+  for (const file of detailImages) body.append("detailImages", file);
   const response = await csrfFetch(
     `${API_BASE_URL}/api/admin/products/${encodeURIComponent(productId)}`,
     { method: "PATCH", body, credentials: "include" },

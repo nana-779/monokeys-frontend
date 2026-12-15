@@ -11,7 +11,7 @@ export type ProductCartContextValue = {
   handleRemoveProduct: (id: number) => Promise<void>;
   handleAddCart: (newProduct: ProductType) => Promise<boolean>;
   handleClearCart: () => Promise<void>;
-  refreshCart: () => Promise<void>;
+  refreshCart: (silent?: boolean) => Promise<void>;
   refreshCartIfStale: () => Promise<void>;
   setProducts: Dispatch<SetStateAction<ProductType[]>>;
 };

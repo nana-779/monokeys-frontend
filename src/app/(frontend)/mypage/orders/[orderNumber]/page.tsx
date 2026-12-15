@@ -14,6 +14,7 @@ import type { OrderItemReviewStatus, OrderReviewStatus, ReviewItem } from '@/fea
 import { useAuthChecking, useWithdrawalSession } from '@/features/user/withdrawal-session'
 import { apiRequest, ApiRequestError } from '@/lib/api-client'
 import { formatPrice } from '@/lib/store-shared'
+import { REQUIRE_LOGIN_EVENT, type RequireLoginDetail } from '@/features/auth/login-prompt'
 
 type Detail = { status: 'loading' | 'login' | 'missing' | 'error' } | { status: 'ready'; order: MyOrderDetail }
 type RefundCheckState = { status: 'verified'; refundStatus: string | null } | { status: 'failed' }
@@ -35,15 +36,41 @@ export default function OrderDetailPage() {
       ) : authChecking ? (
         <OrderDetailSkeleton />
       ) : <LoginLink />}
-      <Link href="/mypage/orders" className="mt-6 inline-block rounded-md border border-neutral-300 px-4 py-2 text-sm">
-        주문 내역으로 돌아가기
-      </Link>
+      <div className="mt-3 flex flex-wrap items-center gap-3">
+        <Link
+          href={session ? "/mypage/orders" : "/"}
+          className="inline-flex items-center justify-center rounded-md border border-neutral-300 bg-white px-4 py-2 text-sm font-medium text-neutral-900 transition hover:bg-neutral-50"
+        >
+          {session ? "주문 화면" : "메인 화면"}으로 돌아가기
+        </Link>
+      </div>
     </section>
   )
 }
 
 function LoginLink() {
-  return <Link href="/?login=1" className="text-sm underline">로그인 후 주문 확인하기</Link>
+  function handleOpenLogin() {
+    window.dispatchEvent(
+      new CustomEvent<RequireLoginDetail>(REQUIRE_LOGIN_EVENT, {
+        detail: { message: '주문 상세 내역을 확인하려면 로그인이 필요합니다.' },
+      }),
+    )
+  }
+
+  return (
+    <div className="space-y-5">
+      <p className="text-sm text-neutral-600">
+        주문 상세 내역을 보려면 <strong className="font-semibold text-neutral-900">로그인</strong>이 필요합니다.
+      </p>
+      <button
+        type="button"
+        onClick={handleOpenLogin}
+        className="inline-flex items-center justify-center rounded-md bg-neutral-900 px-4 py-2 text-sm font-semibold text-white transition hover:bg-neutral-800"
+      >
+        로그인하기
+      </button>
+    </div>
+  )
 }
 
 const BLOCKING_REFUND_STATUSES = new Set(['PENDING_APPROVAL', 'REQUESTED', 'AWAITING_RETURN', 'COMPLETED'])
@@ -384,10 +411,12 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
               )}
             </div>
             {reviewActionError && <p role="alert" className="text-xs text-red-700">{reviewActionError}</p>}
-            <OrderItems
-              items={order.items}
-              renderItemAction={order.orderStatus === 'CONFIRMED' ? renderItemReviewAction : undefined}
-            />
+            <div className="max-h-[322px] overflow-y-auto pr-1">
+              <OrderItems
+                items={order.items}
+                renderItemAction={order.orderStatus === 'CONFIRMED' ? renderItemReviewAction : undefined}
+              />
+            </div>
           </div>
           {editorTarget && (
             <ReviewEditorModal

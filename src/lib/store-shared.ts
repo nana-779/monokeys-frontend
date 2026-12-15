@@ -1,7 +1,10 @@
+export type StoreMediaRole = 'DEFAULT' | 'MOUNTED_PREVIEW'
+
 export type StoreMedia = {
   id: string | number
   url?: string | null
   alt?: string | null
+  imageRole?: StoreMediaRole | string | null
   width?: number | null
   height?: number | null
 }

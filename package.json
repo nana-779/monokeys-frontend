@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "packageManager": "pnpm@11.29.1",
   "scripts": {
     "dev": "cross-env NODE_OPTIONS=--no-deprecation next dev --port 3000 --hostname 0.0.0.0",
     "local": "node scripts/local-dev.mjs",

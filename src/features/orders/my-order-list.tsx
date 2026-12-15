@@ -2,9 +2,9 @@
 
 import Link from 'next/link'
 import { useEffect, useState } from 'react'
-import { ApiRequestError } from '@/lib/api-client'
+import { apiRequest, ApiRequestError } from '@/lib/api-client'
 import { formatPrice } from '@/lib/store-shared'
-import { RefundWorkflow } from '@/features/payments/refund-workflow'
+import { RefundWorkflow, type Workflow } from '@/features/payments/refund-workflow'
 import { getMyOrderReviewSummaries } from '@/features/reviews/api'
 import type { OrderReviewSummary } from '@/features/reviews/types'
 import { readMyOrders, type MyOrder } from './my-orders-api'
@@ -29,22 +29,95 @@ type OrderListState =
   | { status: 'ready'; orders: MyOrder[]; reviewSummaries: OrderReviewSummary[] }
 
 function OrderItemsSummaryCell({
+  orderNumber,
   items,
   alignedWithOrderNumber,
 }: {
+  orderNumber: string
   items: MyOrder['items']
   alignedWithOrderNumber?: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
+  const [workflow, setWorkflow] = useState<Workflow | null | undefined>(undefined)
+
+  useEffect(() => {
+    if (!expanded || workflow !== undefined) return
+    const controller = new AbortController()
+    const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)])
+    const path = '/api/payments/orders/' + encodeURIComponent(orderNumber) + '/refund/request'
+
+    void apiRequest<{ data?: Workflow | null }>(path, { signal })
+      .then((res) => {
+        if (!controller.signal.aborted) setWorkflow(res.data ?? null)
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setWorkflow(null)
+      })
+
+    return () => controller.abort()
+  }, [expanded, orderNumber, workflow])
 
   if (!items.length) return null
 
   const extraCount = items.length - 1
   const displayedItems = expanded || extraCount === 0 ? items : [items[0]]
 
+  const useOptions = Boolean(workflow?.availableType && Array.isArray(workflow.options))
+  const remainingByItemId = useOptions
+    ? new Map(workflow!.options!.map((opt) => [opt.orderItemId, opt.quantity]))
+    : null
+  const refundedByItemId = new Map<number, number>()
+  if (!useOptions && workflow) {
+    const sources = workflow.activeRequests?.length
+      ? workflow.activeRequests
+      : workflow.status && !['REJECTED', 'WITHDRAWN'].includes(workflow.status)
+        ? [{ type: workflow.type, status: workflow.status, selected: workflow.selected }]
+        : []
+    for (const req of sources) {
+      for (const sel of req.selected ?? []) {
+        refundedByItemId.set(sel.orderItemId, (refundedByItemId.get(sel.orderItemId) ?? 0) + sel.quantity)
+      }
+    }
+  }
+
+  function renderItemRefundMeta(item: MyOrder['items'][number]) {
+    if (!expanded || !workflow) return null
+    const remainingQty = remainingByItemId
+      ? (remainingByItemId.get(item.orderItemId) ?? 0)
+      : Math.max(0, item.quantity - (refundedByItemId.get(item.orderItemId) ?? 0))
+    const refundedQty = Math.max(0, item.quantity - remainingQty)
+    if (refundedQty === 0) return null
+
+    const activeMatch = workflow.activeRequests?.find((req) =>
+      req.selected?.some((sel) => sel.orderItemId === item.orderItemId),
+    )
+    const kind =
+      activeMatch?.type ??
+      (workflow.selected?.some((sel) => sel.orderItemId === item.orderItemId)
+        ? (workflow.type ?? 'CANCELLATION')
+        : 'CANCELLATION')
+    const kindLabel = kind === 'RETURN' ? '반품' : '취소'
+    const statusLabel = workflow.status === 'COMPLETED' ? '완료' : '내역'
+
+    return (
+      <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
+        <span className="rounded bg-red-50 px-2 py-0.5 font-medium text-red-700">
+          {kindLabel} {statusLabel} {refundedQty}개
+        </span>
+        <span className="rounded bg-neutral-100 px-2 py-0.5 font-medium text-neutral-700">
+          실제 구매 {remainingQty}개
+        </span>
+      </div>
+    )
+  }
+
   return (
     <div className="space-y-1.5">
-      <OrderItems items={displayedItems} alignedWithOrderNumber={alignedWithOrderNumber} />
+      <OrderItems
+        items={displayedItems}
+        alignedWithOrderNumber={alignedWithOrderNumber}
+        renderItemMeta={expanded ? renderItemRefundMeta : undefined}
+      />
       {extraCount > 0 && (
         <div className={alignedWithOrderNumber ? 'flex flex-wrap items-center gap-2 sm:pl-[6rem]' : 'flex flex-wrap items-center gap-2'}>
           {!expanded && (
@@ -156,7 +229,7 @@ export function MyOrderList() {
                   </h2>
                   <div className="grid grid-cols-2 items-center gap-x-3 gap-y-3 sm:grid-cols-[1fr_1fr_6rem_7rem] lg:grid-cols-[minmax(0,1fr)_6rem_5rem_6rem_7rem]">
                     <div className="col-span-full min-w-0 lg:col-span-1">
-                      <OrderItemsSummaryCell items={order.items} alignedWithOrderNumber />
+                      <OrderItemsSummaryCell orderNumber={order.orderNumber} items={order.items} alignedWithOrderNumber />
                     </div>
                     <div className="text-center text-xs text-neutral-600">
                       <p>총 결제금액</p>

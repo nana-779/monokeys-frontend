@@ -440,7 +440,8 @@ export function MyOrderList() {
                 order.deliveryStatus ?? '',
               )
               const canShowRefundWorkflow =
-                order.paymentStatus === 'PAID' || order.paymentStatus === 'CANCELLED'
+                order.orderStatus !== 'CANCELLED' &&
+                (order.paymentStatus === 'PAID' || order.paymentStatus === 'CANCELLED')
 
               return (
                 <li key={order.orderNumber} className="space-y-3 px-2 py-4">

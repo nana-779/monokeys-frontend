@@ -768,7 +768,7 @@ function ItemRefundBadge({ summary }: { summary: ItemRefundSummary | null }) {
   if (!summary) return null
 
   const kindLabel = summary.kind === 'RETURN' ? '반품' : '취소'
-  const statusLabel = summary.isCompleted ? '완료' : '내역'
+  const statusLabel = summary.isCompleted ? '완료' : '진행중'
 
   return (
     <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">

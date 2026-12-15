@@ -230,33 +230,47 @@ class ReviewSummaryPresenter {
  */
 function OrderItemsSummaryCell({
   orderNumber,
+  orderStatus,
+  sharedWorkflow,
+  hasSharedWorkflowSource,
   items,
   alignedWithOrderNumber,
 }: {
   orderNumber: string
+  orderStatus: MyOrder['orderStatus']
+  sharedWorkflow?: Workflow | null
+  hasSharedWorkflowSource?: boolean
   items: MyOrder['items']
   alignedWithOrderNumber?: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
-  const [workflow, setWorkflow] = useState<Workflow | null | undefined>(undefined)
+  const [fetchedWorkflow, setFetchedWorkflow] = useState<Workflow | null | undefined>(undefined)
+  const workflow = hasSharedWorkflowSource ? sharedWorkflow : fetchedWorkflow
 
-  // 다건 주문일 때만 환불 워크플로우 상태를 조회해 잔여 수량 기준 대표 상품/배지를 구성합니다.
+  // 다건 주문이면서 별도 RefundWorkflow가 없는 확정 주문만 환불 상태를 직접 조회합니다. (FAILED 및 중복 호출 제외)
   useEffect(() => {
-    if (items.length <= 1 || workflow !== undefined) return
+    if (
+      items.length <= 1 ||
+      orderStatus === 'FAILED' ||
+      hasSharedWorkflowSource ||
+      fetchedWorkflow !== undefined
+    ) {
+      return
+    }
     const controller = new AbortController()
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)])
     const path = '/api/payments/orders/' + encodeURIComponent(orderNumber) + '/refund/request'
 
     void apiRequest<{ data?: Workflow | null }>(path, { signal })
       .then((res) => {
-        if (!controller.signal.aborted) setWorkflow(res.data ?? null)
+        if (!controller.signal.aborted) setFetchedWorkflow(res.data ?? null)
       })
       .catch(() => {
-        if (!controller.signal.aborted) setWorkflow(null)
+        if (!controller.signal.aborted) setFetchedWorkflow(null)
       })
 
     return () => controller.abort()
-  }, [expanded, orderNumber, workflow, items.length])
+  }, [orderNumber, orderStatus, hasSharedWorkflowSource, fetchedWorkflow, items.length])
 
   if (!items.length) return null
 
@@ -317,6 +331,7 @@ function OrderItemsSummaryCell({
 /** 마이페이지 내 주문 목록 전체를 조회·필터링하고 각 주문 행을 렌더링합니다. */
 export function MyOrderList() {
   const [state, setState] = useState<OrderListState>({ status: 'loading' })
+  const [workflowsByOrder, setWorkflowsByOrder] = useState<Record<string, Workflow | null>>({})
   const [attempt, setAttempt] = useState(0)
   const [months, setMonths] = useState(3)
 
@@ -436,6 +451,9 @@ export function MyOrderList() {
                     <div className="col-span-full min-w-0 lg:col-span-1">
                       <OrderItemsSummaryCell
                         orderNumber={order.orderNumber}
+                        orderStatus={order.orderStatus}
+                        sharedWorkflow={workflowsByOrder[order.orderNumber]}
+                        hasSharedWorkflowSource={order.orderStatus !== 'CONFIRMED' && canShowRefundWorkflow}
                         items={order.items}
                         alignedWithOrderNumber
                       />
@@ -470,6 +488,11 @@ export function MyOrderList() {
                           orderNumber={order.orderNumber}
                           shipping={isShippingOrDelivered}
                           compact
+                          onWorkflowLoaded={(wf) =>
+                            setWorkflowsByOrder((prev) =>
+                              prev[order.orderNumber] === wf ? prev : { ...prev, [order.orderNumber]: wf },
+                            )
+                          }
                         />
                       ) : (
                         '—'

@@ -81,7 +81,28 @@ export function ProfileForm({ session }: { session: WithdrawalSession }) {
     )
   }
   if (!values || !saved) {
-    return <div className={cardClass}><p role="status" className="text-sm text-zinc-600">회원 정보를 불러오고 있어요.</p></div>
+    return (
+      <div aria-busy="true" className={cardClass}>
+        <div>
+          <h2 className="text-xl font-medium">회원정보</h2>
+          <p role="status" className="sr-only">회원 정보를 불러오고 있어요.</p>
+        </div>
+        <div>
+          <span className="block text-sm font-medium text-zinc-800">이메일</span>
+          <div className="mt-2 h-12 w-full animate-pulse rounded-md bg-zinc-100" />
+          <span className="mt-1 block text-xs text-zinc-500">로그인에 사용하는 이메일은 변경할 수 없습니다.</span>
+        </div>
+        <div>
+          <span className="block text-sm font-medium text-zinc-800">이름</span>
+          <div className="mt-2 h-12 w-full animate-pulse rounded-md bg-zinc-100" />
+        </div>
+        <div>
+          <span className="block text-sm font-medium text-zinc-800">연락처</span>
+          <div className="mt-2 h-12 w-full animate-pulse rounded-md bg-zinc-100" />
+        </div>
+        <div className="h-12 w-full animate-pulse rounded-md bg-zinc-200" />
+      </div>
+    )
   }
 
   const changed = (Object.keys(values) as Array<keyof ProfileValues>).some((key) => values[key] !== saved[key])

@@ -187,6 +187,7 @@ function StandardProductDetailView({ product }: ProductDetailViewProps) {
                   alt={currentImage.alt || product.name}
                   className={`object-cover transition-all duration-300 group-hover:scale-[1.02] ${isSoldOut ? "opacity-60" : ""
                     }`}
+                  fetchPriority="high"
                   fill
                   priority
                   sizes="(max-width: 1024px) 92vw, 50vw"

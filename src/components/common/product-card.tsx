@@ -7,9 +7,11 @@ import { formatPrice, isProductSoldOut, mediaFrom, type StoreProduct } from '@/l
 export function ProductCard({
   product,
   priority = false,
+  fetchPriority,
 }: {
   product: StoreProduct
   priority?: boolean
+  fetchPriority?: 'high' | 'low' | 'auto'
 }) {
   const image = mediaFrom(product.images[0])
   const isSoldOut = isProductSoldOut(product)
@@ -28,6 +30,7 @@ export function ProductCard({
           <Image
             alt={image.alt || product.name}
             className="object-cover transition duration-700 group-hover/image:scale-[1.035] group-active/image:scale-[0.995]"
+            fetchPriority={fetchPriority}
             fill
             priority={priority}
             sizes="(max-width: 640px) 92vw, (max-width: 1024px) 46vw, 20vw"

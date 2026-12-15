@@ -76,6 +76,9 @@ export function isOptimizableImageSrc(
 
   try {
     const parsed = new URL(src)
+    if (parsed.pathname.toLowerCase().endsWith('.svg')) {
+      return false
+    }
     if (parsed.protocol === 'https:') {
       if (
         parsed.hostname === 'monokeys-uploads-2026.s3.ap-northeast-2.amazonaws.com' &&

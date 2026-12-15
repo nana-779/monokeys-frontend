@@ -47,5 +47,16 @@ test('미등록 도메인, data URL, 쿼리 포함 S3 경로는 unoptimized 폴�
   )
   assert.equal(isOptimizableImageSrc('//cdn.example.com/photo.jpg', 'production'), false)
   assert.equal(isOptimizableImageSrc('/icon.svg', 'production'), false)
+  assert.equal(
+    isOptimizableImageSrc(
+      'https://monokeys-uploads-2026.s3.ap-northeast-2.amazonaws.com/uploads/products/logo.svg',
+      'production',
+    ),
+    false,
+  )
+  assert.equal(
+    isOptimizableImageSrc('https://images.unsplash.com/vector.SVG?auto=format', 'production'),
+    false,
+  )
   assert.equal(isOptimizableImageSrc('', 'production'), false)
 })

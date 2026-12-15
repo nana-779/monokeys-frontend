@@ -408,7 +408,7 @@ export function ProductGrid({
           {products.map((product, idx) => (
             <ProductCard
               key={product.id}
-              fetchPriority={idx === 0 ? 'high' : undefined}
+              fetchPriority={idx === 0 ? 'high' : 'auto'}
               priority={idx < 4}
               product={product}
             />

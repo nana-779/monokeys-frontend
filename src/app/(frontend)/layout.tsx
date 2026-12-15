@@ -11,7 +11,6 @@ import { ProductCartProvider } from '@/features/cart/components/Provider'
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
 
-const s3ImageOrigin = 'https://monokeys-uploads-2026.s3.ap-northeast-2.amazonaws.com'
 const apiOrigin = (() => {
   const raw =
     process.env.NEXT_PUBLIC_API_BASE_URL ||
@@ -60,8 +59,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html data-scroll-behavior="smooth" lang={language}>
       <head>
-        <link rel="dns-prefetch" href={s3ImageOrigin} />
-        <link rel="preconnect" href={s3ImageOrigin} />
         {apiOrigin && (
           <>
             <link rel="dns-prefetch" href={apiOrigin} />

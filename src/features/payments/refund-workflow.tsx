@@ -34,7 +34,17 @@ export type Workflow = {
   amount: number
 }
 
-export function RefundWorkflow({ orderNumber, compact = false, shipping = false }: { orderNumber: string; compact?: boolean; shipping?: boolean }) {
+export function RefundWorkflow({
+  orderNumber,
+  compact = false,
+  shipping = false,
+  onWorkflowLoaded,
+}: {
+  orderNumber: string
+  compact?: boolean
+  shipping?: boolean
+  onWorkflowLoaded?: (workflow: Workflow | null) => void
+}) {
   const router = useRouter()
   const [submittedType, setSubmittedType] = useState<Workflow['availableType']>(null)
   const [row, setRow] = useState<Workflow | null>(null)
@@ -74,6 +84,7 @@ export function RefundWorkflow({ orderNumber, compact = false, shipping = false 
     apiRequest<{data: Workflow}>(path, { signal: controller.signal }).then(({data}) => {
       if (!controller.signal.aborted) {
         setRow(data)
+        onWorkflowLoaded?.(data)
         // 새 목록을 받으면 이전 선택 수량과 입력 중인 값을 함께 비우기
         setQuantities({})
         setEditingQty(null)
@@ -99,6 +110,7 @@ export function RefundWorkflow({ orderNumber, compact = false, shipping = false 
       }
       setRefresh((n) => n + 1)
       setRow(null)
+      onWorkflowLoaded?.(null)
     } catch (e) {
       setError(e instanceof Error ? e.message : '처리에 실패했습니다.')
     } finally {

@@ -41,7 +41,7 @@ function OrderItemsSummaryCell({
   const [workflow, setWorkflow] = useState<Workflow | null | undefined>(undefined)
 
   useEffect(() => {
-    if (!expanded || workflow !== undefined) return
+    if (items.length <= 1 || workflow !== undefined) return
     const controller = new AbortController()
     const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(10_000)])
     const path = '/api/payments/orders/' + encodeURIComponent(orderNumber) + '/refund/request'
@@ -60,8 +60,6 @@ function OrderItemsSummaryCell({
   if (!items.length) return null
 
   const extraCount = items.length - 1
-  const displayedItems = expanded || extraCount === 0 ? items : [items[0]]
-
   const useOptions = Boolean(workflow?.availableType && Array.isArray(workflow.options))
   const remainingByItemId = useOptions
     ? new Map(workflow!.options!.map((opt) => [opt.orderItemId, opt.quantity]))
@@ -80,24 +78,49 @@ function OrderItemsSummaryCell({
     }
   }
 
-  function renderItemRefundMeta(item: MyOrder['items'][number]) {
-    if (!expanded || !workflow) return null
-    const remainingQty = remainingByItemId
+  function getRemainingQty(item: MyOrder['items'][number]) {
+    if (!workflow) return item.quantity
+    return remainingByItemId
       ? (remainingByItemId.get(item.orderItemId) ?? 0)
       : Math.max(0, item.quantity - (refundedByItemId.get(item.orderItemId) ?? 0))
+  }
+
+  function getItemRefundKind(itemId: number): 'CANCELLATION' | 'RETURN' {
+    const activeMatch = workflow?.activeRequests?.find((req) =>
+      req.selected?.some((sel) => sel.orderItemId === itemId),
+    )
+    if (activeMatch?.type) return activeMatch.type
+    if (workflow?.selected?.some((sel) => sel.orderItemId === itemId)) {
+      return workflow.type ?? 'CANCELLATION'
+    }
+    return 'CANCELLATION'
+  }
+
+  function getSortPriority(item: MyOrder['items'][number]) {
+    const refundedQty = Math.max(0, item.quantity - getRemainingQty(item))
+    if (refundedQty === 0) return 0
+    return getItemRefundKind(item.orderItemId) === 'RETURN' ? 2 : 1
+  }
+
+  const primaryItem = items.find((item) => getRemainingQty(item) > 0) ?? items[0]
+  const sortedItems = workflow
+    ? [...items].sort((a, b) => getSortPriority(a) - getSortPriority(b))
+    : items
+  const displayedItems = expanded || extraCount === 0 ? sortedItems : [primaryItem]
+
+  function renderItemRefundMeta(item: MyOrder['items'][number]) {
+    if (!expanded || !workflow) return null
+    const remainingQty = getRemainingQty(item)
     const refundedQty = Math.max(0, item.quantity - remainingQty)
     if (refundedQty === 0) return null
 
-    const activeMatch = workflow.activeRequests?.find((req) =>
-      req.selected?.some((sel) => sel.orderItemId === item.orderItemId),
-    )
-    const kind =
-      activeMatch?.type ??
-      (workflow.selected?.some((sel) => sel.orderItemId === item.orderItemId)
-        ? (workflow.type ?? 'CANCELLATION')
-        : 'CANCELLATION')
+    const kind = getItemRefundKind(item.orderItemId)
     const kindLabel = kind === 'RETURN' ? '반품' : '취소'
-    const statusLabel = workflow.status === 'COMPLETED' ? '완료' : '내역'
+    const isActiveForItem =
+      workflow.activeRequests?.some((req) =>
+        req.selected?.some((sel) => sel.orderItemId === item.orderItemId),
+      ) ?? false
+    const statusLabel = isActiveForItem ? '진행중' : '완료'
 
     return (
       <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">

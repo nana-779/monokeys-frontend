@@ -23,6 +23,7 @@ export type AdminProductInput = {
 };
 
 export type AdminProductRecord = Omit<AdminProductInput, "thumbnailUrl"> & {
+  detailImages?: { imageId: number; imageUrl: string; displayOrder: number }[] | null;
   productId: number;
   categoryName: string;
   parentCategoryId: string;
@@ -63,6 +64,7 @@ export type AdminProductUpdateInput = Omit<
   "thumbnailUrl" | "categoryId" | "isWireless"
 > & {
   active: boolean;
+  deleteDetailImageIds?: number[];
   categoryId?: string;
   isWireless?: boolean;
 };
@@ -106,6 +108,7 @@ export async function updateAdminProduct(
   productId: string,
   input: AdminProductUpdateInput,
   image?: File,
+  detailImages: File[] = [],
 ): Promise<AdminProductRecord> {
   const body = new FormData();
   body.append(
@@ -113,6 +116,7 @@ export async function updateAdminProduct(
     new Blob([JSON.stringify(input)], { type: "application/json" }),
   );
   if (image) body.append("image", image);
+  for (const file of detailImages) body.append("detailImages", file);
   const response = await csrfFetch(
     `${API_BASE_URL}/api/admin/products/${encodeURIComponent(productId)}`,
     { method: "PATCH", body, credentials: "include" },

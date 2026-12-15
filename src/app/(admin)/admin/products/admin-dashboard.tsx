@@ -260,36 +260,16 @@ function SubcategorySelect({
   );
 }
 
-function ProductForm({
-  categories,
-  mode,
-  initialProduct,
-  onCancel,
-  onComplete,
-}: {
-  categories: Category[];
-  mode: "register" | "edit";
-  initialProduct?: AdminProductRecord;
-  onCancel: () => void;
-  onComplete: (message: string) => void;
+type ProductPhoto = { name: string; url: string; file?: File; imageId?: number };
+
+function ProductImages({ editing = false, primaryOnly = false, images, setImages, submitting, setError }: {
+  editing?: boolean;
+  primaryOnly?: boolean;
+  images: ProductPhoto[];
+  setImages: React.Dispatch<React.SetStateAction<ProductPhoto[]>>;
+  submitting: boolean;
+  setError: (message: string) => void;
 }) {
-  const [images, setImages] = useState<
-    { name: string; url: string; file: File }[]
-  >([]);
-  const [price, setPrice] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("");
-  const [subcategoryId, setSubcategoryId] = useState("");
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
-  const [spec, setSpec] = useState({
-    layout: null as string | null,
-    housingMaterial: null as string | null,
-    supportPins: null as string | null,
-    isWireless: null as boolean | null,
-    switchPin: null as string | null,
-    switchType: null as string | null,
-    keycapMaterial: null as string | null,
-  });
   const inputRef = useRef<HTMLInputElement>(null);
 
   const previewUrls = useRef(new Set<string>());
@@ -302,6 +282,7 @@ function ProductForm({
   }, []);
 
   const imageError = (file: File) => {
+    if (!file.size) return "빈 이미지 파일은 등록할 수 없습니다.";
     if (
       !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
       !/\.(jpe?g|png|webp)$/i.test(file.name)
@@ -314,10 +295,19 @@ function ProductForm({
     return "";
   };
 
-  const handleImages = (files: FileList | null) => {
+  const missingPrimary = editing && images[0]?.imageId !== undefined;
+
+  const handleImages = (files: FileList | null, replaceIndex?: number) => {
     const selected = Array.from(files ?? []);
     if (!selected.length || submitting) return;
-    if (images.length + selected.length > 10) {
+    if (primaryOnly) {
+      if (selected.length > 1) {
+        setError("현재 서버에서는 대표 이미지 1장만 교체할 수 있습니다.");
+        return;
+      }
+      if (images.length) replaceIndex = 0;
+    }
+    if (replaceIndex === undefined && images.length + selected.length > 10) {
       setError("대표 이미지를 포함해 최대 10장까지 등록할 수 있습니다.");
       return;
     }
@@ -333,20 +323,208 @@ function ProductForm({
       previewUrls.current.add(url);
       return { file, name: file.name, url };
     });
-    setImages(current => [...current, ...previews]);
+    if (replaceIndex === undefined) {
+      // 기존 상세 사진은 그대로 두고 처음 추가한 한 장만 대표로 보냅니다.
+      setImages(missingPrimary ? [previews[0], ...images, ...previews.slice(1)] : [...images, ...previews]);
+    } else {
+      const old = images[replaceIndex];
+      if (previewUrls.current.delete(old.url)) URL.revokeObjectURL(old.url);
+      const remaining = images.filter((_, index) => index !== replaceIndex);
+      // 수정 API는 기존 상세 사진 뒤에 새 파일을 첨부 순서대로 저장합니다.
+      setImages(replaceIndex === 0 ? [...previews, ...remaining] : [...remaining, ...previews]);
+    }
     setError("");
   };
 
   const removeImage = (index: number) => {
     const url = images[index].url;
-    URL.revokeObjectURL(url);
-    previewUrls.current.delete(url);
-    setImages(current => current.filter(image => image.url !== url));
+    if (previewUrls.current.delete(url)) URL.revokeObjectURL(url);
+    setImages(current => current.filter((_, i) => i !== index));
   };
 
+  return (
+      <FormSection
+        number="04"
+        title="상품 이미지"
+        description={missingPrimary
+          ? "대표 이미지가 없습니다. 상품 정보만 저장하거나, 대표 사진을 먼저 추가한 뒤 상세 사진을 편집하세요."
+          : primaryOnly
+          ? "현재 서버에서는 대표 이미지만 교체할 수 있습니다. 상세 사진 편집은 백엔드 업데이트 후 사용할 수 있습니다."
+          : editing
+          ? "사진을 클릭해 교체하거나 ×를 눌러 상세 사진을 삭제하세요. 새 상세 사진은 맨 뒤에 추가됩니다."
+          : "첫 번째 사진이 대표 이미지입니다. 다른 사진을 선택하면 맨 앞으로 이동합니다."}
+      >
+        <input
+          ref={inputRef}
+          className="hidden"
+          type="file"
+          accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+          multiple={!primaryOnly}
+          disabled={submitting}
+          onChange={(event) => {
+            handleImages(event.target.files);
+            event.target.value = "";
+          }}
+        />
+        <button
+          className="group flex min-h-40 w-full flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 px-6 text-center transition hover:border-zinc-600 hover:bg-zinc-100/40"
+          type="button"
+          onClick={() => inputRef.current?.click()}
+          onDragOver={(event) => event.preventDefault()}
+          onDrop={(event) => {
+            event.preventDefault();
+            handleImages(event.dataTransfer.files);
+          }}
+        >
+          <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-500 shadow-sm group-hover:text-zinc-900">
+            <Icon name="upload" size={19} />
+          </span>
+          <span className="text-sm font-semibold text-zinc-700">
+            {primaryOnly || missingPrimary ? "대표 이미지 선택" : editing && images.length ? "상세 이미지 추가" : "클릭하여 업로드"}{" "}
+            <span className="font-normal text-zinc-600">
+              또는 이미지를 여기로 끌어오세요
+            </span>
+          </span>
+          <span className="mt-1.5 text-xs text-zinc-600">
+            JPG, PNG, WEBP · 장당 최대 5MB · 대표 1장 필수{!primaryOnly && ` · 상세 최대 9장 (${images.length}/10)`}
+          </span>
+        </button>
+        {images.length > 0 && (
+          <div className="mt-4 flex flex-wrap gap-3">
+            {images.map((image, index) => (
+              <div
+                key={image.imageId ?? image.url}
+                className="group relative size-24 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50 focus-within:ring-2 focus-within:ring-zinc-800"
+              >
+                <ProductImage src={image.url} alt={image.name} className="h-full w-full object-cover" />
+                {editing && !missingPrimary && (
+                  <span className="pointer-events-none absolute inset-0 grid place-items-center bg-black/50 text-xs font-semibold text-white opacity-0 transition group-hover:opacity-100 group-focus-within:opacity-100">
+                    교체
+                  </span>
+                )}
+                {!missingPrimary && (editing ? (
+                  <input
+                    type="file"
+                    accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                    className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    aria-label={`${image.name} 교체`}
+                    disabled={submitting}
+                    onChange={event => {
+                      handleImages(event.target.files, index);
+                      event.target.value = "";
+                    }}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    className="absolute inset-0"
+                    aria-label={`${image.name} 대표 이미지로 지정`}
+                    disabled={submitting || index === 0}
+                    onClick={() => setImages([image, ...images.filter(item => item !== image)])}
+                  />
+                ))}
+                <span className="pointer-events-none absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-xs text-white">
+                  {missingPrimary ? `상세 ${index + 1}` : index === 0 ? "대표" : `상세 ${index}`}
+                </span>
+                {!missingPrimary && (!editing || index > 0) && <button
+                  disabled={submitting}
+                  aria-label={`이미지 ${image.name} 삭제`}
+                  className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-md bg-zinc-950/75 text-white backdrop-blur transition hover:bg-red-600"
+                  type="button"
+                  onClick={() => removeImage(index)}
+                >
+                  <Icon name="close" size={14} />
+                </button>}
+              </div>
+            ))}
+          </div>
+        )}
+      </FormSection>
+  );
+}
+
+function PriceAndStock({ price, setPrice, stock, setStock }: {
+  price: string;
+  setPrice: (value: string) => void;
+  stock: string;
+  setStock: (value: string) => void;
+}) {
   const formatNumber = (value: string) =>
     value.replace(/[^\d]/g, "").replace(/\B(?=(\d{3})+(?!\d))/g, ",");
 
+  return (
+      <FormSection
+        number="03"
+        title="가격 및 재고"
+        description="판매 가격과 재고 수량을 입력해 주세요."
+      >
+        <div className="grid gap-5 md:grid-cols-2">
+          <Field label="판매 가격" required>
+            <div className="relative">
+              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-medium text-zinc-500">
+                ₩
+              </span>
+              <input
+                className={`${inputClass} pl-8`}
+                inputMode="numeric"
+                name="basePrice"
+                placeholder="0"
+                required
+                value={price}
+                onChange={(event) => setPrice(formatNumber(event.target.value))}
+              />
+            </div>
+          </Field>
+          <Field
+            label="재고 수량"
+            required
+            hint="0 이상의 정수만 입력할 수 있습니다."
+          >
+            <input
+              className={inputClass}
+              min="0"
+              name="stockQuantity"
+              placeholder="0"
+              value={stock}
+              onChange={event => setStock(event.target.value)}
+              required
+              type="number"
+            />
+          </Field>
+        </div>
+      </FormSection>
+  );
+}
+
+function ProductForm({
+  categories,
+  mode,
+  initialProduct,
+  onCancel,
+  onComplete,
+}: {
+  categories: Category[];
+  mode: "register" | "edit";
+  initialProduct?: AdminProductRecord;
+  onCancel: () => void;
+  onComplete: (message: string) => void;
+}) {
+  const [images, setImages] = useState<ProductPhoto[]>([]);
+  const [price, setPrice] = useState("");
+  const [stock, setStock] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("");
+  const [subcategoryId, setSubcategoryId] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
+  const [spec, setSpec] = useState({
+    layout: null as string | null,
+    housingMaterial: null as string | null,
+    supportPins: null as string | null,
+    isWireless: null as boolean | null,
+    switchPin: null as string | null,
+    switchType: null as string | null,
+    keycapMaterial: null as string | null,
+  });
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (mode === "edit") {
@@ -399,10 +577,11 @@ function ProductForm({
     setError("");
     setSubmitting(true);
     try {
-      const productId = await createAdminProduct(input, images[0]?.file, images.slice(1).map(image => image.file));
+      const productId = await createAdminProduct(input, images[0]?.file, images.slice(1).flatMap(image => image.file ?? []));
       onComplete(`상품이 정상적으로 등록되었습니다. 상품 번호: ${productId}`);
       form.reset();
       setPrice("");
+      setStock("");
       setSelectedCategory("");
       setSubcategoryId("");
       setSpec({
@@ -414,8 +593,7 @@ function ProductForm({
         switchType: null,
         keycapMaterial: null,
       });
-      previewUrls.current.forEach(url => URL.revokeObjectURL(url));
-      previewUrls.current.clear();
+      images.forEach(image => URL.revokeObjectURL(image.url));
       setImages([]);
     } catch (requestError) {
       setError(
@@ -658,133 +836,9 @@ function ProductForm({
         )}
       </FormSection>
 
-      <FormSection
-        number="03"
-        title="가격 및 재고"
-        description="판매 가격과 재고 수량을 입력해 주세요."
-      >
-        <div className="grid gap-5 md:grid-cols-2">
-          <Field label="판매 가격" required>
-            <div className="relative">
-              <span className="absolute left-3.5 top-1/2 -translate-y-1/2 text-sm font-medium text-zinc-500">
-                ₩
-              </span>
-              <input
-                className={`${inputClass} pl-8`}
-                inputMode="numeric"
-                name="basePrice"
-                placeholder="0"
-                required
-                value={price}
-                onChange={(event) => setPrice(formatNumber(event.target.value))}
-              />
-            </div>
-          </Field>
-          <Field
-            label="재고 수량"
-            required
-            hint="0 이상의 정수만 입력할 수 있습니다."
-          >
-            <input
-              className={inputClass}
-              min="0"
-              name="stockQuantity"
-              placeholder="0"
-              defaultValue={initialProduct?.stockQuantity ?? ""}
-              required
-              type="number"
-            />
-          </Field>
-        </div>
-      </FormSection>
+      <PriceAndStock price={price} setPrice={setPrice} stock={stock} setStock={setStock} />
 
-      <FormSection
-        number="04"
-        title="상품 이미지"
-        description="대표 이미지 파일을 선택하면 서버에 업로드되어 상품 썸네일로 저장됩니다."
-      >
-        {mode === "edit" &&
-          initialProduct?.thumbnailUrl &&
-          images.length === 0 && (
-            <div className="mb-4">
-              <p className="mb-2 text-sm font-medium text-zinc-600">
-                현재 대표 이미지
-              </p>
-              <img
-                className="h-28 w-28 rounded-lg border border-zinc-200 object-cover"
-                decoding="async"
-                loading="lazy"
-                src={initialProduct.thumbnailUrl}
-                alt={initialProduct.name}
-              />
-            </div>
-          )}
-        <input
-          ref={inputRef}
-          className="hidden"
-          type="file"
-          accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-          multiple
-          disabled={submitting}
-          onChange={(event) => {
-            handleImages(event.target.files);
-            event.target.value = "";
-          }}
-        />
-        <button
-          className="group flex min-h-40 w-full flex-col items-center justify-center rounded-xl border border-dashed border-zinc-300 bg-zinc-50/70 px-6 text-center transition hover:border-zinc-600 hover:bg-zinc-100/40"
-          type="button"
-          onClick={() => inputRef.current?.click()}
-          onDragOver={(event) => event.preventDefault()}
-          onDrop={(event) => {
-            event.preventDefault();
-            handleImages(event.dataTransfer.files);
-          }}
-        >
-          <span className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg border border-zinc-200 bg-white text-zinc-500 shadow-sm group-hover:text-zinc-900">
-            <Icon name="upload" size={19} />
-          </span>
-          <span className="text-sm font-semibold text-zinc-700">
-            클릭하여 업로드{" "}
-            <span className="font-normal text-zinc-600">
-              또는 이미지를 여기로 끌어오세요
-            </span>
-          </span>
-          <span className="mt-1.5 text-xs text-zinc-600">
-            JPG, PNG, WEBP · 장당 최대 5MB · 총 1~10장 · 첫 사진이 대표 이미지입니다
-          </span>
-        </button>
-        {images.length > 0 && (
-          <div className="mt-4 flex flex-wrap gap-3">
-            {images.map((image, index) => (
-              <div
-                key={image.url}
-                className="group relative size-24 overflow-hidden rounded-lg border border-zinc-200 bg-zinc-50"
-              >
-                <img
-                  className="h-full w-full object-cover"
-                  decoding="async"
-                  loading="lazy"
-                  src={image.url}
-                  alt={image.name}
-                />
-                <span className="absolute bottom-1 left-1 rounded bg-black/70 px-1.5 py-0.5 text-xs text-white">
-                  {index === 0 ? "대표" : `상세 ${index}`}
-                </span>
-                <button
-                  disabled={submitting}
-                  aria-label={`이미지 ${image.name} 삭제`}
-                  className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-md bg-zinc-950/75 text-white opacity-0 backdrop-blur transition hover:bg-red-600 group-hover:opacity-100"
-                  type="button"
-                  onClick={() => removeImage(index)}
-                >
-                  <Icon name="close" size={14} />
-                </button>
-              </div>
-            ))}
-          </div>
-        )}
-      </FormSection>
+      <ProductImages images={images} setImages={setImages} submitting={submitting} setError={setError} />
 
       <div className="flex items-center justify-end gap-3 border-t border-zinc-200 pt-6">
         {error && (
@@ -830,7 +884,7 @@ function EditProductForm({
   onComplete: (product: AdminProductRecord) => void;
 }) {
   const [name, setName] = useState(product.name);
-  const [price, setPrice] = useState(String(product.basePrice));
+  const [price, setPrice] = useState(product.basePrice.toLocaleString("ko-KR"));
   const [stock, setStock] = useState(String(product.stockQuantity));
   const [active, setActive] = useState(product.active);
   const [isWirelessEdited, setIsWirelessEdited] = useState(false);
@@ -844,20 +898,17 @@ function EditProductForm({
     switchType: product.switchType ?? "",
     keycapMaterial: product.keycapMaterial ?? "",
   });
-  const [image, setImage] = useState<File>();
-  const [imagePreview, setImagePreview] = useState<string | null>(
-    product.thumbnailUrl,
-  );
+  // PR #92부터 관리자 목록 응답에 상세 사진도 포함됩니다.
+  const primaryOnly = !Array.isArray(product.detailImages);
+  const [images, setImages] = useState<ProductPhoto[]>(() => {
+    const primary = product.thumbnailUrl ? [{ url: product.thumbnailUrl, name: "대표 이미지" }] : [];
+    const details = Array.isArray(product.detailImages) ? [...product.detailImages] : [];
+    return [...primary, ...details.sort((a, b) => a.displayOrder - b.displayOrder).map(photo => ({
+      url: photo.imageUrl, imageId: photo.imageId, name: `상세 이미지 ${photo.displayOrder}`,
+    }))];
+  });
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(
-    () => () => {
-      if (imagePreview?.startsWith("blob:")) URL.revokeObjectURL(imagePreview);
-    },
-    [imagePreview],
-  );
 
   const [categoryValue, setCategoryValue] = useState(product.parentCategoryId);
   const originalSubcategoryId =
@@ -865,25 +916,6 @@ function EditProductForm({
   const [subcategoryId, setSubcategoryId] = useState(originalSubcategoryId);
   const parentChanged = categoryValue !== product.parentCategoryId;
   const categoryChanged = parentChanged || subcategoryId !== originalSubcategoryId;
-
-  const selectImage = (file?: File) => {
-    if (!file) return;
-    const validType = ["image/jpeg", "image/png", "image/webp"].includes(
-      file.type,
-    );
-    const validExtension = /\.(jpe?g|png|webp)$/i.test(file.name);
-    if (!validType || !validExtension) {
-      setError("JPG, JPEG, PNG, WEBP 이미지 파일만 선택할 수 있습니다.");
-      return;
-    }
-    if (file.size > 5 * 1024 * 1024) {
-      setError("이미지 용량은 5MB 이하만 업로드할 수 있습니다.");
-      return;
-    }
-    setError("");
-    setImage(file);
-    setImagePreview(URL.createObjectURL(file));
-  };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -910,7 +942,19 @@ function EditProductForm({
       return;
     }
 
+    if (images.length < 1 || images.length > 10) {
+      setError("대표 이미지를 포함해 1~10장을 선택해 주세요.");
+      return;
+    }
+    const deleteDetailImageIds = primaryOnly ? undefined : product.detailImages
+      ?.map(photo => photo.imageId)
+      .filter(id => !images.some(photo => photo.imageId === id));
+    if (images[0].imageId !== undefined && (deleteDetailImageIds?.length || images.some(photo => photo.file))) {
+      setError("상세 사진을 변경하려면 대표 이미지를 먼저 추가해 주세요.");
+      return;
+    }
     const input: AdminProductUpdateInput = {
+      ...(deleteDetailImageIds?.length ? { deleteDetailImageIds } : {}),
       ...(categoryChanged ? { categoryId: subcategoryId } : {}),
       name: name.trim(),
       basePrice,
@@ -934,7 +978,8 @@ function EditProductForm({
       const updated = await updateAdminProduct(
         String(product.productId),
         input,
-        image,
+        images[0].file,
+        images.slice(1).flatMap(photo => photo.file ?? []),
       );
       onComplete(updated);
     } catch (requestError) {
@@ -1005,20 +1050,6 @@ function EditProductForm({
               required={parentChanged || Boolean(originalSubcategoryId)}
             />
           </Field>
-          <Field
-            label="재고 수량"
-            required
-            hint="0 이상의 정수만 입력할 수 있습니다."
-          >
-            <input
-              className={inputClass}
-              type="number"
-              min="0"
-              value={stock}
-              onChange={(event) => setStock(event.target.value)}
-              required
-            />
-          </Field>
           <div className="md:col-span-2">
             <Field label="상품 설명" hint="300자 이내로 입력해주세요">
               <textarea
@@ -1035,7 +1066,7 @@ function EditProductForm({
       <FormSection
         number="02"
         title="부품 상세 정보"
-        description="현재 카테고리에 연결된 스펙을 수정합니다. 백엔드 PATCH는 빈 스펙값을 기존 값 유지로 처리합니다."
+        description="변경할 사양을 입력해 주세요. 비워 둔 항목은 기존 값이 유지됩니다."
       >
         <div className="grid gap-5 md:grid-cols-2">
           {(categoryValue === "housing" || categoryValue === "pcb") && (
@@ -1173,59 +1204,13 @@ function EditProductForm({
         </div>
       </FormSection>
 
-      <FormSection
-        number="03"
-        title="가격 및 대표 이미지"
-        description="새 이미지를 선택하면 기존 썸네일을 교체합니다. 선택하지 않으면 기존 이미지가 유지됩니다."
-      >
-        <div className="grid gap-5 md:grid-cols-2">
-          <Field label="판매 가격" required>
-            <input
-              className={inputClass}
-              inputMode="numeric"
-              value={price}
-              onChange={(event) =>
-                setPrice(event.target.value.replace(/[^\d]/g, ""))
-              }
-              required
-            />
-          </Field>
-          <Field label="상품 이미지" hint="JPG, PNG, WEBP · 최대 5MB">
-            <input
-              ref={inputRef}
-              className={inputClass}
-              type="file"
-              accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
-              onChange={(event) => selectImage(event.target.files?.[0])}
-            />
-            {imagePreview && (
-              <div className="relative mt-3 h-36 w-36 overflow-hidden rounded-lg bg-zinc-100">
-                <ProductImage
-                  src={imagePreview}
-                  alt={product.name}
-                  className="h-full w-full object-cover"
-                />
-              </div>
-            )}
-            {image && (
-              <button
-                type="button"
-                className="mt-2 text-xs text-zinc-500 underline"
-                onClick={() => {
-                  setImage(undefined);
-                  setImagePreview(product.thumbnailUrl);
-                  if (inputRef.current) inputRef.current.value = "";
-                }}
-              >
-                새 이미지 선택 취소
-              </button>
-            )}
-          </Field>
-        </div>
-      </FormSection>
+      <PriceAndStock price={price} setPrice={setPrice} stock={stock} setStock={setStock} />
+
+      <ProductImages editing primaryOnly={primaryOnly} images={images} setImages={setImages}
+        submitting={submitting} setError={setError} />
 
       <FormSection
-        number="04"
+        number="05"
         title="판매 상태"
         description="판매 중지 상태로 변경해도 관리자 상품 목록에서 계속 확인할 수 있습니다."
       >

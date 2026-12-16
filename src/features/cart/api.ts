@@ -60,7 +60,7 @@ export async function getCartApi(): Promise<ProductType[]> {
       return []
     }
     console.error('장바구니 조회 실패:', error)
-    throw error
+    return []
   }
 }
 

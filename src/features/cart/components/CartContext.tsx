@@ -6,7 +6,6 @@ import type { ProductType } from "../interface/Product";
 export type ProductCartContextValue = {
   products: ProductType[];
   cartLoading: boolean;
-  cartError: string | null;
   setCartLoading: Dispatch<SetStateAction<boolean>>;
   handleUpdateCount: (id: number, newQuantity: number) => Promise<void>;
   handleRemoveProduct: (id: number) => Promise<void>;
@@ -22,7 +21,6 @@ const noopAsync = async () => {};
 export const ProductCartContext = createContext<ProductCartContextValue>({
   products: [],
   cartLoading: true,
-  cartError: null,
   setCartLoading: () => {},
   handleUpdateCount: noopAsync,
   handleRemoveProduct: noopAsync,

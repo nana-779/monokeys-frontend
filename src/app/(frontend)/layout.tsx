@@ -7,7 +7,6 @@ import './styles.css'
 import { StoreShell } from '@/components/store-shell'
 import { CartProvider } from '@/features/cart/cart-provider'
 import { Inter } from 'next/font/google'
-import { StoreFooter } from '@/components/store-footer'
 import { ProductCartProvider } from '@/features/cart/components/Provider'
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' })
@@ -80,7 +79,6 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <ProductCartProvider>
             <CartProvider>
               <StoreShell>{children}</StoreShell>
-              <StoreFooter />
             </CartProvider>
           </ProductCartProvider>
         </div>

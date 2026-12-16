@@ -36,7 +36,7 @@ function parseCustomDesignDetails(raw?: string): ParsedCustomDesign | null {
 }
 
 export function Cart({ open, onClose }: CartProps) {
-  const { products, cartLoading, cartError, refreshCart, refreshCartIfStale } = useContext(ProductCartContext);
+  const { products, cartLoading, refreshCartIfStale } = useContext(ProductCartContext);
   const { items, selectedItems, isItemSelected, toggleItemSelected, selectAllItems, removeSelectedItems } = useCart();
 
   // 장바구니 서랍이 열릴 때 마지막 동기화 후 일정 시간이 지난 경우에만 백엔드 상태를 재확인합니다.
@@ -100,9 +100,7 @@ export function Cart({ open, onClose }: CartProps) {
           }`}
         >
           <div id="Cart-Header">
-            <h2 id="Cart-Header-Name">
-              장바구니 {cartLoading || (cartError && products.length === 0) ? "" : `(${totalQuantity})`}
-            </h2>
+            <h2 id="Cart-Header-Name">장바구니 {cartLoading ? "" : `(${totalQuantity})`}</h2>
             <button id="Cart-Close-Button" type="button" aria-label="장바구니 닫기" onClick={onClose}>
               <svg id="Cart-Close-Icon" aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg">
                 <path d="M5 5L10 10M10 10L15 15M10 10L15 5M10 10L15 5M10 10L5 15" strokeWidth="1.25" strokeLinecap="round" stroke="#09090B" />
@@ -113,8 +111,6 @@ export function Cart({ open, onClose }: CartProps) {
           <div id="Cart-Body" className="w-full overflow-y-auto overscroll-contain overflow-x-hidden py-3" style={{ padding: "12px 0" }}>
             {cartLoading ? (
               <CartSkeletonList />
-            ) : cartError && products.length === 0 ? (
-              <CartErrorState message={cartError} onRetry={() => void refreshCart()} />
             ) : products.length === 0 ? (
               <NotThingItem
                 message="장바구니가 비어 있습니다."
@@ -122,21 +118,6 @@ export function Cart({ open, onClose }: CartProps) {
               />
             ) : (
               <>
-                {cartError ? (
-                  <div
-                    role="alert"
-                    className="mb-3 flex w-full items-center justify-between gap-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2.5 text-xs text-red-700"
-                  >
-                    <span>{cartError}</span>
-                    <button
-                      type="button"
-                      onClick={() => void refreshCart()}
-                      className="shrink-0 rounded-md border border-red-300 bg-white px-2.5 py-1 font-medium text-red-700 transition hover:bg-red-100"
-                    >
-                      다시 시도
-                    </button>
-                  </div>
-                ) : null}
                 <div className="mb-2.5 flex w-full items-center justify-between border-b border-zinc-200 pb-2.5">
                   <label className="inline-flex select-none items-center gap-2 text-xs font-medium text-zinc-700">
                     <input
@@ -262,27 +243,6 @@ function NotThingItem({ message, describe }: { message: string; describe: string
       </svg>
       <p id="Not-Thing-Item-Message">{message}</p>
       <p id="Not-Thing-Item-Describe">{describe}</p>
-    </div>
-  );
-}
-
-function CartErrorState({ message, onRetry }: { message: string; onRetry: () => void }) {
-  return (
-    <div id="Not-Thing-Item" role="alert">
-      <svg width="40" height="40" viewBox="0 0 40 40" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <circle cx="20" cy="20" r="15" stroke="#D4D4D8" strokeWidth="2.5" />
-        <path d="M20 13V21" stroke="#71717A" strokeWidth="2.5" strokeLinecap="round" />
-        <circle cx="20" cy="26.5" r="1.5" fill="#71717A" />
-      </svg>
-      <p id="Not-Thing-Item-Message">{message}</p>
-      <p id="Not-Thing-Item-Describe">네트워크 상태를 확인한 뒤 다시 시도해 주세요.</p>
-      <button
-        type="button"
-        onClick={onRetry}
-        className="order-3 mt-4 rounded-full bg-zinc-900 px-5 py-2 text-xs font-medium text-white transition hover:bg-zinc-700 active:scale-[0.98]"
-      >
-        다시 시도
-      </button>
     </div>
   );
 }

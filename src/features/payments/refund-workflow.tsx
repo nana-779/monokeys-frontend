@@ -21,6 +21,7 @@ type ReturnItem = { orderItemId: number; name: string; quantity: number; unitRef
 export type Workflow = {
   options?: ReturnItem[] | null
   activeRequests?: Array<Pick<Workflow, 'id' | 'type' | 'status' | 'selected'>>
+  completedRequests?: Array<Pick<Workflow, 'id' | 'type' | 'status' | 'selected'>>
   selected: ReturnItem[]
   id: number | null
   orderNumber: string
@@ -89,7 +90,7 @@ export function RefundWorkflow({
         setQuantities({})
         setEditingQty(null)
       }
-    }).catch((e) => { if (!controller.signal.aborted) setError(e.message) })
+    }).catch((e) => { if (!controller.signal.aborted) { setError(e.message); onWorkflowLoaded?.(null) } })
     return () => controller.abort()
   }, [path, refresh])
 
@@ -266,7 +267,7 @@ export function RefundWorkflow({
           <div className="space-y-5 border-t border-zinc-200 pt-5">
             <label className="block font-semibold">{cancellation ? '취소 사유' : '반품 사유'}
               <select name={cancellation ? undefined : 'returnReason'} disabled={cancellation} required
-                value={cancellation ? 'CHANGE_OF_MIND' : returnReason} onChange={e => setReturnReason(e.target.value)}
+                value={returnReason} onChange={e => setReturnReason(e.target.value)}
                 className="mt-2 block h-11 w-full rounded-md border border-zinc-200 bg-white px-3 text-sm font-normal">
                 <option value="" disabled>선택해 주세요</option>
                 {Object.entries(reasons).map(([key, name]) => <option key={key} value={key} disabled={!cancellation && key === 'CHANGE_OF_MIND' && includesAssembly}>{name}</option>)}

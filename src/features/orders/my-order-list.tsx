@@ -272,6 +272,18 @@ function OrderItemsSummaryCell({
 
   if (!items.length) return null
 
+  if (items.length > 1 && workflow === undefined && orderStatus !== 'FAILED') {
+    return (
+      <div className={alignedWithOrderNumber ? 'flex items-center gap-4 sm:pl-[6rem]' : 'flex items-center gap-4'}>
+        <div className="size-20 shrink-0 animate-pulse rounded bg-neutral-100" />
+        <div className="flex-1 space-y-2">
+          <div className="h-4 w-48 animate-pulse rounded bg-neutral-100" />
+          <div className="h-3.5 w-24 animate-pulse rounded bg-neutral-100" />
+        </div>
+      </div>
+    )
+  }
+
   const extraCount = items.length - 1
   const resolver = new OrderSummaryItemResolver(items, workflow)
   const displayedItems = resolver.getDisplayedItems(expanded, extraCount)

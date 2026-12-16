@@ -134,22 +134,32 @@ class OrderSummaryItemResolver {
     return Math.max(0, item.quantity - (this.refundedByItemId.get(item.orderItemId) ?? 0))
   }
 
-  /** 특정 품목에 연결된 환불 유형(취소/반품)을 반환합니다. */
+  /**
+   * 특정 품목에 연결된 환불 유형(취소/반품)을 반환합니다.
+   * 활성 요청 -> 완료된 요청 -> 최신 선택 항목 -> 주문 배송 맥락 순으로 판별합니다.
+   */
   getItemRefundKind(itemId: number): RefundKind {
-    const activeMatch = this.workflow?.activeRequests?.find((req) =>
-      req.selected?.some((sel) => sel.orderItemId === itemId),
-    )
-    if (activeMatch?.type) return activeMatch.type
+    const activeType = this.findMatchingRequestType(this.workflow?.activeRequests, itemId)
+    if (activeType) return activeType
 
-    const completedMatch = this.workflow?.completedRequests?.find((req) =>
-      req.selected?.some((sel) => sel.orderItemId === itemId),
-    )
-    if (completedMatch?.type) return completedMatch.type
+    const completedType = this.findMatchingRequestType(this.workflow?.completedRequests, itemId)
+    if (completedType) return completedType
 
     if (this.workflow?.selected?.some((sel) => sel.orderItemId === itemId)) {
       return this.workflow.type ?? 'CANCELLATION'
     }
     return this.defaultRefundKind
+  }
+
+  /** 요청 목록에서 특정 품목이 포함된 요청의 환불 유형을 찾습니다. */
+  private findMatchingRequestType(
+    requests: Workflow['activeRequests'] | Workflow['completedRequests'],
+    itemId: number,
+  ): RefundKind | null {
+    const matched = requests?.find((req) =>
+      req.selected?.some((sel) => sel.orderItemId === itemId),
+    )
+    return matched?.type ?? null
   }
 
   /** 정상 잔여 품목(0) -> 취소 품목(1) -> 반품 품목(2) 순으로 정렬 우선순위를 반환합니다. */

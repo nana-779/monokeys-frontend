@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { useEffect, useState } from 'react'
 import { apiRequest, ApiRequestError } from '@/lib/api-client'
 import { formatPrice } from '@/lib/store-shared'
+import { OrderRefundAnalyzer } from '@/features/orders/order-refund-analyzer'
 import { RefundWorkflow, type Workflow } from '@/features/payments/refund-workflow'
 import { getMyOrderReviewSummaries } from '@/features/reviews/api'
 import type { OrderReviewSummary } from '@/features/reviews/types'
@@ -74,122 +75,26 @@ class OrderDateRange {
  * 다건 주문 항목의 잔여 수량, 취소/반품 유형, 정렬 우선순위 및 펼침 메타 정보를 계산합니다.
  */
 class OrderSummaryItemResolver {
-  private readonly remainingByItemId: Map<number, number> | null
-  private readonly refundedByItemId = new Map<number, number>()
-
   constructor(
     private readonly items: MyOrder['items'],
-    private readonly workflow: Workflow | null | undefined,
-    private readonly isFullyRefunded = false,
-    private readonly defaultRefundKind: RefundKind = 'CANCELLATION',
-  ) {
-    const hasAvailableOptions = Boolean(workflow?.options && workflow.options.length > 0)
-    const isAllRemainingRequested =
-      Array.isArray(workflow?.options) &&
-      workflow.options.length === 0 &&
-      Boolean(workflow.activeRequests && workflow.activeRequests.length > 0)
+    private readonly analyzer: OrderRefundAnalyzer,
+  ) {}
 
-    if (hasAvailableOptions) {
-      this.remainingByItemId = new Map(
-        workflow!.options!.map((opt) => [opt.orderItemId, opt.quantity]),
-      )
-    } else if (isAllRemainingRequested) {
-      this.remainingByItemId = new Map()
-    } else {
-      this.remainingByItemId = null
-      this.indexRefundedQuantities()
-    }
-  }
-
-  /** 활성 또는 처리 중인 환불 요청에서 품목별 차감 수량을 집계합니다. */
-  private indexRefundedQuantities(): void {
-    if (!this.workflow) return
-
-    const sources = this.resolveRefundSources(this.workflow)
-    for (const request of sources) {
-      for (const selected of request.selected ?? []) {
-        const current = this.refundedByItemId.get(selected.orderItemId) ?? 0
-        this.refundedByItemId.set(selected.orderItemId, current + selected.quantity)
-      }
-    }
-  }
-
-  private resolveRefundSources(workflow: Workflow) {
-    const combined = [
-      ...(workflow.activeRequests ?? []),
-      ...(workflow.completedRequests ?? []),
-    ]
-    if (combined.length > 0) {
-      const seenIds = new Set<number | null>()
-      return combined.filter((req) => {
-        if (req.id != null && seenIds.has(req.id)) return false
-        seenIds.add(req.id)
-        return true
-      })
-    }
-    if (workflow.status && !EXCLUDED_REFUND_STATUSES.has(workflow.status)) {
-      return [{ type: workflow.type, status: workflow.status, selected: workflow.selected }]
-    }
-    return []
-  }
-
-  /** 특정 품목의 실제 남은 수량을 반환합니다. 워크플로우 미조회 시 원 주문 수량을 반환합니다. */
-  getRemainingQty(item: OrderItemEntry): number {
-    if (this.isFullyRefunded) return 0
-    if (!this.workflow) return item.quantity
-    if (this.remainingByItemId) {
-      return this.remainingByItemId.get(item.orderItemId) ?? 0
-    }
-    return Math.max(0, item.quantity - (this.refundedByItemId.get(item.orderItemId) ?? 0))
-  }
-
-  /**
-   * 특정 품목에 연결된 환불 유형(취소/반품)을 반환합니다.
-   * 활성 요청 -> 완료된 요청 -> 최신 선택 항목 -> 주문 배송 맥락 순으로 판별합니다.
-   */
-  getItemRefundKind(itemId: number): RefundKind {
-    const activeType = this.findMatchingRequestType(this.workflow?.activeRequests, itemId)
-    if (activeType) return activeType
-
-    const completedType = this.findMatchingRequestType(this.workflow?.completedRequests, itemId)
-    if (completedType) return completedType
-
-    if (this.workflow?.selected?.some((sel) => sel.orderItemId === itemId)) {
-      return this.workflow.type ?? 'CANCELLATION'
-    }
-    return this.defaultRefundKind
-  }
-
-  /** 요청 목록에서 특정 품목이 포함된 요청의 환불 유형을 찾습니다. */
-  private findMatchingRequestType(
-    requests: Workflow['activeRequests'] | Workflow['completedRequests'],
-    itemId: number,
-  ): RefundKind | null {
-    const matched = requests?.find((req) =>
-      req.selected?.some((sel) => sel.orderItemId === itemId),
-    )
-    return matched?.type ?? null
-  }
-
-  /** 정상 잔여 품목(0) -> 취소 품목(1) -> 반품 품목(2) 순으로 정렬 우선순위를 반환합니다. */
   private getSortPriority(item: OrderItemEntry): number {
-    const refundedQty = Math.max(0, item.quantity - this.getRemainingQty(item))
+    const refundedQty = Math.max(0, item.quantity - this.analyzer.getRemainingQty(item))
     if (refundedQty === 0) return 0
-    return this.getItemRefundKind(item.orderItemId) === 'RETURN' ? 2 : 1
+    return this.analyzer.getItemRefundKind(item.orderItemId) === 'RETURN' ? 2 : 1
   }
 
-  /** 접힌 상태에서 대표로 보여줄 상품(잔여 수량이 있는 첫 상품 우선)을 선택합니다. */
   get primaryItem(): OrderItemEntry {
-    return this.items.find((item) => this.getRemainingQty(item) > 0) ?? this.items[0]
+    return this.items.find((item) => this.analyzer.getRemainingQty(item) > 0) ?? this.items[0]
   }
 
-  /** 워크플로우 정보가 있으면 정렬된 목록을, 없으면 원본 순서를 반환합니다. */
   get sortedItems(): MyOrder['items'] {
-    if (!this.workflow) return this.items
+    if (!this.analyzer.hasWorkflowData) return this.items
     return [...this.items].sort((a, b) => this.getSortPriority(a) - this.getSortPriority(b))
   }
 
-  /** 펼침 상태에 따라 실제로 렌더링할 상품 목록을 반환합니다. */
   getDisplayedItems(expanded: boolean, extraCount: number): MyOrder['items'] {
     if (expanded || extraCount === 0) {
       return this.sortedItems
@@ -197,32 +102,19 @@ class OrderSummaryItemResolver {
     return [this.primaryItem]
   }
 
-  /** 펼쳐진 상태에서 취소/반품 이력이 있는 품목의 배지 정보를 생성합니다. */
   buildItemMetaInfo(item: OrderItemEntry): ItemRefundMetaInfo | null {
-    if (!this.workflow) return null
-
-    const remainingQty = this.getRemainingQty(item)
-    const refundedQty = Math.max(0, item.quantity - remainingQty)
-    if (refundedQty === 0) return null
-
-    const kind = this.getItemRefundKind(item.orderItemId)
-    const isActiveForItem =
-      this.workflow.activeRequests?.some((req) =>
-        req.selected?.some((sel) => sel.orderItemId === item.orderItemId),
-      ) ?? false
+    const summary = this.analyzer.summarizeItem(item)
+    if (!summary) return null
 
     return {
-      refundedQty,
-      remainingQty,
-      kindLabel: kind === 'RETURN' ? '반품' : '취소',
-      statusLabel: isActiveForItem ? '진행중' : '완료',
+      refundedQty: summary.refundedQty,
+      remainingQty: summary.remainingQty,
+      kindLabel: summary.kind === 'CANCELLATION' ? '취소' : '반품',
+      statusLabel: summary.isCompleted ? '완료' : '진행중',
     }
   }
 }
 
-/**
- * 구매 확정 주문의 리뷰 요약(작성 가능/완료/삭제/제외/차단) 표시 규칙을 캡슐화합니다.
- */
 class ReviewSummaryPresenter {
   constructor(private readonly summary?: OrderReviewSummary) {}
 
@@ -280,7 +172,7 @@ function OrderItemsSummaryCell({
   const [fetchedWorkflow, setFetchedWorkflow] = useState<Workflow | null | undefined>(undefined)
   const workflow = hasSharedWorkflowSource ? sharedWorkflow : fetchedWorkflow
 
-  // 다건 주문이면서 별도 RefundWorkflow가 없는 확정 주문만 환불 상태를 직접 조회합니다. (FAILED 및 중복 호출 제외)
+  // 다건 주문이면서 별도 RefundWorkflow가 없는 확정 주문만 상품 상태를 직접 조회합니다. (FAILED 및 중복 호출 제외)
   useEffect(() => {
     if (
       items.length <= 1 ||
@@ -347,16 +239,8 @@ function OrderItemsSummaryCell({
   }
 
   const extraCount = items.length - 1
-  const isReturnContext =
-    deliveryStatus === 'RETURNED' ||
-    (deliveryStatus === 'DELIVERED' &&
-      (workflow?.type === 'RETURN' || workflow?.activeRequests?.some((r) => r.type === 'RETURN')))
-  const resolver = new OrderSummaryItemResolver(
-    items,
-    workflow,
-    orderStatus === 'CANCELLED' || deliveryStatus === 'RETURNED',
-    isReturnContext ? 'RETURN' : 'CANCELLATION',
-  )
+  const analyzer = OrderRefundAnalyzer.fromOrder(orderStatus, deliveryStatus, workflow)
+  const resolver = new OrderSummaryItemResolver(items, analyzer)
   const displayedItems = resolver.getDisplayedItems(expanded, extraCount)
 
   function renderItemRefundMeta(item: OrderItemEntry) {

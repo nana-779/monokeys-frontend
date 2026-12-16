@@ -21,6 +21,11 @@ import { useAuthChecking, useWithdrawalSession } from '@/features/user/withdrawa
 import { apiRequest, ApiRequestError } from '@/lib/api-client'
 import { formatPrice } from '@/lib/store-shared'
 import { REQUIRE_LOGIN_EVENT, type RequireLoginDetail } from '@/features/auth/login-prompt'
+import {
+  OrderRefundAnalyzer,
+  type ItemRefundSummary,
+  type OrderQuantityTotals,
+} from '@/features/orders/order-refund-analyzer'
 import type { Workflow } from '@/features/payments/refund-workflow'
 
 // ============================================================================
@@ -42,18 +47,7 @@ type ReviewStatusState =
 type OrderItemEntry = MyOrder['items'][number]
 type RefundKind = 'CANCELLATION' | 'RETURN'
 
-interface ItemRefundSummary {
-  remainingQty: number
-  refundedQty: number
-  kind: RefundKind
-  isCompleted: boolean
-}
 
-interface OrderQuantityTotals {
-  purchasedQty: number
-  cancelledQty: number
-  returnedQty: number
-}
 
 // 진행 중인 환불 요청만 구매 확정을 막고, 완료(COMPLETED)된 부분 환불은 남은 수량 기준으로 판단합니다.
 const BLOCKING_REFUND_STATUSES = new Set([
@@ -69,162 +63,6 @@ const RECEIPT_CONFIRMABLE_DELIVERY_STATUSES = new Set(['SHIPPING', 'DELIVERED'])
 // Domain Models (비즈니스 규칙 및 상태 계산 캡슐화)
 // ============================================================================
 
-/**
- * 주문의 환불 워크플로우 데이터를 바탕으로 품목별 잔여 수량, 취소/반품 이력,
- * 주문 전체 수량 통계를 계산하는 도메인 모델입니다.
- */
-class OrderRefundAnalyzer {
-  private readonly workflow: Workflow | null
-  private readonly remainingQtyByItemId: Map<number, number> | null
-  private readonly refundedQtyByItemId = new Map<number, number>()
-
-  private readonly isFullyRefunded: boolean
-  private readonly defaultRefundKind: RefundKind
-
-  constructor(
-    workflow: Workflow | null,
-    isFullyRefunded = false,
-    defaultRefundKind: RefundKind = 'CANCELLATION',
-  ) {
-    this.workflow = workflow
-    this.isFullyRefunded = isFullyRefunded
-    this.defaultRefundKind = defaultRefundKind
-
-    const hasAvailableOptions = Boolean(workflow?.options && workflow.options.length > 0)
-    const isAllRemainingRequested =
-      Array.isArray(workflow?.options) &&
-      workflow.options.length === 0 &&
-      Boolean(workflow.activeRequests && workflow.activeRequests.length > 0)
-
-    if (hasAvailableOptions) {
-      this.remainingQtyByItemId = new Map(
-        workflow!.options!.map((opt) => [opt.orderItemId, opt.quantity]),
-      )
-    } else if (isAllRemainingRequested) {
-      this.remainingQtyByItemId = new Map()
-    } else {
-      this.remainingQtyByItemId = null
-      this.indexRefundedQuantities()
-    }
-  }
-
-  /** 활성화되었거나 처리 중인 환불 요청에서 품목별 차감 수량을 집계합니다. */
-  private indexRefundedQuantities(): void {
-    if (!this.workflow) return
-
-    const sources = this.resolveRefundSources(this.workflow)
-    for (const request of sources) {
-      for (const selected of request.selected ?? []) {
-        const current = this.refundedQtyByItemId.get(selected.orderItemId) ?? 0
-        this.refundedQtyByItemId.set(selected.orderItemId, current + selected.quantity)
-      }
-    }
-  }
-
-  private resolveRefundSources(workflow: Workflow) {
-    const combined = [
-      ...(workflow.activeRequests ?? []),
-      ...(workflow.completedRequests ?? []),
-    ]
-    if (combined.length > 0) {
-      const seenIds = new Set<number | null>()
-      return combined.filter((req) => {
-        if (req.id != null && seenIds.has(req.id)) return false
-        seenIds.add(req.id)
-        return true
-      })
-    }
-    if (workflow.status && !EXCLUDED_REFUND_STATUSES.has(workflow.status)) {
-      return [{ type: workflow.type, status: workflow.status, selected: workflow.selected }]
-    }
-    return []
-  }
-
-  /** 워크플로우 응답이 유효하여 수량 요약을 노출할 수 있는지 여부 */
-  get hasWorkflowData(): boolean {
-    return this.workflow !== null
-  }
-
-  /** 특정 주문 상품의 실제 잔여 구매 수량을 반환합니다. */
-  getRemainingQty(item: OrderItemEntry): number {
-    if (this.isFullyRefunded) return 0
-    if (this.remainingQtyByItemId) {
-      return this.remainingQtyByItemId.get(item.orderItemId) ?? 0
-    }
-    const refunded = this.refundedQtyByItemId.get(item.orderItemId) ?? 0
-    return Math.max(0, item.quantity - refunded)
-  }
-
-  /**
-   * 특정 주문 상품에 적용된 환불 유형(취소 또는 반품)을 판별합니다.
-   * 활성 요청 -> 완료된 요청 -> 최신 선택 항목 -> 주문 배송 맥락 순으로 판별합니다.
-   */
-  getItemRefundKind(itemId: number): RefundKind {
-    const activeType = this.findMatchingRequestType(this.workflow?.activeRequests, itemId)
-    if (activeType) return activeType
-
-    const completedType = this.findMatchingRequestType(this.workflow?.completedRequests, itemId)
-    if (completedType) return completedType
-
-    if (this.workflow?.selected?.some((sel) => sel.orderItemId === itemId)) {
-      return this.workflow.type ?? 'CANCELLATION'
-    }
-    return this.defaultRefundKind
-  }
-
-  /** 요청 목록에서 특정 품목이 포함된 요청의 환불 유형을 찾습니다. */
-  private findMatchingRequestType(
-    requests: Workflow['activeRequests'] | Workflow['completedRequests'],
-    itemId: number,
-  ): RefundKind | null {
-    const matched = requests?.find((req) =>
-      req.selected?.some((sel) => sel.orderItemId === itemId),
-    )
-    return matched?.type ?? null
-  }
-
-  /** 개별 품목의 환불 배지 표시에 필요한 요약 정보를 생성합니다. */
-  summarizeItem(item: OrderItemEntry): ItemRefundSummary | null {
-    if (!this.workflow) return null
-
-    const remainingQty = this.getRemainingQty(item)
-    const refundedQty = Math.max(0, item.quantity - remainingQty)
-    if (refundedQty === 0) return null
-
-    const isActiveForItem =
-      this.workflow.activeRequests?.some((req) =>
-        req.selected?.some((sel) => sel.orderItemId === item.orderItemId),
-      ) ?? false
-
-    return {
-      remainingQty,
-      refundedQty,
-      kind: this.getItemRefundKind(item.orderItemId),
-      isCompleted: !isActiveForItem,
-    }
-  }
-
-  /** 주문 전체의 실제 구매 수량, 취소 수량, 반품 수량 합계를 계산합니다. */
-  summarizeOrderTotals(items: MyOrder['items']): OrderQuantityTotals {
-    return items.reduce<OrderQuantityTotals>(
-      (acc, item) => {
-        const remaining = this.getRemainingQty(item)
-        const refunded = Math.max(0, item.quantity - remaining)
-
-        acc.purchasedQty += remaining
-        if (refunded > 0) {
-          if (this.getItemRefundKind(item.orderItemId) === 'CANCELLATION') {
-            acc.cancelledQty += refunded
-          } else {
-            acc.returnedQty += refunded
-          }
-        }
-        return acc
-      },
-      { purchasedQty: 0, cancelledQty: 0, returnedQty: 0 },
-    )
-  }
-}
 
 /**
  * 주문 상태, 배송 상태, 환불 검증 상태 및 남은 구매 수량을 조합해
@@ -559,14 +397,10 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
     case 'ready': {
       const { order } = detail
       const workflow = refundCheck.status === 'verified' ? refundCheck.workflow : null
-      const isReturnContext =
-        order.deliveryStatus === 'RETURNED' ||
-        (order.deliveryStatus === 'DELIVERED' &&
-          (workflow?.type === 'RETURN' || workflow?.activeRequests?.some((r) => r.type === 'RETURN')))
-      const refundAnalyzer = new OrderRefundAnalyzer(
+      const refundAnalyzer = OrderRefundAnalyzer.fromOrder(
+        order.orderStatus,
+        order.deliveryStatus,
         workflow,
-        order.orderStatus === 'CANCELLED' || order.deliveryStatus === 'RETURNED',
-        isReturnContext ? 'RETURN' : 'CANCELLATION',
       )
       const quantityTotals = refundAnalyzer.summarizeOrderTotals(order.items)
       const actionPolicy = new OrderActionPolicy(order, refundCheck, quantityTotals.purchasedQty)
@@ -771,7 +605,7 @@ function OrderActionControls({
         <div className="space-y-2">
           {policy.isRefundCheckFailed && (
             <div role="alert" className="space-y-1 text-sm text-red-700">
-              <p>환불 상태를 확인하지 못해 구매 확정을 진행할 수 없습니다.</p>
+              <p>상품 상태를 확인하지 못해 구매 확정을 진행할 수 없습니다.</p>
               <button
                 type="button"
                 className="text-neutral-900 underline"

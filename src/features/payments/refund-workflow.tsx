@@ -40,11 +40,15 @@ export function RefundWorkflow({
   compact = false,
   shipping = false,
   onWorkflowLoaded,
+  onWorkflowLoading,
+  onWorkflowError,
 }: {
   orderNumber: string
   compact?: boolean
   shipping?: boolean
   onWorkflowLoaded?: (workflow: Workflow | null) => void
+  onWorkflowLoading?: () => void
+  onWorkflowError?: () => void
 }) {
   const router = useRouter()
   const [submittedType, setSubmittedType] = useState<Workflow['availableType']>(null)
@@ -90,7 +94,7 @@ export function RefundWorkflow({
         setQuantities({})
         setEditingQty(null)
       }
-    }).catch((e) => { if (!controller.signal.aborted) { setError(e.message); onWorkflowLoaded?.(null) } })
+    }).catch((e) => { if (!controller.signal.aborted) { setError(e.message); onWorkflowError?.() } })
     return () => controller.abort()
   }, [path, refresh])
 
@@ -111,7 +115,7 @@ export function RefundWorkflow({
       }
       setRefresh((n) => n + 1)
       setRow(null)
-      onWorkflowLoaded?.(null)
+      onWorkflowLoading?.()
     } catch (e) {
       setError(e instanceof Error ? e.message : '처리에 실패했습니다.')
     } finally {

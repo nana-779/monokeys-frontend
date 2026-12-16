@@ -90,7 +90,7 @@ export function RefundWorkflow({
         setQuantities({})
         setEditingQty(null)
       }
-    }).catch((e) => { if (!controller.signal.aborted) setError(e.message) })
+    }).catch((e) => { if (!controller.signal.aborted) { setError(e.message); onWorkflowLoaded?.(null) } })
     return () => controller.abort()
   }, [path, refresh])
 

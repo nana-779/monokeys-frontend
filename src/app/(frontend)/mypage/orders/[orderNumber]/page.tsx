@@ -627,7 +627,19 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
             )}
 
             <div className="max-h-[322px] overflow-y-auto pr-1">
-              <OrderItems
+              {refundCheck.status === 'failed' && order.orderStatus !== 'FAILED' ? (
+                <div className="flex items-center gap-3 py-4 text-xs text-zinc-500">
+                  <span>상품 상태를 불러오지 못했습니다.</span>
+                  <button
+                    type="button"
+                    onClick={() => window.location.reload()}
+                    className="rounded border border-zinc-300 px-2 py-0.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50"
+                  >
+                    다시 불러오기
+                  </button>
+                </div>
+              ) : (
+                <OrderItems
                 items={order.items}
                 renderItemAction={
                   actionPolicy.isConfirmed
@@ -647,6 +659,7 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
                   <ItemRefundBadge summary={refundAnalyzer.summarizeItem(item)} />
                 )}
               />
+              )}
             </div>
           </div>
 

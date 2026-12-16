@@ -319,6 +319,33 @@ function OrderItemsSummaryCell({
     )
   }
 
+  if (items.length > 1 && workflow === null && orderStatus !== 'FAILED') {
+    return (
+      <div
+        className={
+          alignedWithOrderNumber
+            ? 'flex items-center gap-3 text-xs text-zinc-500 sm:pl-[6rem]'
+            : 'flex items-center gap-3 text-xs text-zinc-500'
+        }
+      >
+        <span>상품 상태를 불러오지 못했습니다.</span>
+        <button
+          type="button"
+          onClick={() => {
+            if (hasSharedWorkflowSource) {
+              window.location.reload()
+            } else {
+              setFetchedWorkflow(undefined)
+            }
+          }}
+          className="rounded border border-zinc-300 px-2 py-0.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50"
+        >
+          다시 불러오기
+        </button>
+      </div>
+    )
+  }
+
   const extraCount = items.length - 1
   const isReturnContext =
     deliveryStatus === 'RETURNED' ||

@@ -21,6 +21,7 @@ type ReturnItem = { orderItemId: number; name: string; quantity: number; unitRef
 export type Workflow = {
   options?: ReturnItem[] | null
   activeRequests?: Array<Pick<Workflow, 'id' | 'type' | 'status' | 'selected'>>
+  completedRequests?: Array<Pick<Workflow, 'id' | 'type' | 'status' | 'selected'>>
   selected: ReturnItem[]
   id: number | null
   orderNumber: string

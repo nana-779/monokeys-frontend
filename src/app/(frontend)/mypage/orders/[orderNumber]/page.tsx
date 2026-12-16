@@ -137,10 +137,15 @@ class OrderRefundAnalyzer {
     )
     if (activeMatch?.type) return activeMatch.type
 
+    const completedMatch = this.workflow?.completedRequests?.find((req) =>
+      req.selected?.some((sel) => sel.orderItemId === itemId),
+    )
+    if (completedMatch?.type) return completedMatch.type
+
     if (this.workflow?.selected?.some((sel) => sel.orderItemId === itemId)) {
       return this.workflow.type ?? 'CANCELLATION'
     }
-    return 'CANCELLATION'
+    return this.defaultRefundKind
   }
 
   /** 개별 품목의 환불 배지 표시에 필요한 요약 정보를 생성합니다. */

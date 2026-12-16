@@ -132,10 +132,15 @@ class OrderSummaryItemResolver {
     )
     if (activeMatch?.type) return activeMatch.type
 
+    const completedMatch = this.workflow?.completedRequests?.find((req) =>
+      req.selected?.some((sel) => sel.orderItemId === itemId),
+    )
+    if (completedMatch?.type) return completedMatch.type
+
     if (this.workflow?.selected?.some((sel) => sel.orderItemId === itemId)) {
       return this.workflow.type ?? 'CANCELLATION'
     }
-    return 'CANCELLATION'
+    return this.defaultRefundKind
   }
 
   /** 정상 잔여 품목(0) -> 취소 품목(1) -> 반품 품목(2) 순으로 정렬 우선순위를 반환합니다. */

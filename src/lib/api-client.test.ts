@@ -72,7 +72,54 @@ test('GET /api/cart가 401을 반환하면 토큰 재발급 후 재시도한다'
   )
 })
 
-test('NO_REFRESH_PATHS에 포함된 /api/auth/me는 401 시 재발급을 시도하지 않는다', async () => {
+test('새로고침 때 /api/auth/me가 401이면 재발급 후 다시 확인해 로그인을 유지한다', async () => {
+  const calls: string[] = []
+  let meAttempts = 0
+
+  await withMockedBrowserFetch(
+    (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      const method = (init?.method ?? 'GET').toUpperCase()
+      calls.push(`${method} ${new URL(url).pathname}`)
+
+      if (url.endsWith('/api/auth/csrf')) {
+        return new Response(JSON.stringify({ success: true, data: { headerName: 'X-XSRF-TOKEN', token: 'test-csrf' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      if (url.endsWith('/api/auth/refresh')) {
+        return new Response(null, { status: 204 })
+      }
+      if (url.endsWith('/api/auth/me')) {
+        meAttempts += 1
+        if (meAttempts === 1) {
+          // Access Token만 만료된 상황
+          return new Response(JSON.stringify({ message: '로그인이 필요합니다.' }), {
+            status: 401,
+            headers: { 'Content-Type': 'application/json' },
+          })
+        }
+        return new Response(JSON.stringify({ success: true, data: { user: { id: 1 } } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
+      throw new Error(`Unexpected fetch: ${method} ${url}`)
+    }) as typeof fetch,
+    async () => {
+      const res = await apiRequest<{ success: boolean; data: { user: { id: number } } }>('/api/auth/me')
+      assert.equal(res.data.user.id, 1)
+      // CSRF 토큰 조회는 이전 테스트에서 받아 둔 값이 있으면 생략될 수 있어 비교에서 뺍니다.
+      assert.deepEqual(
+        calls.filter((c) => c !== 'GET /api/auth/csrf'),
+        ['GET /api/auth/me', 'POST /api/auth/refresh', 'GET /api/auth/me'],
+      )
+    },
+  )
+})
+
+test('비로그인 방문자는 /api/auth/me 401 후 재발급도 401이면 한 번만 시도하고 401로 끝난다', async () => {
   const calls: string[] = []
 
   await withMockedBrowserFetch(
@@ -80,6 +127,13 @@ test('NO_REFRESH_PATHS에 포함된 /api/auth/me는 401 시 재발급을 시도�
       const url = String(input)
       const method = (init?.method ?? 'GET').toUpperCase()
       calls.push(`${method} ${new URL(url).pathname}`)
+
+      if (url.endsWith('/api/auth/csrf')) {
+        return new Response(JSON.stringify({ success: true, data: { headerName: 'X-XSRF-TOKEN', token: 'test-csrf' } }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        })
+      }
       return new Response(JSON.stringify({ message: '로그인이 필요합니다.' }), {
         status: 401,
         headers: { 'Content-Type': 'application/json' },
@@ -90,7 +144,11 @@ test('NO_REFRESH_PATHS에 포함된 /api/auth/me는 401 시 재발급을 시도�
         () => apiRequest('/api/auth/me'),
         (err: unknown) => err instanceof ApiRequestError && err.status === 401,
       )
-      assert.deepEqual(calls, ['GET /api/auth/me'])
+      // 재발급이 실패하면 me를 다시 보내지 않습니다. (무한 반복 없음)
+      assert.deepEqual(
+        calls.filter((c) => c !== 'GET /api/auth/csrf'),
+        ['GET /api/auth/me', 'POST /api/auth/refresh'],
+      )
     },
   )
 })

@@ -135,8 +135,6 @@ class OrderSummaryItemResolver {
     if (this.workflow?.selected?.some((sel) => sel.orderItemId === itemId)) {
       return this.workflow.type ?? 'CANCELLATION'
     }
-    if (this.workflow?.type) return this.workflow.type
-    if (this.workflow?.availableType === 'RETURN') return 'RETURN'
     return 'CANCELLATION'
   }
 

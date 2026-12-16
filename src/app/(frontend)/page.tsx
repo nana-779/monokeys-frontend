@@ -134,17 +134,6 @@ export default async function HomePage() {
           </div>
         </div>
       </section>
-      <footer className="bg-zinc-950 py-16 text-white">
-        <div className="mx-auto flex w-[min(80%,1440px)] items-end justify-between max-lg:w-[92%] max-sm:block">
-          <div>
-            <p className="text-2xl font-semibold tracking-[-0.04em]">MONO / KEYS</p>
-            <p className="mt-3 text-sm text-zinc-400">
-              집중의 시간을 위한 커스텀 키보드 스튜디오
-            </p>
-          </div>
-          <p className="text-xs tracking-widest text-zinc-400 max-sm:mt-10">© 2026 MONO / KEYS</p>
-        </div>
-      </footer>
     </>
   )
 }

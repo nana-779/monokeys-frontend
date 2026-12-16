@@ -28,6 +28,7 @@ export function ProductCartProvider({ children }: { children: ReactNode }) {
   const [products, setProducts] = useState<ProductType[]>([]);
   // 초기 인증 확인 및 로그인 시 장바구니 조회가 끝나기 전까지 로딩 상태를 유지합니다.
   const [cartLoading, setCartLoading] = useState(true);
+  const [cartError, setCartError] = useState<string | null>(null);
   const lastFetchedAtRef = useRef(0);
   const productsRef = useRef<ProductType[]>([]);
   const rawStockMapRef = useRef(new Map<number, number>());
@@ -53,6 +54,7 @@ export function ProductCartProvider({ children }: { children: ReactNode }) {
       if (next.length === 0) {
         rawStockMapRef.current = new Map();
       }
+      setCartError(null);
       commitProducts(next);
     },
     [commitProducts],
@@ -73,7 +75,12 @@ export function ProductCartProvider({ children }: { children: ReactNode }) {
       const normalized = recomputeCartStocks(list, rawStockMapRef.current);
       productsRef.current = normalized;
       setProducts(normalized);
+      setCartError(null);
       lastFetchedAtRef.current = Date.now();
+    } catch {
+      if (mutationSeqRef.current === startSeq) {
+        setCartError("장바구니를 불러오지 못했어요.");
+      }
     } finally {
       if (!silent) {
         setCartLoading(false);
@@ -318,6 +325,7 @@ export function ProductCartProvider({ children }: { children: ReactNode }) {
       value={{
         products,
         cartLoading,
+        cartError,
         setCartLoading,
         handleUpdateCount,
         handleRemoveProduct,

@@ -115,8 +115,17 @@ class OrderSummaryItemResolver {
   }
 
   private resolveRefundSources(workflow: Workflow) {
-    if (workflow.activeRequests?.length) {
-      return workflow.activeRequests
+    const combined = [
+      ...(workflow.activeRequests ?? []),
+      ...(workflow.completedRequests ?? []),
+    ]
+    if (combined.length > 0) {
+      const seenIds = new Set<number | null>()
+      return combined.filter((req) => {
+        if (req.id != null && seenIds.has(req.id)) return false
+        seenIds.add(req.id)
+        return true
+      })
     }
     if (workflow.status && !EXCLUDED_REFUND_STATUSES.has(workflow.status)) {
       return [{ type: workflow.type, status: workflow.status, selected: workflow.selected }]

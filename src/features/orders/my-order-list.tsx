@@ -151,11 +151,16 @@ class ReviewSummaryPresenter {
  * 주문 목록 행의 상품 요약 셀입니다.
  * 2개 이상 상품 주문 시 대표 상품과 '외 N개 상품' 토글을 제공하고 펼침 시 환불 배지를 표시합니다.
  */
+type WorkflowLoadState =
+  | { status: 'loading' }
+  | { status: 'loaded'; workflow: Workflow | null }
+  | { status: 'error' }
+
 function OrderItemsSummaryCell({
   orderNumber,
   orderStatus,
   deliveryStatus,
-  sharedWorkflow,
+  sharedWorkflowState,
   hasSharedWorkflowSource,
   items,
   alignedWithOrderNumber,
@@ -163,14 +168,17 @@ function OrderItemsSummaryCell({
   orderNumber: string
   orderStatus: MyOrder['orderStatus']
   deliveryStatus?: MyOrder['deliveryStatus']
-  sharedWorkflow?: Workflow | null
+  sharedWorkflowState?: WorkflowLoadState
   hasSharedWorkflowSource?: boolean
   items: MyOrder['items']
   alignedWithOrderNumber?: boolean
 }) {
   const [expanded, setExpanded] = useState(false)
-  const [fetchedWorkflow, setFetchedWorkflow] = useState<Workflow | null | undefined>(undefined)
-  const workflow = hasSharedWorkflowSource ? sharedWorkflow : fetchedWorkflow
+  const [fetchedState, setFetchedState] = useState<WorkflowLoadState>({ status: 'loading' })
+  const workflowState: WorkflowLoadState = hasSharedWorkflowSource
+    ? (sharedWorkflowState ?? { status: 'loading' })
+    : fetchedState
+  const workflow = workflowState.status === 'loaded' ? workflowState.workflow : null
 
   // 다건 주문이면서 별도 RefundWorkflow가 없는 확정 주문만 상품 상태를 직접 조회합니다. (FAILED 및 중복 호출 제외)
   useEffect(() => {
@@ -178,7 +186,7 @@ function OrderItemsSummaryCell({
       items.length <= 1 ||
       orderStatus === 'FAILED' ||
       hasSharedWorkflowSource ||
-      fetchedWorkflow !== undefined
+      fetchedState.status !== 'loading'
     ) {
       return
     }
@@ -188,18 +196,20 @@ function OrderItemsSummaryCell({
 
     void apiRequest<{ data?: Workflow | null }>(path, { signal })
       .then((res) => {
-        if (!controller.signal.aborted) setFetchedWorkflow(res.data ?? null)
+        if (!controller.signal.aborted) {
+          setFetchedState({ status: 'loaded', workflow: res.data ?? null })
+        }
       })
       .catch(() => {
-        if (!controller.signal.aborted) setFetchedWorkflow(null)
+        if (!controller.signal.aborted) setFetchedState({ status: 'error' })
       })
 
     return () => controller.abort()
-  }, [orderNumber, orderStatus, hasSharedWorkflowSource, fetchedWorkflow, items.length])
+  }, [orderNumber, orderStatus, hasSharedWorkflowSource, fetchedState.status, items.length])
 
   if (!items.length) return null
 
-  if (items.length > 1 && workflow === undefined && orderStatus !== 'FAILED') {
+  if (items.length > 1 && workflowState.status === 'loading' && orderStatus !== 'FAILED') {
     return (
       <div className={alignedWithOrderNumber ? 'flex items-center gap-4 sm:pl-[6rem]' : 'flex items-center gap-4'}>
         <div className="size-20 shrink-0 animate-pulse rounded bg-neutral-100" />
@@ -211,7 +221,7 @@ function OrderItemsSummaryCell({
     )
   }
 
-  if (items.length > 1 && workflow === null && orderStatus !== 'FAILED') {
+  if (items.length > 1 && workflowState.status === 'error' && orderStatus !== 'FAILED') {
     return (
       <div
         className={
@@ -227,7 +237,7 @@ function OrderItemsSummaryCell({
             if (hasSharedWorkflowSource) {
               window.location.reload()
             } else {
-              setFetchedWorkflow(undefined)
+              setFetchedState({ status: 'loading' })
             }
           }}
           className="rounded border border-zinc-300 px-2 py-0.5 text-[11px] font-medium text-zinc-700 hover:bg-zinc-50"
@@ -296,7 +306,7 @@ function OrderItemsSummaryCell({
 /** 마이페이지 내 주문 목록 전체를 조회·필터링하고 각 주문 행을 렌더링합니다. */
 export function MyOrderList() {
   const [state, setState] = useState<OrderListState>({ status: 'loading' })
-  const [workflowsByOrder, setWorkflowsByOrder] = useState<Record<string, Workflow | null>>({})
+  const [workflowsByOrder, setWorkflowsByOrder] = useState<Record<string, WorkflowLoadState>>({})
   const [attempt, setAttempt] = useState(0)
   const [months, setMonths] = useState(3)
 
@@ -419,7 +429,7 @@ export function MyOrderList() {
                         orderNumber={order.orderNumber}
                         orderStatus={order.orderStatus}
                         deliveryStatus={order.deliveryStatus}
-                        sharedWorkflow={workflowsByOrder[order.orderNumber]}
+                        sharedWorkflowState={workflowsByOrder[order.orderNumber]}
                         hasSharedWorkflowSource={order.orderStatus !== 'CONFIRMED' && canShowRefundWorkflow}
                         items={order.items}
                         alignedWithOrderNumber
@@ -456,9 +466,22 @@ export function MyOrderList() {
                           shipping={isShippingOrDelivered}
                           compact
                           onWorkflowLoaded={(wf) =>
-                            setWorkflowsByOrder((prev) =>
-                              prev[order.orderNumber] === wf ? prev : { ...prev, [order.orderNumber]: wf },
-                            )
+                            setWorkflowsByOrder((prev) => ({
+                              ...prev,
+                              [order.orderNumber]: { status: 'loaded', workflow: wf },
+                            }))
+                          }
+                          onWorkflowLoading={() =>
+                            setWorkflowsByOrder((prev) => ({
+                              ...prev,
+                              [order.orderNumber]: { status: 'loading' },
+                            }))
+                          }
+                          onWorkflowError={() =>
+                            setWorkflowsByOrder((prev) => ({
+                              ...prev,
+                              [order.orderNumber]: { status: 'error' },
+                            }))
                           }
                         />
                       ) : (

@@ -1,8 +1,8 @@
 'use client'
 
 import { useCallback, useContext, useEffect, useMemo, useState } from 'react'
-import Image from 'next/image'
 import Link from 'next/link'
+import { StoreImage } from '@/components/common/store-image'
 import { useRouter } from 'next/navigation'
 import { BackendErrorState } from '@/components/common/backend-error-state'
 import { CustomBuilderSkeleton } from '@/features/products/custom-builder-skeleton'
@@ -840,7 +840,7 @@ export function CustomBuilderClient({
                         >
                           <div className="relative h-20 w-20 shrink-0 overflow-hidden rounded-lg bg-zinc-100">
                             {item.thumbnailUrl ? (
-                                <Image
+                                <StoreImage
                                   alt={item.name}
                                   className="object-cover transition duration-300 group-hover:scale-105"
                                   fill
@@ -1027,7 +1027,7 @@ export function CustomBuilderClient({
                       >
                         <div className="relative aspect-video w-full overflow-hidden bg-zinc-100">
                           {item.thumbnailUrl ? (
-                            <Image
+                            <StoreImage
                               alt={item.name}
                               className="object-cover transition duration-300 group-hover:scale-105"
                               fill

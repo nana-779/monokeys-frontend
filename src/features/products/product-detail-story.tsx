@@ -1,7 +1,7 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
+import { StoreImage } from "@/components/common/store-image";
 import {
   formatLayoutLabel,
   getProductCompatibilityGuide,
@@ -364,7 +364,7 @@ export function ProductDetailStory({
                           : "aspect-4/3"
                       }`}
                     >
-                      <Image
+                      <StoreImage
                         alt={
                           img.alt || `${product.name} 상세 이미지 ${idx + 1}`
                         }

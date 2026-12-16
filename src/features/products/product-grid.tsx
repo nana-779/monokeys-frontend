@@ -406,7 +406,12 @@ export function ProductGrid({
       ) : (
         <div className="grid grid-cols-4 gap-4 max-lg:grid-cols-2 max-sm:grid-cols-1">
           {products.map((product, idx) => (
-            <ProductCard key={product.id} priority={idx < 4} product={product} />
+            <ProductCard
+              key={product.id}
+              fetchPriority={idx === 0 ? 'high' : 'auto'}
+              priority={idx < 4}
+              product={product}
+            />
           ))}
         </div>
       )}

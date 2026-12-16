@@ -1,9 +1,9 @@
-import Image from 'next/image'
 import Link from 'next/link'
 import { connection } from 'next/server'
 import { BackendErrorState } from '@/components/common/backend-error-state'
 import { ArrowIcon } from '@/components/icons'
 import { ProductCard } from '@/components/common/product-card'
+import { StoreImage } from '@/components/common/store-image'
 import { getPaginatedProducts } from '@/features/products/api'
 import { mediaFrom, type StoreProduct } from '@/lib/store-shared'
 
@@ -51,14 +51,14 @@ export default async function HomePage() {
       <section className="mx-auto w-[min(80%,1440px)] py-8 max-lg:w-[92%]">
         <div className="relative min-h-155 overflow-hidden rounded-xl bg-zinc-900 max-md:min-h-130">
           {heroImage?.url && (
-            <Image
+            <StoreImage
               alt={heroImage.alt || hero.name}
               className="object-cover grayscale"
               fetchPriority="high"
               fill
               loading="eager"
               priority
-              sizes="90vw"
+              sizes="(max-width: 1024px) 92vw, (min-width: 1800px) 1440px, 80vw"
               src={heroImage.url}
             />
           )}
@@ -101,8 +101,8 @@ export default async function HomePage() {
           />
         ) : products.length ? (
           <div className="grid grid-cols-3 gap-7 max-lg:grid-cols-2 max-sm:grid-cols-1">
-            {products.slice(0, 3).map((product, idx) => (
-              <ProductCard key={product.id} priority={idx === 0} product={product} />
+            {products.slice(0, 3).map((product) => (
+              <ProductCard key={product.id} product={product} />
             ))}
           </div>
         ) : (

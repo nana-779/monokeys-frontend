@@ -68,6 +68,8 @@ export function StoreShell({ children }: { children: ReactNode }) {
   const [authChecking, setAuthChecking] = useState(true);
   // 요청 중에는 버튼·입력창을 잠가서 중복 클릭을 막는다
   const [authPending, setAuthPending] = useState(false);
+  // AUTH-007 카카오 로그인 화면으로 이동하는 중인지 (이동이 끝날 때까지 화면 전체를 잠가 다른 곳으로 가지 못하게 함)
+  const [kakaoRedirecting, setKakaoRedirecting] = useState(false);
   const [authError, setAuthError] = useState("");
   const [authNotice, setAuthNotice] = useState("");
   // AUTH-009 로그인 방식 (비밀번호 / 패스워드리스)
@@ -167,6 +169,16 @@ export function StoreShell({ children }: { children: ReactNode }) {
     });
     return () => window.cancelAnimationFrame(frame);
   }, [pathname, closeCart]);
+
+  // 카카오 화면에서 뒤로 가기로 돌아오면 브라우저가 떠나기 전(잠긴) 화면을 그대로 복원할 수 있음
+  // → 복원된 경우(persisted) 잠금을 풀어 카카오 버튼을 다시 누를 수 있게 함
+  useEffect(() => {
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) setKakaoRedirecting(false);
+    };
+    window.addEventListener("pageshow", onPageShow);
+    return () => window.removeEventListener("pageshow", onPageShow);
+  }, []);
 
   // 카카오 로그인 실패로 돌아오면(/?login_error=...) 로그인 패널을 열고 이유에 맞는 안내 문구를 보여 줍니다.
   // 새로고침해도 문구가 다시 뜨지 않도록 주소에서 login_error를 지웁니다.
@@ -376,28 +388,31 @@ export function StoreShell({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <SiteHeader
-        authChecking={authChecking}
-        cartCount={cartCount}
-        cartLoading={cartLoading}
-        onOpenAccount={openAccount}
-        onOpenCart={() => {
-          if (authChecking) return;
-          if (!authUser) {
-            setAuthError("");
-            setAuthMode("login");
-            setAuthNotice("장바구니를 이용하려면 로그인이 필요합니다.");
-            setAuthOpen(true);
-            return;
-          }
-          setAuthNotice("");
-          setAuthOpen(false);
-          openCart();
-        }}
-        user={authUser}
-        visible={navVisible}
-      />
-      <main className="min-h-screen pt-[123px] md:pt-[150px]">
+      {/* 카카오 이동 중에는 헤더·본문·로그인 패널을 inert로 잠가 클릭과 키보드(Tab·Enter) 이동을 모두 막음 */}
+      <div className="contents" inert={kakaoRedirecting}>
+        <SiteHeader
+          authChecking={authChecking}
+          cartCount={cartCount}
+          cartLoading={cartLoading}
+          onOpenAccount={openAccount}
+          onOpenCart={() => {
+            if (authChecking) return;
+            if (!authUser) {
+              setAuthError("");
+              setAuthMode("login");
+              setAuthNotice("장바구니를 이용하려면 로그인이 필요합니다.");
+              setAuthOpen(true);
+              return;
+            }
+            setAuthNotice("");
+            setAuthOpen(false);
+            openCart();
+          }}
+          user={authUser}
+          visible={navVisible}
+        />
+      </div>
+      <main className="min-h-screen pt-[123px] md:pt-[150px]" inert={kakaoRedirecting}>
         <AuthCheckingContext.Provider value={authChecking}>
           <WithdrawalSessionContext.Provider value={withdrawalSessionValue}>
             {/* 메인, 상품 화면, 마이페이지가 같은 회원 세션의 찜 상태를 공유한다. */}
@@ -408,7 +423,7 @@ export function StoreShell({ children }: { children: ReactNode }) {
       <div
         className={`fixed inset-0 z-[60] transition ${authOpen ? "pointer-events-auto" : "pointer-events-none"}`}
         aria-hidden={!authOpen}
-        inert={!authOpen}
+        inert={!authOpen || kakaoRedirecting}
       >
         <button
           aria-label="Close account panel"
@@ -672,19 +687,24 @@ export function StoreShell({ children }: { children: ReactNode }) {
                           {/* AUTH-007 카카오 로그인: fetch가 아니라 페이지 이동으로 백엔드에 보냄
                               (백엔드가 state 쿠키를 저장한 뒤 카카오 로그인 화면으로 다시 이동시키기 때문) */}
                           <a
-                            aria-disabled={authPending}
+                            aria-busy={kakaoRedirecting}
+                            aria-disabled={authPending || kakaoRedirecting}
                             className={`flex h-13 w-full items-center justify-center gap-3 rounded-md bg-[#fee500] text-sm font-medium text-[#191919] transition hover:brightness-95 ${
-                              authPending ? "pointer-events-none opacity-40" : ""
+                              authPending || kakaoRedirecting ? "pointer-events-none opacity-40" : ""
                             }`}
                             href={`${API_BASE_URL}/api/auth/kakao`}
                             // 일반 로그인 요청 중에는 키보드(Tab → Enter)로도 이동하지 못하게 막음
+                            // 카카오 이동 중 중복 클릭도 막고, 화면을 먼저 잠근 뒤 직접 이동시킴
                             onClick={(event) => {
-                              if (authPending) event.preventDefault();
+                              event.preventDefault();
+                              if (authPending || kakaoRedirecting) return;
+                              setKakaoRedirecting(true);
+                              window.location.assign(event.currentTarget.href);
                             }}
-                            tabIndex={authPending ? -1 : undefined}
+                            tabIndex={authPending || kakaoRedirecting ? -1 : undefined}
                           >
                             <span className="font-bold">K</span>
-                            카카오로 로그인
+                            {kakaoRedirecting ? "카카오로 이동 중…" : "카카오로 로그인"}
                           </a>
                         </div>
                       </>

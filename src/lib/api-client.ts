@@ -26,12 +26,13 @@ export class ApiRequestError extends Error {
 }
 
 // 재발급을 시도하지 않는 경로 목록입니다.
-// 로그인·로그아웃·재발급과 비로그인 상태 확인(/api/auth/me), 공개 가입/인증 경로의 401은 재발급으로 해결하지 않습니다.
+// 로그인·로그아웃·재발급과 공개 가입/인증 경로의 401은 재발급으로 해결하지 않습니다.
+// 로그인 상태 확인(/api/auth/me)은 넣지 않습니다. 새로고침 때 Access Token만 만료됐다면
+// Refresh Token으로 재발급해 로그인을 이어가야 하기 때문입니다. (비로그인 방문자는 재발급 401로 바로 끝남)
 const NO_REFRESH_PATHS = [
   "/api/auth/login",
   "/api/auth/logout",
   "/api/auth/refresh",
-  "/api/auth/me",
   // 인증번호 발송·검증과 공개 회원가입은 재발급 후 중복 실행하지 않습니다.
   "/api/auth/email/send",
   "/api/auth/email/verify",

@@ -78,15 +78,30 @@ class OrderRefundAnalyzer {
   private readonly remainingQtyByItemId: Map<number, number> | null
   private readonly refundedQtyByItemId = new Map<number, number>()
 
-  constructor(workflow: Workflow | null) {
+  private readonly isFullyRefunded: boolean
+  private readonly defaultRefundKind: RefundKind
+
+  constructor(
+    workflow: Workflow | null,
+    isFullyRefunded = false,
+    defaultRefundKind: RefundKind = 'CANCELLATION',
+  ) {
     this.workflow = workflow
+    this.isFullyRefunded = isFullyRefunded
+    this.defaultRefundKind = defaultRefundKind
 
     const hasAvailableOptions = Boolean(workflow?.options && workflow.options.length > 0)
+    const isAllRemainingRequested =
+      Array.isArray(workflow?.options) &&
+      workflow.options.length === 0 &&
+      Boolean(workflow.activeRequests && workflow.activeRequests.length > 0)
 
     if (hasAvailableOptions) {
       this.remainingQtyByItemId = new Map(
         workflow!.options!.map((opt) => [opt.orderItemId, opt.quantity]),
       )
+    } else if (isAllRemainingRequested) {
+      this.remainingQtyByItemId = new Map()
     } else {
       this.remainingQtyByItemId = null
       this.indexRefundedQuantities()
@@ -123,6 +138,7 @@ class OrderRefundAnalyzer {
 
   /** 특정 주문 상품의 실제 잔여 구매 수량을 반환합니다. */
   getRemainingQty(item: OrderItemEntry): number {
+    if (this.isFullyRefunded) return 0
     if (this.remainingQtyByItemId) {
       return this.remainingQtyByItemId.get(item.orderItemId) ?? 0
     }
@@ -523,8 +539,15 @@ function OrderDetail({ orderNumber }: { orderNumber: string }) {
       )
     case 'ready': {
       const { order } = detail
+      const workflow = refundCheck.status === 'verified' ? refundCheck.workflow : null
+      const isReturnContext =
+        order.deliveryStatus === 'RETURNED' ||
+        (order.deliveryStatus === 'DELIVERED' &&
+          (workflow?.type === 'RETURN' || workflow?.activeRequests?.some((r) => r.type === 'RETURN')))
       const refundAnalyzer = new OrderRefundAnalyzer(
-        refundCheck.status === 'verified' ? refundCheck.workflow : null,
+        workflow,
+        order.orderStatus === 'CANCELLED' || order.deliveryStatus === 'RETURNED',
+        isReturnContext ? 'RETURN' : 'CANCELLATION',
       )
       const quantityTotals = refundAnalyzer.summarizeOrderTotals(order.items)
       const actionPolicy = new OrderActionPolicy(order, refundCheck, quantityTotals.purchasedQty)

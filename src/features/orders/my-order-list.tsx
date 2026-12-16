@@ -80,13 +80,21 @@ class OrderSummaryItemResolver {
   constructor(
     private readonly items: MyOrder['items'],
     private readonly workflow: Workflow | null | undefined,
+    private readonly isFullyRefunded = false,
+    private readonly defaultRefundKind: RefundKind = 'CANCELLATION',
   ) {
     const hasAvailableOptions = Boolean(workflow?.options && workflow.options.length > 0)
+    const isAllRemainingRequested =
+      Array.isArray(workflow?.options) &&
+      workflow.options.length === 0 &&
+      Boolean(workflow.activeRequests && workflow.activeRequests.length > 0)
 
     if (hasAvailableOptions) {
       this.remainingByItemId = new Map(
         workflow!.options!.map((opt) => [opt.orderItemId, opt.quantity]),
       )
+    } else if (isAllRemainingRequested) {
+      this.remainingByItemId = new Map()
     } else {
       this.remainingByItemId = null
       this.indexRefundedQuantities()
@@ -118,6 +126,7 @@ class OrderSummaryItemResolver {
 
   /** 특정 품목의 실제 남은 수량을 반환합니다. 워크플로우 미조회 시 원 주문 수량을 반환합니다. */
   getRemainingQty(item: OrderItemEntry): number {
+    if (this.isFullyRefunded) return 0
     if (!this.workflow) return item.quantity
     if (this.remainingByItemId) {
       return this.remainingByItemId.get(item.orderItemId) ?? 0
@@ -234,6 +243,7 @@ class ReviewSummaryPresenter {
 function OrderItemsSummaryCell({
   orderNumber,
   orderStatus,
+  deliveryStatus,
   sharedWorkflow,
   hasSharedWorkflowSource,
   items,
@@ -241,6 +251,7 @@ function OrderItemsSummaryCell({
 }: {
   orderNumber: string
   orderStatus: MyOrder['orderStatus']
+  deliveryStatus?: MyOrder['deliveryStatus']
   sharedWorkflow?: Workflow | null
   hasSharedWorkflowSource?: boolean
   items: MyOrder['items']
@@ -290,7 +301,16 @@ function OrderItemsSummaryCell({
   }
 
   const extraCount = items.length - 1
-  const resolver = new OrderSummaryItemResolver(items, workflow)
+  const isReturnContext =
+    deliveryStatus === 'RETURNED' ||
+    (deliveryStatus === 'DELIVERED' &&
+      (workflow?.type === 'RETURN' || workflow?.activeRequests?.some((r) => r.type === 'RETURN')))
+  const resolver = new OrderSummaryItemResolver(
+    items,
+    workflow,
+    orderStatus === 'CANCELLED' || deliveryStatus === 'RETURNED',
+    isReturnContext ? 'RETURN' : 'CANCELLATION',
+  )
   const displayedItems = resolver.getDisplayedItems(expanded, extraCount)
 
   function renderItemRefundMeta(item: OrderItemEntry) {
@@ -468,6 +488,7 @@ export function MyOrderList() {
                       <OrderItemsSummaryCell
                         orderNumber={order.orderNumber}
                         orderStatus={order.orderStatus}
+                        deliveryStatus={order.deliveryStatus}
                         sharedWorkflow={workflowsByOrder[order.orderNumber]}
                         hasSharedWorkflowSource={order.orderStatus !== 'CONFIRMED' && canShowRefundWorkflow}
                         items={order.items}

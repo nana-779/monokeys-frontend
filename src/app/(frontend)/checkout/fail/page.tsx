@@ -3,14 +3,51 @@
 import { Suspense, useEffect, useRef } from 'react'
 import { useSearchParams } from 'next/navigation'
 import Link from 'next/link'
-import { failPaymentApi } from '../api'
-import { notifyVerifiedFailureOnce, readVerifiedFailureNotification, resolveCheckoutFailureDisplay } from './failure-display'
+import {
+  APPROVAL_PENDING_ORDER_KEY,
+  PAYMENT_HANDOFF_ORDER_KEY,
+  failPaymentApi,
+} from '../api'
+import {
+  notifyVerifiedFailureOnce,
+  readVerifiedFailureNotification,
+  resolveCheckoutFailureDisplay,
+} from './failure-display'
+
+// CheckoutForm과 동일한 키를 사용해야 하므로 ../api로 옮겨 함께 import하는 것을 권장합니다.
+const PENDING_ORDER_KEY = 'monokeys.checkout.pending-order'
+
+function clearMatchedCheckoutKeysOnSettledFailure(
+  storage: Storage | null,
+  orderId: string,
+  settledFailure: boolean,
+  pending: boolean,
+) {
+  if (!storage || !orderId || !settledFailure || pending) return
+  try {
+    if (storage.getItem(PAYMENT_HANDOFF_ORDER_KEY) === orderId) {
+      storage.removeItem(PAYMENT_HANDOFF_ORDER_KEY)
+    }
+
+    const pendingOrder = storage.getItem(PENDING_ORDER_KEY)
+    if (pendingOrder && (pendingOrder === orderId || pendingOrder.startsWith(`${orderId}:`))) {
+      storage.removeItem(PENDING_ORDER_KEY)
+    }
+
+    if (storage.getItem(APPROVAL_PENDING_ORDER_KEY) === orderId) {
+      storage.removeItem(APPROVAL_PENDING_ORDER_KEY)
+    }
+  } catch {
+    // 저장소를 사용할 수 없는 환경 무시
+  }
+}
 
 function CheckoutFailContent() {
   const searchParams = useSearchParams()
   const inFlightRef = useRef(false)
   const settledRef = useRef(false)
 
+  const orderId = searchParams.get('orderId') || ''
   const { pending, code, message } = resolveCheckoutFailureDisplay(searchParams)
 
   useEffect(() => {
@@ -30,12 +67,13 @@ function CheckoutFailContent() {
       .then((settled) => {
         if (settled) {
           settledRef.current = true
+          clearMatchedCheckoutKeysOnSettledFailure(storage, orderId, true, pending)
         }
       })
       .finally(() => {
         inFlightRef.current = false
       })
-  }, [searchParams])
+  }, [orderId, pending, searchParams])
 
   if (pending) {
     return (

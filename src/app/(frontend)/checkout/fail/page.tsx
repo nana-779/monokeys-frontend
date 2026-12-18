@@ -17,14 +17,17 @@ import {
 // CheckoutForm과 동일한 키를 사용해야 하므로 ../api로 옮겨 함께 import하는 것을 권장합니다.
 const PENDING_ORDER_KEY = 'monokeys.checkout.pending-order'
 
-function clearMatchedCheckoutKeys(storage: Storage | null, orderId: string, settledFailure: boolean) {
-  if (!storage || !orderId) return
+function clearMatchedCheckoutKeysOnSettledFailure(
+  storage: Storage | null,
+  orderId: string,
+  settledFailure: boolean,
+  pending: boolean,
+) {
+  if (!storage || !orderId || !settledFailure || pending) return
   try {
     if (storage.getItem(PAYMENT_HANDOFF_ORDER_KEY) === orderId) {
       storage.removeItem(PAYMENT_HANDOFF_ORDER_KEY)
     }
-
-    if (!settledFailure) return
 
     const pendingOrder = storage.getItem(PENDING_ORDER_KEY)
     if (pendingOrder && (pendingOrder === orderId || pendingOrder.startsWith(`${orderId}:`))) {
@@ -48,6 +51,8 @@ function CheckoutFailContent() {
   const { pending, code, message } = resolveCheckoutFailureDisplay(searchParams)
 
   useEffect(() => {
+    if (inFlightRef.current || settledRef.current) return
+
     let storage: Storage | null = null
     try {
       storage = window.sessionStorage
@@ -55,29 +60,14 @@ function CheckoutFailContent() {
       storage = null
     }
 
-    // 실패 페이지 진입 시 해당 주문의 핸드오프 키는 먼저 정리합니다.
-    clearMatchedCheckoutKeys(storage, orderId, false)
-
-    if (inFlightRef.current || settledRef.current) {
-      if (settledRef.current && !pending) {
-        clearMatchedCheckoutKeys(storage, orderId, true)
-      }
-      return
-    }
-
-    if (!readVerifiedFailureNotification(searchParams, storage)) {
-      if (!pending) {
-        clearMatchedCheckoutKeys(storage, orderId, true)
-      }
-      return
-    }
+    if (!readVerifiedFailureNotification(searchParams, storage)) return
 
     inFlightRef.current = true
     void notifyVerifiedFailureOnce(searchParams, storage, failPaymentApi)
       .then((settled) => {
         if (settled) {
           settledRef.current = true
-          clearMatchedCheckoutKeys(storage, orderId, !pending)
+          clearMatchedCheckoutKeysOnSettledFailure(storage, orderId, true, pending)
         }
       })
       .finally(() => {
